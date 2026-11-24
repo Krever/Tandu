@@ -3,7 +3,7 @@ package tandu.activities
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import tandu.{AppState, Page, Routing}
-import tandu.i18n.Strings
+import tandu.i18n.{Lang, Strings}
 import tandu.ui.{Components, Mode, ModeChooser, Pictures, RulesCard, SheetBuilder}
 import tandu.ui.SheetBuilder.{clamp, named, MaxPages}
 import tandu.ui.Components.s
@@ -656,8 +656,8 @@ object SeekAndFind extends Activity:
 
   /** All `n` pages of a workbook row: the same generator as the print page,
     * so the themes come in rounds there too. */
-  def workbookPages(token: String, n: Int, rng: Random): Seq[HtmlElement] =
-    SheetBuilder.workbookPages(sheetSpec, token, n, rng)
+  def workbookPages(token: String, n: Int, lang: Lang, rng: Random): Seq[HtmlElement] =
+    SheetBuilder.workbookPages(sheetSpec, token, n, lang, rng)
 
   /** The workbook row editor (see [[SheetBuilder.embedded]]). */
   def settingsEditor(token: Var[String]): HtmlElement = SheetBuilder.embedded(sheetSpec, token)
@@ -678,7 +678,7 @@ object SeekAndFind extends Activity:
     encode = encodeConfig,
     decode = decodeConfig,
     title = sheetTitle,
-    pagesOf = sheetPuzzles,
+    pagesOf = (c, n, seed, _) => sheetPuzzles(c, n, seed),
     body = sheetBody,
     form = sheetForm,
     newLabel = _.seekAndFind.newGame

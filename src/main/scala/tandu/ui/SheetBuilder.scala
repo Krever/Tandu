@@ -1,8 +1,8 @@
 package tandu.ui
 
 import com.raquo.laminar.api.L.*
-import tandu.{Page, Routing}
-import tandu.i18n.Strings
+import tandu.{AppState, Page, Routing}
+import tandu.i18n.{Lang, Strings}
 import tandu.ui.Components.s
 
 import scala.util.Random
@@ -27,7 +27,9 @@ object SheetBuilder:
     *   - `testIdPrefix`: the prefix of all test ids (for example "snf").
     *   - `encode` / `decode`: the recipe as one URL path segment. `decode`
     *     must accept any text and give a valid recipe.
-    *   - `pagesOf(c, n, seed)`: `n` pages from one seed, then optional
+    *   - `pagesOf(c, n, seed, lang)`: `n` pages from one seed, in the
+    *     app language (an activity whose pages do not depend on the
+    *     language ignores it), then optional
     *     extra pages that depend on the recipe (for example answer pages).
     *     Page k must not change when pages are added after it. The preview
     *     reads only the page it shows, so [[lazyPages]] can make pages
@@ -41,7 +43,7 @@ object SheetBuilder:
       encode: C => String,
       decode: String => C,
       title: C => Strings => String,
-      pagesOf: (C, Int, Long) => IndexedSeq[P],
+      pagesOf: (C, Int, Long, Lang) => IndexedSeq[P],
       body: (C, P) => HtmlElement,
       form: Var[C] => HtmlElement,
       newLabel: Strings => String
@@ -115,6 +117,49 @@ object SheetBuilder:
 
   def lazyPages[A](n: Int)(make: Int => A): IndexedSeq[A] = LazyPages(n, make)
 
+  // ---------- answer pages ----------
+
+  /** The solution of one puzzle, labelled "page·puzzle" (both from 1). */
+  final case class AnswerEntry[Q](label: String, puzzle: Q)
+
+  /** A page of a sheet with answers: puzzles, or the answers of them. */
+  enum SheetPage[Q]:
+    case Puzzles(puzzles: Vector[Q])
+    case Answers(entries: Vector[AnswerEntry[Q]])
+
+  /** `n` puzzle pages of `per` puzzles, then, when `answers` is on, the
+    * answer pages, `perAnswerPage` answers on each. Puzzle page k gets its
+    * own random generator from the seed and k, so it does not change when
+    * pages are added, and it can be made without the other pages. The
+    * pages are made when they are read, and an answer page makes only the
+    * puzzle pages that it shows. */
+  def withAnswers[Q](n: Int, per: Int, perAnswerPage: Int, answers: Boolean, seed: Long)(
+      puzzlePage: (Int, Random) => Vector[Q]
+  ): IndexedSeq[SheetPage[Q]] =
+    val puzzlePages = lazyPages(n)(k => puzzlePage(k, new Random(seed + 1_000_003L * k)))
+    val answerPages = if answers then (n * per + perAnswerPage - 1) / perAnswerPage else 0
+    def entries(a: Int): Vector[AnswerEntry[Q]] =
+      (a * perAnswerPage until math.min((a + 1) * perAnswerPage, n * per)).map { i =>
+        val (k, j) = (i / per, i % per)
+        AnswerEntry(s"${k + 1}·${j + 1}", puzzlePages(k)(j))
+      }.toVector
+    lazyPages(n + answerPages)(i =>
+      if i < n then SheetPage.Puzzles(puzzlePages(i)) else SheetPage.Answers(entries(i - n)))
+
+  /** The body of an answer page: an "Answers" heading in the page (the
+    * printable title stays the sheet title), then `cols` labelled boards
+    * in a row. */
+  def answersBody[Q](entries: Vector[AnswerEntry[Q]], cols: Int)(board: Q => HtmlElement): HtmlElement =
+    div(
+      cls := "sb-answers",
+      h3(cls := "sb-answers__title", child.text <-- s(_.printable.answers)),
+      div(
+        cls := "sb-answers__grid",
+        styleAttr := s"grid-template-columns: repeat($cols, auto);",
+        entries.map(e => div(cls := "sb-answer", div(cls := "sb-answer__label", e.label), board(e.puzzle)))
+      )
+    )
+
   /** The print mode of an activity. `intro` comes first (the rules card).
     * The recipe and the page count are kept in the URL segment after
     * "print". */
@@ -134,8 +179,9 @@ object SheetBuilder:
     // Distinct: a tap that sets the same recipe (an active pill) must not
     // make new pages or write the URL.
     val recipe = config.signal.distinct
-    val sheets = recipe.combineWith(pages.signal, seed.signal).map { (c, n, sd) =>
-      (c, spec.pagesOf(c, n, sd))
+    // A change of the app language makes new pages too.
+    val sheets = recipe.combineWith(pages.signal, seed.signal, AppState.lang.signal.distinct).map { (c, n, sd, lang) =>
+      (c, spec.pagesOf(c, n, sd, lang))
     }
     // The number of pages, extra pages included. It can change without a
     // change of the page count (for example answer pages on or off).
@@ -220,7 +266,8 @@ object SheetBuilder:
   def embedded[C, P](spec: Spec[C, P], token: Var[String]): HtmlElement =
     val config = token.zoomLazy(spec.decode)((_, c) => spec.encode(c))
     val seed = Var(Random.nextLong())
-    val sheet = config.signal.distinct.combineWith(seed.signal).map((c, sd) => spec.page(c, spec.pagesOf(c, 1, sd).head))
+    val sheet = config.signal.distinct.combineWith(seed.signal, AppState.lang.signal.distinct)
+      .map((c, sd, lang) => spec.page(c, spec.pagesOf(c, 1, sd, lang).head))
     div(
       cls := "sb-builder sb-builder--embedded",
       previewBox(spec, sheet, div(cls := "row sb-builder__actions", newButton(spec, seed))),
@@ -229,9 +276,9 @@ object SheetBuilder:
 
   /** All `n` page bodies of a workbook row, from the same generator as the
     * print page. */
-  def workbookPages[C, P](spec: Spec[C, P], token: String, n: Int, rng: Random): Seq[HtmlElement] =
+  def workbookPages[C, P](spec: Spec[C, P], token: String, n: Int, lang: Lang, rng: Random): Seq[HtmlElement] =
     val c = spec.decode(token)
-    spec.pagesOf(c, n, rng.nextLong()).map(spec.body(c, _))
+    spec.pagesOf(c, n, rng.nextLong(), lang).map(spec.body(c, _))
 
   /** The name of the preset that is equal to `c`, if there is one. */
   def presetName[C](spec: Spec[C, ?], c: C): Option[Strings => String] =

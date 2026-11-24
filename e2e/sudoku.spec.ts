@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test"
-import { stepperPlus, startPrinting } from "./helpers"
+import { guardConsole, startPrinting, stepperPlus } from "./helpers"
 
 // Solve an n×n sudoku with boxRows×boxCols boxes by backtracking.
 // Small grids (4×4, 6×6) solve instantly.
@@ -133,20 +133,7 @@ test("classic 9×9 still renders with pencil and digit pad", async ({ page }) =>
 // The print page is a sheet builder: presets fill a form, a live preview
 // shows the page, and the print matches the preview.
 test.describe("print", () => {
-  // Errors that Airstream catches go to the console and do not fail a
-  // step. Therefore each test also checks that the console has no errors.
-  let consoleErrors: string[] = []
-
-  test.beforeEach(async ({ page }) => {
-    consoleErrors = []
-    page.on("console", m => { if (m.type() === "error") consoleErrors.push(m.text()) })
-    page.on("pageerror", e => consoleErrors.push(e.message))
-    await page.addInitScript(() => { window.print = () => {} })
-  })
-
-  test.afterEach(() => {
-    expect(consoleErrors).toEqual([])
-  })
+  guardConsole(test, expect)
 
   const cells = (board) => board.locator(".sudoku-print-cell").allTextContents()
 
@@ -221,9 +208,9 @@ test.describe("print", () => {
     // The givens of puzzle 1 are in answer 1, at the same cells.
     const givens = await cells(preview.locator(".sudoku-print-board").first())
     await page.getByTestId("sudoku-page-next").click()
-    await expect(preview.locator(".sudoku-answer")).toHaveCount(6)
-    await expect(preview.locator(".sudoku-answer__label").first()).toHaveText("1·1")
-    const solved = await cells(preview.locator(".sudoku-answer").first())
+    await expect(preview.locator(".sb-answer")).toHaveCount(6)
+    await expect(preview.locator(".sb-answer__label").first()).toHaveText("1·1")
+    const solved = await cells(preview.locator(".sb-answer").first())
     expect(solved).toHaveLength(16)
     givens.forEach((g, i) => { if (g.trim()) expect(solved[i]).toBe(g) })
     expect(solved.every(t => t.trim() !== "")).toBe(true)
@@ -241,6 +228,6 @@ test.describe("print", () => {
     await expect(page.getByTestId("sudoku-page-label")).toHaveText("1 / 4")
     await startPrinting(page)
     await expect(page.locator(".print-only .sudoku-print-sheet")).toHaveCount(3)
-    await expect(page.locator(".print-only .sudoku-answer")).toHaveCount(18)
+    await expect(page.locator(".print-only .sb-answer")).toHaveCount(18)
   })
 })

@@ -2,7 +2,7 @@ package tandu.workbook
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
-import tandu.activities.{Battleships, DotToDot, GuideRobot, LetterTracing, MathPractice, Maze, SeekAndFind, SudokuSheet, WordBuilder, WordSearch}
+import tandu.activities.{Battleships, DotToDot, GuideRobot, LetterTracing, MathPractice, Maze, SeekAndFind, SudokuSheet, WordBuilder, WordSearchSheet}
 import tandu.i18n.{Lang, Strings}
 
 import scala.scalajs.js
@@ -67,7 +67,7 @@ object Workbook:
       default: String,
       summary: String => Strings => String,
       title: String => Strings => String,
-      pages: (String, Int, Random) => Seq[HtmlElement],
+      pages: (String, Int, Lang, Random) => Seq[HtmlElement],
       editor: Var[String] => HtmlElement
   )
 
@@ -116,7 +116,7 @@ object Workbook:
     // themes, crowd, layout. Rows keep their settings in `params`.
     Group("seek-and-find", "👀", "vermilion", _.seekAndFind.name, List(
       Source("seek-and-find", _.seekAndFind.name, _.offline.seekAndFind.printTitle,
-        ctx => SeekAndFind.workbookPages(SeekAndFind.presetToken("easy"), 1, ctx.rng).head,
+        ctx => SeekAndFind.workbookPages(SeekAndFind.presetToken("easy"), 1, ctx.lang, ctx.rng).head,
         settings = Some(Settings(
           default = SeekAndFind.presetToken("easy"),
           summary = SeekAndFind.tokenSummary,
@@ -130,7 +130,7 @@ object Workbook:
     // `params`.
     Group("sudoku", "#", "plum", _.sudoku.name, List(
       Source("sudoku", _.sudoku.name, _.offline.sudoku.printTitle,
-        ctx => SudokuSheet.workbookPages(SudokuSheet.presetToken("easy"), 1, ctx.rng).head,
+        ctx => SudokuSheet.workbookPages(SudokuSheet.presetToken("easy"), 1, ctx.lang, ctx.rng).head,
         settings = Some(Settings(
           default = SudokuSheet.presetToken("easy"),
           summary = SudokuSheet.tokenSummary,
@@ -143,7 +143,7 @@ object Workbook:
     // mazes per page. Rows keep their settings in `params`.
     Group("maze", "🐭", "peach", _.maze.name, List(
       Source("maze", _.maze.name, _.offline.maze.printTitle,
-        ctx => Maze.workbookPages(Maze.presetToken("easy"), 1, ctx.rng).head,
+        ctx => Maze.workbookPages(Maze.presetToken("easy"), 1, ctx.lang, ctx.rng).head,
         settings = Some(Settings(
           default = Maze.presetToken("easy"),
           summary = Maze.tokenSummary,
@@ -168,11 +168,20 @@ object Workbook:
         Source(s"word-builder-${l.id}", l.label, _.wordBuilder.printTitle,
           ctx => WordBuilder.printSheetBody(l, ctx.lang))
       }),
-    Group("word-search", "🔎", "teal", _.wordSearch.name,
-      WordSearch.variants.map { v =>
-        Source(s"word-search-${v.id}", v.nameKey, _.offline.wordSearch.printTitle,
-          ctx => WordSearch.printSheetBody(v, ctx.lang, ctx.rng))
-      }),
+    // One source with its own form (the print page's form): puzzles per
+    // page, size, words, directions, answers. Rows keep their settings in
+    // `params`.
+    Group("word-search", "🔎", "teal", _.wordSearch.name, List(
+      Source("word-search", _.wordSearch.name, _.offline.wordSearch.printTitle,
+        ctx => WordSearchSheet.workbookPages(WordSearchSheet.presetToken("easy"), 1, ctx.lang, ctx.rng).head,
+        settings = Some(Settings(
+          default = WordSearchSheet.presetToken("easy"),
+          summary = WordSearchSheet.tokenSummary,
+          title = _ => _.offline.wordSearch.printTitle,
+          pages = WordSearchSheet.workbookPages,
+          editor = WordSearchSheet.settingsEditor
+        )))
+    )),
     // 2-player extras for the shared/travel book.
     Group("tic-tac-toe-grids", "⭕", "olive", _.ticTacToe.name, List(
       Source("tic-tac-toe-grids", _.ticTacToe.classic.name, _.ticTacToe.name,
@@ -266,6 +275,9 @@ object Workbook:
   /** A one-page Sudoku row with the sheet of an old Sudoku source id. */
   private def sudokuRow(oldId: String): Row = settingsRow("sudoku", SudokuSheet.legacyTokens(oldId))
 
+  /** A one-page Word Search row with the settings of a preset. */
+  private def wordSearchRow(presetId: String): Row = settingsRow("word-search", WordSearchSheet.presetToken(presetId))
+
   /** A one-page Maze row with the settings of a preset. */
   private def mazeRow(presetId: String): Row = settingsRow("maze", Maze.presetToken(presetId))
 
@@ -287,7 +299,7 @@ object Workbook:
       seekRow(SeekAndFind.presetToken("medium")),
       sudokuRow("sudoku-emoji6"),
       Row("word-builder-easy", 1),
-      Row("word-search-easy", 1),
+      wordSearchRow("easy"),
       Row("math-medium", 1),
       mazeRow("medium"),
       Row("guide-robot-easy", 1)
@@ -297,8 +309,8 @@ object Workbook:
       sudokuRow("sudoku-medium"),
       sudokuRow("sudoku-hard"),
       mazeRow("hard"),
-      Row("word-search-medium", 1),
-      Row("word-search-hard", 1),
+      wordSearchRow("medium"),
+      wordSearchRow("hard"),
       Row("math-hard", 1),
       Row("word-builder-medium", 1),
       seekRow(SeekAndFind.presetToken("hard")),
@@ -311,7 +323,7 @@ object Workbook:
       sudokuRow("sudoku-emoji6"),
       Row("dot-to-dot", 1),
       seekRow(SeekAndFind.presetToken("medium")),
-      Row("word-search-easy", 1),
+      wordSearchRow("easy"),
       Row("math-medium", 1)
     )),
     Preset("math-boost", _.workbook.mathBoost, Vector(
@@ -339,15 +351,16 @@ object Workbook:
         d
       }*)
 
-    /** Old source ids of Seek & Find, Maze and Sudoku, mapped to (new
-      * source id, settings token of the same sheet). Books saved before
+    /** Old source ids of Seek & Find, Maze, Sudoku and Word Search, mapped
+      * to (new source id, settings token of the same sheet). Books saved before
       * these kinds got their forms keep their pages. */
     private val legacyRows: Map[String, (String, String)] =
       val levels = List("easy", "medium", "hard")
       levels.map(p => s"seek-and-find-$p" -> ("seek-and-find", SeekAndFind.presetToken(p))).toMap +
         ("seek-and-find-count" -> ("seek-and-find", SeekAndFind.countSheetToken)) ++
         levels.map(p => s"maze-$p" -> ("maze", Maze.presetToken(p))) ++
-        SudokuSheet.legacyTokens.map((id, token) => id -> ("sudoku", token))
+        SudokuSheet.legacyTokens.map((id, token) => id -> ("sudoku", token)) ++
+        levels.map(p => s"word-search-$p" -> ("word-search", WordSearchSheet.presetToken(p)))
 
     private def migrate(row: Row): Row =
       legacyRows.get(row.sourceId).fold(row)((id, token) => row.copy(sourceId = id, params = Some(token)))

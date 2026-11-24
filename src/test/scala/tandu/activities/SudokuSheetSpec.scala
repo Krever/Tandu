@@ -59,7 +59,7 @@ class SudokuSheetSpec extends AnyFunSuite:
   }
 
   /** The kinds of the puzzles, page by page. */
-  private def kindsOf(pages: IndexedSeq[SheetPage]): IndexedSeq[Vector[Symbols]] =
+  private def kindsOf(pages: IndexedSeq[SheetPage[SheetPuzzle]]): IndexedSeq[Vector[Symbols]] =
     pages.collect { case SheetPage.Puzzles(ps) => ps.map(_.symbols) }
 
   test("both kinds: puzzles alternate on a page and across pages; adding pages keeps them") {

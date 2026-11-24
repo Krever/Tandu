@@ -1961,20 +1961,21 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
   gap: 2mm;
 }
 .sudoku-print-legend { font-size: 13pt; line-height: 1; letter-spacing: 1.5mm; }
-/* Answers: small solved boards; the givens bold, the solved cells light. */
-.sudoku-answers__title { margin: 0 0 4mm; font-size: 13pt; }
-.sudoku-answers__grid {
+/* Answer pages of the sheet builder (Sudoku, Word Search): small solved
+   boards in a grid. Sudoku: the givens bold, the solved cells light. */
+.sb-answers__title { margin: 0 0 4mm; font-size: 13pt; }
+.sb-answers__grid {
   display: grid;
   gap: 4mm 3mm;
   justify-content: center;
 }
-.sudoku-answer { display: flex; flex-direction: column; align-items: center; gap: 1mm; }
-.sudoku-answer__label { font-size: 8pt; line-height: 1; }
-.sudoku-answer .sudoku-print-board { border-width: 1px; }
-.sudoku-answer .sudoku-print-cell { font-weight: 400; color: #666; border-width: 0.5px; }
-.sudoku-answer .sudoku-print-cell--boxl { border-left-width: 1px; }
-.sudoku-answer .sudoku-print-cell--boxt { border-top-width: 1px; }
-.sudoku-answer .sudoku-print-cell--given { font-weight: 700; color: black; }
+.sb-answer { display: flex; flex-direction: column; align-items: center; gap: 1mm; }
+.sb-answer__label { font-size: 8pt; line-height: 1; }
+.sb-answer .sudoku-print-board { border-width: 1px; }
+.sb-answer .sudoku-print-cell { font-weight: 400; color: #666; border-width: 0.5px; }
+.sb-answer .sudoku-print-cell--boxl { border-left-width: 1px; }
+.sb-answer .sudoku-print-cell--boxt { border-top-width: 1px; }
+.sb-answer .sudoku-print-cell--given { font-weight: 700; color: black; }
 
 /* Minesweeper */
 .ms-board {
@@ -2449,11 +2450,10 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
   font-weight: 500;
 }
 .word-search-controls { gap: var(--space-2); margin-top: var(--space-2); }
-.word-search-print-actions { max-width: 360px; margin-left: auto; margin-right: auto; }
 
-/* Word search printable sheet — two boards tiled side by side (one for hard),
-   each a grid with its own word list below. Tiling across, not stacking down,
-   keeps both boards plus their lists on a single A4 page. */
+/* Word search printable sheet: each board is a grid (its size in mm is set
+   inline per recipe) with its own word list below. 4 per page in two
+   columns; 2 and 1 per page in one column. */
 .word-search-print-sheet {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -2461,7 +2461,7 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
   justify-content: center;
   align-content: start;
 }
-.word-search-print-sheet--single { grid-template-columns: 1fr; }
+.word-search-print-sheet--pp1, .word-search-print-sheet--pp2 { grid-template-columns: 1fr; }
 .word-search-print-board {
   display: flex;
   flex-direction: column;
@@ -2475,10 +2475,9 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
   grid-template-columns: repeat(var(--ws-size), 1fr);
   grid-template-rows: repeat(var(--ws-size), 1fr);
   border: 2px solid black;
+  position: relative;
+  max-width: 100%;
 }
-.word-search-print-board--easy   .word-search-print-grid { width: 84mm;  height: 84mm;  }
-.word-search-print-board--medium .word-search-print-grid { width: 84mm;  height: 84mm;  }
-.word-search-print-board--hard   .word-search-print-grid { width: 150mm; height: 150mm; }
 .word-search-print-cell {
   display: flex;
   align-items: center;
@@ -2503,6 +2502,13 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
   font-weight: 600;
   text-transform: uppercase;
 }
+
+/* Word search answers: small grids with each word marked by a rounded,
+   light stroke over its letters. */
+.sb-answer .word-search-print-grid { border-width: 1px; }
+.sb-answer .word-search-print-cell { border-width: 0.5px; font-weight: 400; }
+.ws-answer__marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.ws-answer__mark { stroke: rgba(0, 0, 0, 0.28); stroke-width: 0.75; stroke-linecap: round; fill: none; }
 
 /* ---- Guide the robot ---- */
 .robot-instruction,

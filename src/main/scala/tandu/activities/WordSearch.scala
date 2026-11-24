@@ -4,12 +4,11 @@ import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import tandu.{AppState, Page, Routing}
 import tandu.i18n.{Lang, Strings}
-import tandu.ui.{Components, Mode, ModeChooser, Printable, RulesCard}
+import tandu.ui.{Components, Mode, ModeChooser, RulesCard, SheetBuilder}
 import tandu.ui.Components.s
 import tandu.ui.DomExt.*
 
 import scala.collection.mutable
-import scala.scalajs.js
 import scala.util.Random
 
 object WordSearch extends Activity:
@@ -35,6 +34,13 @@ object WordSearch extends Activity:
   private val NE = Dir(-1, 1)
   private val NW = Dir(-1, -1)
 
+  /** Left to right and top to bottom. */
+  val Across: Vector[Dir] = Vector(E, S)
+  /** The two left-to-right diagonals: down-right and up-right. */
+  val Diagonals: Vector[Dir] = Vector(SE, NE)
+  /** The same line read the other way. */
+  def reverse(d: Dir): Dir = Dir(-d.dr, -d.dc)
+
   /** A word as it sits in the grid, with the cells it occupies head-to-tail. */
   final case class Placement(word: String, cells: Vector[(Int, Int)])
 
@@ -50,15 +56,14 @@ object WordSearch extends Activity:
       wordCount: Int,
       maxLen: Int,
       dirs: Vector[Dir],
-      perPage: Int,
       nameKey: Strings => String,
       descKey: Strings => String
   )
 
   val variants: List[Variant] = List(
-    Variant("easy",   8,  6,  7,  Vector(E, S),                 4, _.wordSearch.easy.name,   _.wordSearch.easy.description),
-    Variant("medium", 11, 8,  9,  Vector(E, S, SE, W, N),       4, _.wordSearch.medium.name, _.wordSearch.medium.description),
-    Variant("hard",   13, 10, 11, Vector(E, S, W, N, SE, SW, NE, NW), 1, _.wordSearch.hard.name, _.wordSearch.hard.description)
+    Variant("easy",   8,  6,  7,  Vector(E, S),                 _.wordSearch.easy.name,   _.wordSearch.easy.description),
+    Variant("medium", 11, 8,  9,  Vector(E, S, SE, W, N),       _.wordSearch.medium.name, _.wordSearch.medium.description),
+    Variant("hard",   13, 10, 11, Vector(E, S, W, N, SE, SW, NE, NW), _.wordSearch.hard.name, _.wordSearch.hard.description)
   )
 
   // ---------- generator ----------
@@ -69,19 +74,35 @@ object WordSearch extends Activity:
     * own script. */
   def normalize(w: String): String = w.filter(_.isLetter).toUpperCase
 
-  /** Build a puzzle for `v` from the current language's word bank. Words are
-    * placed by randomized trial — overlapping shared letters is allowed — and
-    * any cell left empty is filled with a letter sampled from the placed words,
-    * so the filler stays in-script and never betrays the hidden words. */
+  /** Build a puzzle for `v` from the current language's word bank. */
   def generate(v: Variant, lang: Lang, rng: Random = new Random()): Puzzle =
-    val grid = Array.fill(v.size, v.size)(' ')
+    build(v.size, v.dirs, wordPool(lang, v.maxLen, rng).iterator, v.wordCount, rng)
+
+  /** The words of the language's bank that fit (3 to `maxLen` letters,
+    * normalized, no repeats), in random order. */
+  def wordPool(lang: Lang, maxLen: Int, rng: Random): Vector[String] =
+    rng.shuffle(WordBank.forLang(lang).map(normalize).filter(w => w.length >= 3 && w.length <= maxLen).distinct)
+
+  /** Place up to `wordCount` words from `pool`, in order, on a `size` grid,
+    * then fill the empty cells. Words are placed by randomized trial;
+    * overlapping on a shared letter is allowed. `accept(placed, word)` can
+    * skip a word (for example one that is part of a placed word). */
+  def build(
+      size: Int,
+      dirs: Vector[Dir],
+      pool: Iterator[String],
+      wordCount: Int,
+      rng: Random,
+      accept: (collection.Seq[Placement], String) => Boolean = (_, _) => true
+  ): Puzzle =
+    val grid = Array.fill(size, size)(' ')
 
     def fits(w: String, r0: Int, c0: Int, d: Dir): Option[Vector[(Int, Int)]] =
       val cells = (0 until w.length).map(i => (r0 + d.dr * i, c0 + d.dc * i)).toVector
       // Bounds first (short-circuits before the grid read), then a free or
       // matching letter — one pass over the cells.
       val ok = cells.zipWithIndex.forall { case ((r, c), i) =>
-        r >= 0 && r < v.size && c >= 0 && c < v.size &&
+        r >= 0 && r < size && c >= 0 && c < size &&
           (grid(r)(c) == ' ' || grid(r)(c) == w.charAt(i))
       }
       Option.when(ok)(cells)
@@ -92,34 +113,37 @@ object WordSearch extends Activity:
       // random direction per attempt instead would let across/down — which fit
       // far more easily — almost always win the first slot, so diagonals (and
       // backwards words) barely appeared even on the tiers that allow them.
-      val dirs = rng.shuffle(v.dirs).iterator
+      val ds = rng.shuffle(dirs).iterator
       var placed: Option[Placement] = None
-      while dirs.hasNext && placed.isEmpty do
-        val d = dirs.next()
+      while ds.hasNext && placed.isEmpty do
+        val d = ds.next()
         var attempts = 0
         while attempts < 30 && placed.isEmpty do
-          fits(w, rng.nextInt(v.size), rng.nextInt(v.size), d).foreach { cells =>
+          fits(w, rng.nextInt(size), rng.nextInt(size), d).foreach { cells =>
             cells.zipWithIndex.foreach { case ((r, c), i) => grid(r)(c) = w.charAt(i) }
             placed = Some(Placement(w, cells))
           }
           attempts += 1
       placed
 
-    val pool = rng.shuffle(
-      WordBank.forLang(lang).map(normalize).filter(w => w.length >= 3 && w.length <= v.maxLen).distinct
-    )
-
     val placements = mutable.ArrayBuffer.empty[Placement]
-    val it = pool.iterator
-    while placements.size < v.wordCount && it.hasNext do
-      tryPlace(it.next()).foreach(placements += _)
+    while placements.size < wordCount && pool.hasNext do
+      val w = pool.next()
+      if accept(placements, w) then tryPlace(w).foreach(placements += _)
+    fillIn(size, placements.toVector, rng)
 
-    val letters = placements.flatMap(_.word.toVector).toVector
+  /** The grid of the placed words, with every other cell filled with a
+    * letter sampled from the placed words, so the filler stays in-script and
+    * never betrays the hidden words. New filler for the same words: call it
+    * again. */
+  def fillIn(size: Int, placements: Vector[Placement], rng: Random): Puzzle =
+    val grid = Array.fill(size, size)(' ')
+    for pl <- placements; ((r, c), i) <- pl.cells.zipWithIndex do grid(r)(c) = pl.word.charAt(i)
+    val letters = placements.flatMap(_.word.toVector)
     val fillPool = if letters.nonEmpty then letters else ('A' to 'Z').toVector
-    for r <- 0 until v.size; c <- 0 until v.size do
+    for r <- 0 until size; c <- 0 until size do
       if grid(r)(c) == ' ' then grid(r)(c) = fillPool(rng.nextInt(fillPool.size))
-
-    Puzzle(v.size, grid.iterator.map(_.toVector).toVector, placements.toVector)
+    Puzzle(size, grid.iterator.map(_.toVector).toVector, placements)
 
   // ---------- play state ----------
 
@@ -172,13 +196,18 @@ object WordSearch extends Activity:
         label = _.mode.offline,
         materials = List(_.offline.materials.printer, _.offline.materials.paperPen),
         hint = Some(_.offline.wordSearch.sheetHint),
-        render = () => renderOffline()
+        render = () => SheetBuilder.printPage(
+          WordSearchSheet.sheetSpec,
+          id,
+          RulesCard.render(List(RulesCard.fromRules(_.offline.wordSearch.rules)))
+        )
       )
     ))
 
   // Easy is the implicit default when the URL has no variant segment.
   private val DefaultVariant = variants(0)
-  private val variantSignal: Signal[Variant] =
+  // Lazy so that headless tests can use the generator without a DOM/router.
+  private lazy val variantSignal: Signal[Variant] =
     Routing.router.currentPageSignal.map {
       case Page.Activity(`id`, _ :: vId :: _) =>
         variants.find(_.id == vId).getOrElse(DefaultVariant)
@@ -328,79 +357,5 @@ object WordSearch extends Activity:
             onClick --> (_ => Routing.go(Page.Activity(id, List("in-app", v.id))))
           )
         }
-      )
-    )
-
-  // ---------- print ----------
-
-  /** One printed page's worth of puzzles (the variant's usual per-page batch),
-    * as a bare body for composed documents like workbooks. */
-  def printSheetBody(v: Variant, lang: Lang, rng: Random = new Random()): HtmlElement =
-    div(
-      cls := "word-search-print-sheet",
-      cls("word-search-print-sheet--single") := v.perPage == 1,
-      List.fill(v.perPage)(printablePuzzle(v, generate(v, lang, rng)))
-    )
-
-  private def renderOffline(): HtmlElement =
-    val puzzles: Var[List[(Variant, Puzzle)]] = Var(Nil)
-
-    def printBatch(v: Variant): Unit =
-      val lang = AppState.lang.now()
-      puzzles.set(List.fill(v.perPage)(v -> generate(v, lang)))
-      val _ = js.timers.setTimeout(50)(Printable.print())
-
-    div(
-      cls := "stack-lg",
-      div(
-        cls := "no-print",
-        RulesCard.render(List(RulesCard.fromRules(_.offline.wordSearch.rules)))
-      ),
-      div(
-        cls := "no-print stack-lg word-search-print-actions",
-        variants.map { v =>
-          button(
-            cls := "btn btn--lg btn--block",
-            child.text <-- AppState.strings.map(str => s"${str.printable.print} — ${v.nameKey(str)}"),
-            onClick --> (_ => printBatch(v))
-          )
-        }
-      ),
-      div(
-        cls := "print-only",
-        Printable.render(
-          title = _.offline.wordSearch.printTitle,
-          body = div(
-            cls := "word-search-print-sheet",
-            // Hard prints one big board per page; the rest tile two-up.
-            cls("word-search-print-sheet--single") <-- puzzles.signal.map(_.headOption.exists(_._1.perPage == 1)),
-            children <-- puzzles.signal.map(_.map((v, p) => printablePuzzle(v, p)))
-          )
-        )
-      )
-    )
-
-  private def printablePuzzle(v: Variant, p: Puzzle): HtmlElement =
-    div(
-      cls := s"word-search-print-board word-search-print-board--${v.id}",
-      div(
-        cls := "word-search-print-grid",
-        styleAttr := s"--ws-size: ${v.size}",
-        (0 until v.size).flatMap { r =>
-          (0 until v.size).map { c =>
-            div(cls := "word-search-print-cell", p.letterAt(r, c).toString)
-          }
-        }
-      ),
-      div(
-        cls := "word-search-print-words",
-        h4(
-          cls := "word-search-print-words__title",
-          child.text <-- AppState.strings.map(_.offline.wordSearch.wordsLabel)
-        ),
-        ul(
-          cls := "word-search-print-list",
-          p.words.map(w => li(w))
-        )
       )
     )

@@ -489,7 +489,7 @@ object WorkbookPage:
       r.rows.flatMap { row =>
         Workbook.byId(row.sourceId).toList.flatMap { (_, src) =>
           val bodies = src.settings match
-            case Some(st) => st.pages(src.paramsOf(row), row.count, rng)
+            case Some(st) => st.pages(src.paramsOf(row), row.count, lang, rng)
             case None     => (0 until row.count).map(i => src.render(Ctx(lang, rng, i)))
           bodies.map(body => Printable.render(title = src.titleOf(row), body = body))
         }

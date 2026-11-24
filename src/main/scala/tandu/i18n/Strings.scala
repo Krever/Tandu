@@ -131,7 +131,8 @@ object Strings:
       blackAndWhite: String,
       startFrom: String,
       pages: String,
-      custom: String
+      custom: String,
+      answers: String
   )
 
   final case class Timer(
@@ -263,8 +264,7 @@ object Strings:
       symbolsShapes: String,
       symbolsDigits: String,
       level: String,
-      perPage: String,
-      answers: String
+      perPage: String
   )
 
   final case class MazeOff(
@@ -303,7 +303,18 @@ object Strings:
       printTitle: String,
       sheetHint: String,
       wordsLabel: String,
+      form: WordSearchForm,
       rules: Rules
+  )
+
+  /** Labels of the Word Search sheet builder form (print mode). */
+  final case class WordSearchForm(
+      perPage: String,
+      size: String,
+      words: String,
+      directions: String,
+      diagonal: String,
+      backwards: String
   )
 
   final case class GuideRobotOff(
@@ -1080,7 +1091,8 @@ object Strings:
       blackAndWhite = "Black and white",
       startFrom = "Start from",
       pages = "Pages",
-      custom = "Custom"
+      custom = "Custom",
+      answers = "Answers"
     ),
     timer = Timer(
       name = "Timer",
@@ -1230,8 +1242,7 @@ object Strings:
           symbolsShapes = "Shapes",
           symbolsDigits = "Digits",
           level = "Difficulty",
-          perPage = "Puzzles per page",
-          answers = "Answers"
+          perPage = "Puzzles per page"
         ),
         rules = Rules("How to play", List(
           "Fill the grid so every row, every column, and every 3×3 box contains each digit 1–9 exactly once.",
@@ -1278,6 +1289,14 @@ object Strings:
         printTitle = "Word Search — find the hidden words",
         sheetHint = "Print the sheet and circle each word you find. The word list sits below the grid.",
         wordsLabel = "Find these words",
+        form = WordSearchForm(
+          perPage = "Puzzles per page",
+          size = "Size",
+          words = "Words",
+          directions = "Directions",
+          diagonal = "Diagonal",
+          backwards = "Backwards"
+        ),
         rules = Rules("How to play", List(
           "Every word from the list is hidden in the grid of letters.",
           "Words run in a straight line — across, down, or diagonally, sometimes backwards.",
@@ -1914,7 +1933,8 @@ object Strings:
       blackAndWhite = "Czarno-białe",
       startFrom = "Zacznij od",
       pages = "Strony",
-      custom = "Własne"
+      custom = "Własne",
+      answers = "Rozwiązania"
     ),
     timer = Timer(
       name = "Stoper",
@@ -2064,8 +2084,7 @@ object Strings:
           symbolsShapes = "Kształty",
           symbolsDigits = "Cyfry",
           level = "Trudność",
-          perPage = "Zagadek na stronie",
-          answers = "Rozwiązania"
+          perPage = "Zagadek na stronie"
         ),
         rules = Rules("Jak grać", List(
           "Wypełnij planszę tak, by w każdym wierszu, każdej kolumnie i każdym kwadracie 3×3 znalazła się każda cyfra od 1 do 9 dokładnie raz.",
@@ -2112,6 +2131,14 @@ object Strings:
         printTitle = "Wykreślanka — znajdź ukryte słowa",
         sheetHint = "Wydrukuj kartkę i zakreślaj znalezione słowa. Lista słów jest pod planszą.",
         wordsLabel = "Znajdź te słowa",
+        form = WordSearchForm(
+          perPage = "Zagadek na stronie",
+          size = "Rozmiar",
+          words = "Słowa",
+          directions = "Kierunki",
+          diagonal = "Na ukos",
+          backwards = "Wspak"
+        ),
         rules = Rules("Jak grać", List(
           "Każde słowo z listy jest ukryte w siatce liter.",
           "Słowa biegną w linii prostej — w poziomie, pionie lub po skosie, czasem wspak.",
@@ -2748,7 +2775,8 @@ object Strings:
       blackAndWhite = "Blanco y negro",
       startFrom = "Empezar con",
       pages = "Páginas",
-      custom = "Personalizado"
+      custom = "Personalizado",
+      answers = "Soluciones"
     ),
     timer = Timer(
       name = "Cronómetro",
@@ -2898,8 +2926,7 @@ object Strings:
           symbolsShapes = "Formas",
           symbolsDigits = "Números",
           level = "Dificultad",
-          perPage = "Enigmas por página",
-          answers = "Soluciones"
+          perPage = "Enigmas por página"
         ),
         rules = Rules("Cómo jugar", List(
           "Rellena la cuadrícula de modo que cada fila, cada columna y cada caja 3×3 contenga los dígitos del 1 al 9 exactamente una vez.",
@@ -2946,6 +2973,14 @@ object Strings:
         printTitle = "Sopa de letras — encuentra las palabras",
         sheetHint = "Imprime la hoja y rodea cada palabra que encuentres. La lista está debajo de la cuadrícula.",
         wordsLabel = "Encuentra estas palabras",
+        form = WordSearchForm(
+          perPage = "Sopas por página",
+          size = "Tamaño",
+          words = "Palabras",
+          directions = "Direcciones",
+          diagonal = "Diagonal",
+          backwards = "Al revés"
+        ),
         rules = Rules("Cómo jugar", List(
           "Cada palabra de la lista está escondida en la cuadrícula de letras.",
           "Las palabras van en línea recta — en horizontal, vertical o diagonal, a veces al revés.",
@@ -3582,7 +3617,8 @@ object Strings:
       blackAndWhite = "Noir et blanc",
       startFrom = "Partir de",
       pages = "Pages",
-      custom = "Personnalisé"
+      custom = "Personnalisé",
+      answers = "Solutions"
     ),
     timer = Timer(
       name = "Minuteur",
@@ -3732,8 +3768,7 @@ object Strings:
           symbolsShapes = "Formes",
           symbolsDigits = "Chiffres",
           level = "Difficulté",
-          perPage = "Grilles par page",
-          answers = "Solutions"
+          perPage = "Grilles par page"
         ),
         rules = Rules("Comment jouer", List(
           "Remplissez la grille pour que chaque ligne, chaque colonne et chaque carré 3×3 contienne chaque chiffre de 1 à 9 exactement une fois.",
@@ -3780,6 +3815,14 @@ object Strings:
         printTitle = "Mots mêlés — trouve les mots cachés",
         sheetHint = "Imprimez la feuille et entourez chaque mot trouvé. La liste est sous la grille.",
         wordsLabel = "Trouve ces mots",
+        form = WordSearchForm(
+          perPage = "Grilles par page",
+          size = "Taille",
+          words = "Mots",
+          directions = "Directions",
+          diagonal = "Diagonale",
+          backwards = "À l’envers"
+        ),
         rules = Rules("Comment jouer", List(
           "Chaque mot de la liste est caché dans la grille de lettres.",
           "Les mots vont en ligne droite — à l'horizontale, à la verticale ou en diagonale, parfois à l'envers.",
@@ -4416,7 +4459,8 @@ object Strings:
       blackAndWhite = "Schwarz-weiß",
       startFrom = "Vorlage",
       pages = "Seiten",
-      custom = "Eigene"
+      custom = "Eigene",
+      answers = "Lösungen"
     ),
     timer = Timer(
       name = "Stoppuhr",
@@ -4566,8 +4610,7 @@ object Strings:
           symbolsShapes = "Formen",
           symbolsDigits = "Ziffern",
           level = "Schwierigkeit",
-          perPage = "Rätsel pro Seite",
-          answers = "Lösungen"
+          perPage = "Rätsel pro Seite"
         ),
         rules = Rules("So wird gespielt", List(
           "Füllt das Gitter so aus, dass jede Reihe, jede Spalte und jeder 3×3-Block die Ziffern 1–9 jeweils genau einmal enthält.",
@@ -4614,6 +4657,14 @@ object Strings:
         printTitle = "Wortsuche — finde die versteckten Wörter",
         sheetHint = "Druckt das Blatt aus und kreist jedes gefundene Wort ein. Die Wortliste steht unter dem Gitter.",
         wordsLabel = "Finde diese Wörter",
+        form = WordSearchForm(
+          perPage = "Rätsel pro Seite",
+          size = "Größe",
+          words = "Wörter",
+          directions = "Richtungen",
+          diagonal = "Diagonal",
+          backwards = "Rückwärts"
+        ),
         rules = Rules("So wird gespielt", List(
           "Jedes Wort aus der Liste ist im Buchstabengitter versteckt.",
           "Die Wörter verlaufen gerade — waagerecht, senkrecht oder diagonal, manchmal rückwärts.",

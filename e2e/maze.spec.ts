@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test"
-import { stepperMinus, stepperPlus, startPrinting } from "./helpers"
+import { guardConsole, startPrinting, stepperMinus, stepperPlus } from "./helpers"
 
 // The Maze print page is a sheet builder: presets fill a form, a live
 // preview shows the page, and the print matches the preview.
@@ -16,20 +16,7 @@ const squareOnly = async (page) => {
   await page.getByTestId("maze-shape-hex").click()
 }
 
-// Errors that Airstream catches go to the console and do not fail a step,
-// thus each test also checks that the console has no errors.
-let consoleErrors: string[] = []
-
-test.beforeEach(async ({ page }) => {
-  consoleErrors = []
-  page.on("console", m => { if (m.type() === "error") consoleErrors.push(m.text()) })
-  page.on("pageerror", e => consoleErrors.push(e.message))
-  await page.addInitScript(() => { window.print = () => {} })
-})
-
-test.afterEach(() => {
-  expect(consoleErrors).toEqual([])
-})
+guardConsole(test, expect)
 
 test("print mode: presets fill the form, the preview follows, print matches it", async ({ page }) => {
   await page.goto("/activity/maze/print")

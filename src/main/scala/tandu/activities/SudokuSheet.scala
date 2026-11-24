@@ -1,7 +1,7 @@
 package tandu.activities
 
 import com.raquo.laminar.api.L.*
-import tandu.i18n.Strings
+import tandu.i18n.{Lang, Strings}
 import tandu.ui.SheetBuilder
 import tandu.ui.Components.s
 
@@ -66,8 +66,8 @@ object SudokuSheet:
 
   /** All page bodies of a workbook row; the answer pages follow when the
     * row has answers on. */
-  def workbookPages(token: String, n: Int, rng: Random): Seq[HtmlElement] =
-    SheetBuilder.workbookPages(sheetSpec, token, n, rng)
+  def workbookPages(token: String, n: Int, lang: Lang, rng: Random): Seq[HtmlElement] =
+    SheetBuilder.workbookPages(sheetSpec, token, n, lang, rng)
 
   /** The editor of a workbook row: the print page's form and preview. */
   def settingsEditor(token: Var[String]): HtmlElement = SheetBuilder.embedded(sheetSpec, token)
@@ -125,13 +125,8 @@ object SudokuSheet:
   /** One puzzle of a page and the kind of symbols that it is printed in. */
   final case class SheetPuzzle(symbols: Symbols, puzzle: Puzzle)
 
-  /** The solved grid of one puzzle, labelled "page·puzzle" (both from 1). */
-  final case class AnswerEntry(label: String, puzzle: SheetPuzzle)
-
-  /** A page of the sheet: puzzles, or answers. */
-  enum SheetPage:
-    case Puzzles(puzzles: Vector[SheetPuzzle])
-    case Answers(entries: Vector[AnswerEntry])
+  // The pages: puzzles, then answers (see SheetBuilder.withAnswers).
+  export SheetBuilder.{AnswerEntry, SheetPage}
 
   /** The answer page: the board size in mm, and the boards in a row and in
     * a column. Answers are small: more of them fit on a page than puzzles. */
@@ -145,39 +140,27 @@ object SudokuSheet:
     cols * rows
 
   /** `n` puzzle pages from one seed, then the answer pages when answers
-    * are on. Puzzle page k has its own seed, so it does not change when
-    * pages are added, and it can be made without the other pages. An
-    * answer page makes only the puzzle pages that it shows. With both
-    * kinds of symbols, the puzzles go through them in shuffled rounds
+    * are on (see [[SheetBuilder.withAnswers]]). With both kinds of
+    * symbols, the puzzles go through them in shuffled rounds
     * (with two kinds: they alternate), on a page and from page to page.
     * The rounds are made for [[SheetBuilder.MaxPages]] pages, so they also
     * do not change when pages are added. */
-  def sheetPages(c: SheetConfig, n: Int, seed: Long): IndexedSeq[SheetPage] =
+  def sheetPages(c: SheetConfig, n: Int, seed: Long): IndexedSeq[SheetPage[SheetPuzzle]] =
     val per = c.perPage.n
     val kinds = SheetBuilder.rounds(Symbols.values.toVector.filter(c.symbols), math.max(n, SheetBuilder.MaxPages) * per, new Random(seed))
-    val puzzlePages = SheetBuilder.lazyPages(n) { k =>
-      val rng = new Random(seed + 1_000_003L * k)
+    SheetBuilder.withAnswers(n, per, answersPerPage(c.size), c.answers, seed) { (k, rng) =>
       Vector.tabulate(per)(j => SheetPuzzle(kinds(k * per + j), generate(c.size, c.level, rng)))
     }
-    val perAnswerPage = answersPerPage(c.size)
-    val answerPages = if c.answers then (n * per + perAnswerPage - 1) / perAnswerPage else 0
-    def answers(a: Int): Vector[AnswerEntry] =
-      (a * perAnswerPage until math.min((a + 1) * perAnswerPage, n * per)).map { i =>
-        val (k, j) = (i / per, i % per)
-        AnswerEntry(s"${k + 1}·${j + 1}", puzzlePages(k)(j))
-      }.toVector
-    SheetBuilder.lazyPages(n + answerPages)(i =>
-      if i < n then SheetPage.Puzzles(puzzlePages(i)) else SheetPage.Answers(answers(i - n)))
 
   // ---------- sheet builder ----------
 
-  lazy val sheetSpec: SheetBuilder.Spec[SheetConfig, SheetPage] = SheetBuilder.Spec(
+  lazy val sheetSpec: SheetBuilder.Spec[SheetConfig, SheetPage[SheetPuzzle]] = SheetBuilder.Spec(
     testIdPrefix = "sudoku",
     presets = sheetPresets,
     encode = encodeConfig,
     decode = decodeConfig,
     title = _ => _.offline.sudoku.printTitle,
-    pagesOf = sheetPages,
+    pagesOf = (c, n, seed, _) => sheetPages(c, n, seed),
     body = sheetBody,
     form = sheetForm,
     newLabel = _.sudoku.newGame
@@ -221,7 +204,7 @@ object SudokuSheet:
       }
     )
 
-  def sheetBody(c: SheetConfig, page: SheetPage): HtmlElement =
+  def sheetBody(c: SheetConfig, page: SheetPage[SheetPuzzle]): HtmlElement =
     page match
       case SheetPage.Puzzles(ps) =>
         div(
@@ -239,22 +222,8 @@ object SudokuSheet:
         )
       case SheetPage.Answers(entries) =>
         val (mm, cols, _) = answerLayout(c.size)
-        div(
-          cls := "sudoku-answers",
-          h3(cls := "sudoku-answers__title", child.text <-- s(form(_.answers))),
-          div(
-            cls := "sudoku-answers__grid",
-            styleAttr := s"grid-template-columns: repeat($cols, auto);",
-            entries.map { e =>
-              val p = e.puzzle
-              div(
-                cls := "sudoku-answer",
-                div(cls := "sudoku-answer__label", e.label),
-                board(c.size, p.puzzle.solution, symbolsOf(c.size, p.symbols), mm, Some(p.puzzle.givens))
-              )
-            }
-          )
-        )
+        SheetBuilder.answersBody(entries, cols)(p =>
+          board(c.size, p.puzzle.solution, symbolsOf(c.size, p.symbols), mm, Some(p.puzzle.givens)))
 
   /** The form rows: size, symbols, difficulty, puzzles per page, answers.
     * Symbols are chips (one or both kinds); Shapes is disabled for 9×9. */
@@ -280,5 +249,5 @@ object SudokuSheet:
         "sudoku-per-page", c.map(_.perPage),
         PerPage.values.toList.map(p => (p, p.n.toString, Val(p.n.toString))),
         p => config.update(_.copy(perPage = p)))),
-      SheetBuilder.flag(config, "sudoku-answers", form(_.answers), _.answers, k => k.copy(answers = !k.answers))
+      SheetBuilder.flag(config, "sudoku-answers", _.printable.answers, _.answers, k => k.copy(answers = !k.answers))
     )

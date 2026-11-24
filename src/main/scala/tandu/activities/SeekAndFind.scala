@@ -3,7 +3,7 @@ package tandu.activities
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import tandu.{AppState, Page, Routing}
-import tandu.i18n.{Lang, Strings}
+import tandu.i18n.Strings
 import tandu.ui.{Components, Mode, ModeChooser, Pictures, RulesCard, SheetBuilder}
 import tandu.ui.SheetBuilder.{clamp, named, MaxPages}
 import tandu.ui.Components.s
@@ -652,15 +652,8 @@ object SeekAndFind extends Activity:
       .orElse(Option.when(c == countSheetConfig)(_.offline.seekAndFind.countSheetName))
       .getOrElse(_.printable.custom)
 
-  def tokenTitle(token: String): Strings => String = sheetTitle(decodeConfig(token))
 
-  /** All `n` pages of a workbook row: the same generator as the print page,
-    * so the themes come in rounds there too. */
-  def workbookPages(token: String, n: Int, lang: Lang, rng: Random): Seq[HtmlElement] =
-    SheetBuilder.workbookPages(sheetSpec, token, n, lang, rng)
 
-  /** The workbook row editor (see [[SheetBuilder.embedded]]). */
-  def settingsEditor(token: Var[String]): HtmlElement = SheetBuilder.embedded(sheetSpec, token)
 
   /** The sheet title that agrees with the recipe. */
   def sheetTitle(c: SheetConfig): Strings => String = (c.task, c.answer) match
@@ -672,7 +665,7 @@ object SeekAndFind extends Activity:
     case Task.Find  => seekSheet(p, c.showCounts)
     case Task.Count => countSheet(p, c.answer)
 
-  private lazy val sheetSpec: SheetBuilder.Spec[SheetConfig, Puzzle] = SheetBuilder.Spec(
+  lazy val sheetSpec: SheetBuilder.Spec[SheetConfig, Puzzle] = SheetBuilder.Spec(
     testIdPrefix = "snf",
     presets = sheetPresets,
     encode = encodeConfig,

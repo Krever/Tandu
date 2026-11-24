@@ -8,6 +8,13 @@ export const stepperPlus = (page, testId: string) => page.getByTestId(testId).lo
   * Ctrl+P does. */
 export const startPrinting = (page) => page.evaluate(() => window.dispatchEvent(new Event("beforeprint")))
 
+/** Print media on an A4-sized viewport (96 dpi), for print screenshots
+  * and print layout checks. */
+export async function printA4(page) {
+  await page.emulateMedia({ media: "print" })
+  await page.setViewportSize({ width: 794, height: 1123 })
+}
+
 /** Errors that Airstream catches go to the console and do not fail a step.
   * This makes each test of the file (or of the describe block) fail on a
   * console error, and stubs `window.print`. */

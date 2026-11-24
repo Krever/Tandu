@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test"
+import { printA4 } from "./helpers"
 
 // The generator traces real emoji glyphs at runtime, so these tests double as
 // a smoke check that the trace→simplify pipeline yields a playable puzzle on
@@ -47,7 +48,6 @@ test("print mode fills an A4 sheet with two puzzles", async ({ page }) => {
     bs => bs.map(b => b.getAttribute("data-emoji")))
   expect(new Set(emoji).size).toBe(2)
 
-  await page.emulateMedia({ media: "print" })
-  await page.setViewportSize({ width: 794, height: 1123 }) // A4 @ 96dpi
+  await printA4(page)
   await page.screenshot({ path: "/tmp/dots-print.png", fullPage: true })
 })

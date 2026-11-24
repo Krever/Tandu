@@ -4,7 +4,7 @@ import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import tandu.{AppState, Page, Routing}
 import tandu.i18n.Strings
-import tandu.ui.{Components, Mode, ModeChooser, Pictures, Printable, RulesCard}
+import tandu.ui.{Components, Mode, ModeChooser, RulesCard, SheetBuilder}
 import tandu.ui.Components.s
 import tandu.ui.DomExt.*
 
@@ -77,22 +77,33 @@ object GuideRobot extends Activity:
     def end: Cell = states.last.cell
     def gotStar(star: Option[Cell]): Boolean = star.forall(sc => states.exists(_.cell == sc))
 
+  /** The robot after one command, or None when the command crashes (a move
+    * off the grid or into a wall). A move turns the robot to the direction
+    * of the move; a turn rotates it in place. */
+  def step(p: Puzzle, bot: Bot, cmd: Cmd): Option[Bot] =
+    def advance(d: Dir): Option[Bot] =
+      val next = (bot.cell._1 + d.dr, bot.cell._2 + d.dc)
+      Option.when(p.passable(next))(Bot(next, d))
+    cmd match
+      case Cmd.Step(d)   => advance(d)
+      case Cmd.Forward   => advance(bot.facing)
+      case Cmd.TurnLeft  => Some(bot.copy(facing = bot.facing.ccw))
+      case Cmd.TurnRight => Some(bot.copy(facing = bot.facing.cw))
+
   def simulate(p: Puzzle, program: Vector[Cmd]): Run =
     var states  = Vector(Bot(p.start, p.startFacing))
     var crashed = false
-    var i       = 0
-    def advance(d: Dir): Unit =
-      val (r, c) = states.last.cell
-      val next   = (r + d.dr, c + d.dc)
-      if p.passable(next) then states = states :+ Bot(next, d) else crashed = true
-    while i < program.length && !crashed do
-      program(i) match
-        case Cmd.Step(d)    => advance(d)
-        case Cmd.Forward    => advance(states.last.facing)
-        case Cmd.TurnLeft   => states = states :+ states.last.copy(facing = states.last.facing.ccw)
-        case Cmd.TurnRight  => states = states :+ states.last.copy(facing = states.last.facing.cw)
-      i += 1
+    val it      = program.iterator
+    while it.hasNext && !crashed do
+      step(p, states.last, it.next()) match
+        case Some(b) => states = states :+ b
+        case None    => crashed = true
     Run(states, crashed)
+
+  /** The start facing of a new board: random in the turning tiers, right
+    * otherwise (it does not matter for absolute arrows). */
+  private[activities] def randomFacing(turns: Boolean, rng: Random): Dir =
+    if turns then Dir.values(rng.nextInt(Dir.values.length)) else Dir.Right
 
   enum Outcome:
     case Won, Crashed, MissedStar, Missed
@@ -111,7 +122,7 @@ object GuideRobot extends Activity:
   private def manhattan(a: Cell, b: Cell): Int =
     math.abs(a._1 - b._1) + math.abs(a._2 - b._2)
 
-  private def allCells(size: Int): Vector[Cell] =
+  private[activities] def allCells(size: Int): Vector[Cell] =
     (for r <- 0 until size; c <- 0 until size yield (r, c)).toVector
 
   /** Breadth-first reachability over the free cells. Turning is free and always
@@ -163,7 +174,7 @@ object GuideRobot extends Activity:
           val c = randCell()
           if !reserved.contains(c) then walls += c
           tries += 1
-        val facing = if v.turns then Dir.values(rng.nextInt(Dir.values.length)) else Dir.Right
+        val facing = randomFacing(v.turns, rng)
         val puzzle = Puzzle(v.size, start, facing, goal, star, walls.toSet)
         val solvable = reachable(puzzle, start, goal) &&
           star.forall(sc => reachable(puzzle, start, sc) && reachable(puzzle, sc, goal))
@@ -192,16 +203,14 @@ object GuideRobot extends Activity:
       hasStar: Boolean,
       turns: Boolean,
       minDist: Int,
-      perPage: Int,
-      writeBoxes: Int,
       nameKey: Strings => String,
       descKey: Strings => String
   )
 
   val variants: List[Variant] = List(
-    Variant("easy",   5, 0, false, false, 4, 4, 10, _.guideRobot.easy.name,   _.guideRobot.easy.description),
-    Variant("medium", 6, 6, false, true,  5, 4, 16, _.guideRobot.medium.name, _.guideRobot.medium.description),
-    Variant("hard",   6, 5, true,  true,  4, 4, 18, _.guideRobot.hard.name,   _.guideRobot.hard.description)
+    Variant("easy",   5, 0, false, false, 4, _.guideRobot.easy.name,   _.guideRobot.easy.description),
+    Variant("medium", 6, 6, false, true,  5, _.guideRobot.medium.name, _.guideRobot.medium.description),
+    Variant("hard",   6, 5, true,  true,  4, _.guideRobot.hard.name,   _.guideRobot.hard.description)
   )
 
   // ---------- UI ----------
@@ -222,12 +231,17 @@ object GuideRobot extends Activity:
         label = _.mode.offline,
         materials = List(_.offline.materials.printer, _.offline.materials.paperPen),
         hint = Some(_.offline.guideRobot.sheetHint),
-        render = () => renderOffline()
+        render = () => SheetBuilder.printPage(
+          GuideRobotSheet.sheetSpec,
+          id,
+          RulesCard.render(List(RulesCard.fromRules(_.offline.guideRobot.rules)))
+        )
       )
     ))
 
   private val DefaultVariant = variants(0)
-  private val variantSignal: Signal[Variant] =
+  // Lazy so that headless tests can use the model without a DOM/router.
+  private lazy val variantSignal: Signal[Variant] =
     Routing.router.currentPageSignal.map {
       case Page.Activity(`id`, _ :: vId :: _) =>
         variants.find(_.id == vId).getOrElse(DefaultVariant)
@@ -515,10 +529,18 @@ object GuideRobot extends Activity:
     * turning tiers — wins over the star/goal/wall beneath it. Shared by the live
     * board and the print sheet, which differ only in which cell holds the robot,
     * where its facing comes from, and whether a collected star is hidden. */
-  private def cellBody(p: Puzzle, cell: Cell, isBot: Boolean, facing: Dir, showStar: Boolean, turns: Boolean): Seq[Modifier[HtmlElement]] =
+  private[activities] def cellBody(
+      p: Puzzle,
+      cell: Cell,
+      isBot: Boolean,
+      facing: Dir,
+      showStar: Boolean,
+      turns: Boolean,
+      showGoal: Boolean = true
+  ): Seq[Modifier[HtmlElement]] =
     if isBot then span(cls := "robot-bot", "🤖") +: (if turns then Seq(facingArrow(facing)) else Nil)
     else if p.star.contains(cell) && showStar then Seq(span("⭐"))
-    else if cell == p.goal then Seq(span("🏁"))
+    else if cell == p.goal && showGoal then Seq(span("🏁"))
     else if p.walls.contains(cell) then Seq(span("🧱"))
     else Nil
 
@@ -532,74 +554,4 @@ object GuideRobot extends Activity:
         cls("robot-cell--wall") := p.walls.contains(cell),
         cls("robot-cell--robot") := isRobot,
         cellBody(p, cell, isRobot, robot.facing, showStar = !starGot, turns)
-      )
-
-  // ---------- print ----------
-
-  /** One printed page's worth of puzzles (the variant's usual per-page batch),
-    * as a bare body for composed documents like workbooks. */
-  def printSheetBody(v: Variant, rng: Random = new Random()): HtmlElement =
-    div(
-      cls := "robot-print-sheet",
-      List.fill(v.perPage)(generate(v, rng)).map(p => printablePuzzle(v, p))
-    )
-
-  private def renderOffline(): HtmlElement =
-    // PrintSlot mounts a single variant's sheet, fires the print dialog, then
-    // unmounts it — so only the chosen tier lands in the print job.
-    val slot = Printable.printSlot[Variant]()
-
-    div(
-      cls := "stack-lg",
-      div(
-        cls := "no-print",
-        RulesCard.render(List(RulesCard.fromRules(_.offline.guideRobot.rules)))
-      ),
-      Pictures.bwToggle(),
-      div(
-        cls := "no-print stack-lg robot-print-actions",
-        variants.map { v =>
-          button(
-            cls := "btn btn--lg btn--block",
-            child.text <-- AppState.strings.map(str => s"${str.printable.print} — ${v.nameKey(str)}"),
-            onClick --> (_ => slot.trigger(v))
-          )
-        }
-      ),
-      slot.mount(v =>
-        Printable.render(
-          title = _.offline.guideRobot.printTitle,
-          body = div(
-            cls := "robot-print-sheet",
-            List.fill(v.perPage)(generate(v)).map(p => printablePuzzle(v, p))
-          )
-        )
-      )
-    )
-
-  private def printablePuzzle(v: Variant, p: Puzzle): HtmlElement =
-    div(
-      cls := s"robot-print-item robot-print-item--${v.id}",
-      div(
-        cls := "robot-print-board",
-        styleAttr := s"--robot-size: ${p.size}",
-        printCells(p, v.turns)
-      ),
-      div(
-        cls := "robot-print-write",
-        span(cls := "robot-print-write__label", child.text <-- AppState.strings.map(_.offline.guideRobot.writeLabel)),
-        div(
-          cls := "robot-print-write__boxes",
-          (0 until v.writeBoxes).map(_ => span(cls := "robot-print-box"))
-        )
-      )
-    )
-
-  private def printCells(p: Puzzle, turns: Boolean): Seq[HtmlElement] =
-    for r <- 0 until p.size; c <- 0 until p.size yield
-      val cell = (r, c)
-      div(
-        cls := "robot-cell robot-print-cell",
-        cls("robot-cell--wall") := p.walls.contains(cell),
-        cellBody(p, cell, cell == p.start, p.startFacing, showStar = true, turns)
       )

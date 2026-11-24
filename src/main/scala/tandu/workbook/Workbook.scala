@@ -2,8 +2,9 @@ package tandu.workbook
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
-import tandu.activities.{Battleships, DotToDot, GuideRobot, LetterTracing, MathPractice, Maze, SeekAndFind, SudokuSheet, WordBuilder, WordSearchSheet}
+import tandu.activities.{Battleships, DotToDot, GuideRobotSheet, LetterTracing, MathPractice, Maze, SeekAndFind, SudokuSheet, WordBuilder, WordSearchSheet}
 import tandu.i18n.{Lang, Strings}
+import tandu.ui.SheetBuilder
 
 import scala.scalajs.js
 import scala.util.{Random, Try}
@@ -86,6 +87,22 @@ object Workbook:
     /** The print-sheet title for a row. */
     def titleOf(row: Row): Strings => String = settings.fold(printTitle)(_.title(paramsOf(row)))
 
+  /** A source whose rows have the settings of a print page made with the
+    * sheet builder: the same form, pages and title as the print page. The
+    * default settings are the first preset; `summary` labels a row. */
+  private def sheetSource[C, P](id: String, name: Strings => String, spec: SheetBuilder.Spec[C, P], summary: String => Strings => String): Source =
+    val default = spec.encode(spec.presets.head.config)
+    val pages: (String, Int, Lang, Random) => Seq[HtmlElement] = SheetBuilder.workbookPages(spec, _, _, _, _)
+    Source(id, name, spec.title(spec.presets.head.config),
+      ctx => pages(default, 1, ctx.lang, ctx.rng).head,
+      settings = Some(Settings(
+        default = default,
+        summary = summary,
+        title = token => spec.title(spec.decode(token)),
+        pages = pages,
+        editor = SheetBuilder.embedded(spec, _)
+      )))
+
   /** One kind of page — the unit a parent picks. A row stores a concrete
     * variant (Source) but is presented as its kind, with the variant
     * switchable in place: parents don't know which difficulty fits until
@@ -115,49 +132,26 @@ object Workbook:
     // One source with its own form (the print page's form): find or count,
     // themes, crowd, layout. Rows keep their settings in `params`.
     Group("seek-and-find", "👀", "vermilion", _.seekAndFind.name, List(
-      Source("seek-and-find", _.seekAndFind.name, _.offline.seekAndFind.printTitle,
-        ctx => SeekAndFind.workbookPages(SeekAndFind.presetToken("easy"), 1, ctx.lang, ctx.rng).head,
-        settings = Some(Settings(
-          default = SeekAndFind.presetToken("easy"),
-          summary = SeekAndFind.tokenSummary,
-          title = SeekAndFind.tokenTitle,
-          pages = SeekAndFind.workbookPages,
-          editor = SeekAndFind.settingsEditor
-        )))
+      sheetSource("seek-and-find", _.seekAndFind.name, SeekAndFind.sheetSpec, SeekAndFind.tokenSummary)
     )),
     // One source with its own form (the print page's form): size, symbols,
     // difficulty, puzzles per page, answers. Rows keep their settings in
     // `params`.
     Group("sudoku", "#", "plum", _.sudoku.name, List(
-      Source("sudoku", _.sudoku.name, _.offline.sudoku.printTitle,
-        ctx => SudokuSheet.workbookPages(SudokuSheet.presetToken("easy"), 1, ctx.lang, ctx.rng).head,
-        settings = Some(Settings(
-          default = SudokuSheet.presetToken("easy"),
-          summary = SudokuSheet.tokenSummary,
-          title = _ => _.offline.sudoku.printTitle,
-          pages = SudokuSheet.workbookPages,
-          editor = SudokuSheet.settingsEditor
-        )))
+      sheetSource("sudoku", _.sudoku.name, SudokuSheet.sheetSpec, SudokuSheet.tokenSummary)
     )),
     // One source with its own form (the print page's form): size, loops,
     // mazes per page. Rows keep their settings in `params`.
     Group("maze", "🐭", "peach", _.maze.name, List(
-      Source("maze", _.maze.name, _.offline.maze.printTitle,
-        ctx => Maze.workbookPages(Maze.presetToken("easy"), 1, ctx.lang, ctx.rng).head,
-        settings = Some(Settings(
-          default = Maze.presetToken("easy"),
-          summary = Maze.tokenSummary,
-          title = _ => _.offline.maze.printTitle,
-          pages = Maze.workbookPages,
-          editor = Maze.settingsEditor
-        )))
+      sheetSource("maze", _.maze.name, Maze.sheetSpec, Maze.tokenSummary)
     )),
     // The doc's "occasional variety page" — write-the-program robot sheets.
-    Group("guide-robot", "🤖", "olive", _.guideRobot.name,
-      GuideRobot.variants.map { v =>
-        Source(s"guide-robot-${v.id}", v.nameKey, _.offline.guideRobot.printTitle,
-          ctx => GuideRobot.printSheetBody(v, ctx.rng))
-      }),
+    // One source with its own form (the print page's form): tasks, boards
+    // per page, size, commands, walls, star, program length, answers. Rows
+    // keep their settings in `params`.
+    Group("guide-robot", "🤖", "olive", _.guideRobot.name, List(
+      sheetSource("guide-robot", _.guideRobot.name, GuideRobotSheet.sheetSpec, GuideRobotSheet.tokenSummary)
+    )),
     Group("math", "➕", "mustard", _.mathPractice.name,
       MathPractice.levels.map { l =>
         Source(s"math-${l.id}", l.label, _.mathPractice.printTitle,
@@ -172,15 +166,7 @@ object Workbook:
     // page, size, words, directions, answers. Rows keep their settings in
     // `params`.
     Group("word-search", "🔎", "teal", _.wordSearch.name, List(
-      Source("word-search", _.wordSearch.name, _.offline.wordSearch.printTitle,
-        ctx => WordSearchSheet.workbookPages(WordSearchSheet.presetToken("easy"), 1, ctx.lang, ctx.rng).head,
-        settings = Some(Settings(
-          default = WordSearchSheet.presetToken("easy"),
-          summary = WordSearchSheet.tokenSummary,
-          title = _ => _.offline.wordSearch.printTitle,
-          pages = WordSearchSheet.workbookPages,
-          editor = WordSearchSheet.settingsEditor
-        )))
+      sheetSource("word-search", _.wordSearch.name, WordSearchSheet.sheetSpec, WordSearchSheet.tokenSummary)
     )),
     // 2-player extras for the shared/travel book.
     Group("tic-tac-toe-grids", "⭕", "olive", _.ticTacToe.name, List(
@@ -302,7 +288,7 @@ object Workbook:
       wordSearchRow("easy"),
       Row("math-medium", 1),
       mazeRow("medium"),
-      Row("guide-robot-easy", 1)
+      settingsRow("guide-robot", GuideRobotSheet.presetToken("easy"))
     )),
     // Confident readers: mid/hard everything.
     Preset("age-8", _.workbook.age8plus, Vector(
@@ -314,7 +300,7 @@ object Workbook:
       Row("math-hard", 1),
       Row("word-builder-medium", 1),
       seekRow(SeekAndFind.presetToken("hard")),
-      Row("guide-robot-medium", 1)
+      settingsRow("guide-robot", GuideRobotSheet.presetToken("medium"))
     )),
     // The whole book is understood as shared — game grids belong here.
     Preset("travel", _.workbook.travel, Vector(
@@ -351,16 +337,21 @@ object Workbook:
         d
       }*)
 
-    /** Old source ids of Seek & Find, Maze, Sudoku and Word Search, mapped
-      * to (new source id, settings token of the same sheet). Books saved before
+    /** Old source ids of Seek & Find, Maze, Sudoku, Word Search and Guide
+      * Robot, mapped to (new source id, settings token of the same sheet). Books saved before
       * these kinds got their forms keep their pages. */
     private val legacyRows: Map[String, (String, String)] =
-      val levels = List("easy", "medium", "hard")
-      levels.map(p => s"seek-and-find-$p" -> ("seek-and-find", SeekAndFind.presetToken(p))).toMap +
+      presetRows("seek-and-find", SeekAndFind.sheetSpec) +
         ("seek-and-find-count" -> ("seek-and-find", SeekAndFind.countSheetToken)) ++
-        levels.map(p => s"maze-$p" -> ("maze", Maze.presetToken(p))) ++
+        presetRows("maze", Maze.sheetSpec) ++
         SudokuSheet.legacyTokens.map((id, token) => id -> ("sudoku", token)) ++
-        levels.map(p => s"word-search-$p" -> ("word-search", WordSearchSheet.presetToken(p)))
+        presetRows("word-search", WordSearchSheet.sheetSpec) ++
+        presetRows("guide-robot", GuideRobotSheet.sheetSpec)
+
+    /** The old `<kind>-easy|medium|hard` source ids of a kind, mapped to
+      * the kind and the token of the preset of the same name. */
+    private def presetRows[C](kind: String, spec: SheetBuilder.Spec[C, ?]): Map[String, (String, String)] =
+      List("easy", "medium", "hard").map(p => s"$kind-$p" -> (kind, SheetBuilder.presetToken(spec, p))).toMap
 
     private def migrate(row: Row): Row =
       legacyRows.get(row.sourceId).fold(row)((id, token) => row.copy(sourceId = id, params = Some(token)))

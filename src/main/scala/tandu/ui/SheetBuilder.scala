@@ -1,6 +1,8 @@
 package tandu.ui
 
 import com.raquo.laminar.api.L.*
+import com.raquo.laminar.nodes.RootNode
+import org.scalajs.dom
 import tandu.{AppState, Page, Routing}
 import tandu.i18n.{Lang, Strings}
 import tandu.ui.Components.s
@@ -56,6 +58,11 @@ object SheetBuilder:
   // ---------- codec helpers ----------
 
   def clamp(v: Int, lo: Int, hi: Int): Int = math.max(lo, math.min(hi, v))
+
+  /** The inline style of a square print board `mm` wide with `n` cells a
+    * side; the symbols are `fontRatio` of a cell. */
+  def boardStyle(mm: Int, n: Int, fontRatio: Double): String =
+    s"width: ${mm}mm; height: ${mm}mm; font-size: ${"%.2f".format(fontRatio * mm / n)}mm;"
 
   /** The enum case whose lower-case name is `t`. */
   def named[E](values: Array[E], t: String): Option[E] = values.find(_.toString.toLowerCase == t)
@@ -295,16 +302,61 @@ object SheetBuilder:
 
   // ---------- parts ----------
 
-  /** The scaled-down live page, with action rows under it. */
+  /** The scaled-down live page, with action rows under it. A click (or
+    * Enter) on the page enlarges it: see [[zoomView]]. */
   private def previewBox(spec: Spec[?, ?], sheet: Signal[HtmlElement], below: HtmlElement*): HtmlElement =
+    val page = div(cls := "sb-preview__page", child <-- sheet)
+    // The enlarged view is mounted on the document body, so that no
+    // ancestor (a workbook row) can clip it or move it.
+    var zoomed: Option[RootNode] = None
+    def close(): Unit =
+      zoomed.foreach(_.unmount())
+      zoomed = None
+    def open(): Unit =
+      if zoomed.isEmpty then
+        Option(page.ref.firstElementChild).foreach { printable =>
+          val copy = printable.cloneNode(true).asInstanceOf[dom.html.Element]
+          zoomed = Some(render(dom.document.body, zoomView(copy, () => close())))
+        }
     div(
       cls := "sb-builder__preview stack",
       div(
         cls := "sb-preview",
         dataAttr("testid") := spec.testId("preview"),
-        div(cls := "sb-preview__page", child <-- sheet)
+        role := "button",
+        tabIndex := 0,
+        aria.label <-- s(_.printable.enlarge),
+        page,
+        span(cls := "sb-preview__zoom", aria.hidden := true, "🔍"),
+        onClick --> (_ => open()),
+        onKeyDown.filter(e => e.key == "Enter" || e.key == " ") --> { e => e.preventDefault(); open() },
+        onUnmountCallback(_ => close())
       ),
       below
+    )
+
+  /** The enlarged page: a copy of the preview page (the preview stays as it
+    * is, so nothing moves), as wide as the window allows, over a dimmed
+    * screen. A click anywhere or Esc closes it. */
+  private def zoomView(copy: dom.html.Element, close: () => Unit): HtmlElement =
+    div(
+      cls := "sb-zoom no-print",
+      role := "dialog",
+      htmlAttr("aria-modal", com.raquo.laminar.codecs.StringAsIsCodec) := "true",
+      onClick --> (_ => close()),
+      documentEvents(_.onKeyDown).filter(_.key == "Escape") --> (_ => close()),
+      div(
+        cls := "sb-zoom__page",
+        onMountCallback { ctx =>
+          val el = ctx.thisNode.ref
+          val _ = el.appendChild(copy)
+          // Fit the window width, up to the real size; a page taller than
+          // the window scrolls (the whole page at once would be too small
+          // to read on a wide, low screen).
+          val fit = math.min(1.0, dom.window.innerWidth * 0.94 / el.offsetWidth)
+          el.style.setProperty("zoom", fit.toString)
+        }
+      )
     )
 
   private def newButton(spec: Spec[?, ?], seed: Var[Long]): HtmlElement =

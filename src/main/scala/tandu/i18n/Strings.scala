@@ -132,7 +132,8 @@ object Strings:
       startFrom: String,
       pages: String,
       custom: String,
-      answers: String
+      answers: String,
+      enlarge: String
   )
 
   final case class Timer(
@@ -321,7 +322,28 @@ object Strings:
       printTitle: String,
       sheetHint: String,
       writeLabel: String,
+      form: GuideRobotForm,
       rules: Rules
+  )
+
+  /** Labels of the Guide Robot sheet builder form (print mode), and the
+    * words of the command key and the "Where does it stop?" boards. */
+  final case class GuideRobotForm(
+      tasks: String,
+      taskWrite: String,
+      taskStop: String,
+      perPage: String,
+      size: String,
+      commands: String,
+      arrows: String,
+      turns: String,
+      walls: String,
+      star: String,
+      length: String,
+      keyForward: String,
+      keyLeft: String,
+      keyRight: String,
+      stopLabel: String
   )
 
   final case class SeekAndFindOff(
@@ -1092,7 +1114,8 @@ object Strings:
       startFrom = "Start from",
       pages = "Pages",
       custom = "Custom",
-      answers = "Answers"
+      answers = "Answers",
+      enlarge = "Enlarge the preview"
     ),
     timer = Timer(
       name = "Timer",
@@ -1304,15 +1327,32 @@ object Strings:
         ))
       ),
       guideRobot = GuideRobotOff(
-        printTitle = "Guide the Robot — write the arrow path",
-        sheetHint = "Print the sheet and write the arrows that drive each robot to its flag.",
-        writeLabel = "Write the arrows",
+        printTitle = "Guide the Robot",
+        sheetHint = "Print the sheet. Write the commands that drive each robot to its flag, or follow a program and mark where the robot stops.",
+        writeLabel = "Write the program",
+        form = GuideRobotForm(
+          tasks = "Tasks",
+          taskWrite = "Write the program",
+          taskStop = "Where does it stop?",
+          perPage = "Boards per page",
+          size = "Size",
+          commands = "Commands",
+          arrows = "Arrows",
+          turns = "Turns",
+          walls = "Walls",
+          star = "Collect a ⭐ first",
+          length = "Program length",
+          keyForward = "forward",
+          keyLeft = "turn left",
+          keyRight = "turn right",
+          stopLabel = "Mark where the robot stops"
+        ),
         rules = Rules("How to play", List(
-          "The robot 🤖 starts on the grid and must reach the flag 🏁.",
-          "On the easy sheet, write arrows (↑ ↓ ← →) — one square per arrow.",
-          "On the harder sheets the robot turns: ↑ forward, ↺ turn left, ↻ turn right.",
-          "Walls 🧱 block the way, so steer around them.",
-          "On the hard sheets, drive over the star ⭐ before the flag."
+          "The robot 🤖 starts on the grid. Each board shows which commands to use.",
+          "Arrows (↑ ↓ ← →): one square per arrow.",
+          "Turns: ↑ forward, ↺ turn left, ↻ turn right. The small arrow shows where the robot faces.",
+          "Write the program: drive the robot to the flag 🏁, over the star ⭐ first if there is one. Walls 🧱 block the way.",
+          "Where does it stop? Follow the printed program and mark the square where the robot stops."
         ))
       ),
       seekAndFind = SeekAndFindOff(
@@ -1934,7 +1974,8 @@ object Strings:
       startFrom = "Zacznij od",
       pages = "Strony",
       custom = "Własne",
-      answers = "Rozwiązania"
+      answers = "Rozwiązania",
+      enlarge = "Powiększ podgląd"
     ),
     timer = Timer(
       name = "Stoper",
@@ -2146,15 +2187,32 @@ object Strings:
         ))
       ),
       guideRobot = GuideRobotOff(
-        printTitle = "Poprowadź robota — zapisz trasę ze strzałek",
-        sheetHint = "Wydrukuj kartkę i zapisz strzałki, które doprowadzą każdego robota do mety.",
-        writeLabel = "Zapisz strzałki",
+        printTitle = "Poprowadź robota",
+        sheetHint = "Wydrukuj kartkę. Zapisz polecenia, które doprowadzą robota do mety, albo wykonaj program i zaznacz, gdzie robot się zatrzyma.",
+        writeLabel = "Zapisz program",
+        form = GuideRobotForm(
+          tasks = "Zadania",
+          taskWrite = "Zapisz program",
+          taskStop = "Gdzie się zatrzyma?",
+          perPage = "Plansz na stronie",
+          size = "Rozmiar",
+          commands = "Polecenia",
+          arrows = "Strzałki",
+          turns = "Obroty",
+          walls = "Ściany",
+          star = "Najpierw zbierz ⭐",
+          length = "Długość programu",
+          keyForward = "naprzód",
+          keyLeft = "w lewo",
+          keyRight = "w prawo",
+          stopLabel = "Zaznacz, gdzie robot się zatrzyma"
+        ),
         rules = Rules("Jak grać", List(
-          "Robot 🤖 startuje na planszy i musi dotrzeć do mety 🏁.",
-          "Na łatwej kartce zapisz strzałki (↑ ↓ ← →) — jedna kratka na strzałkę.",
-          "Na trudniejszych robot się obraca: ↑ naprzód, ↺ w lewo, ↻ w prawo.",
-          "Ściany 🧱 blokują drogę, więc je omijaj.",
-          "Na trudnych kartkach przejedź przez gwiazdkę ⭐ przed metą."
+          "Robot 🤖 startuje na planszy. Każda plansza pokazuje, jakich poleceń użyć.",
+          "Strzałki (↑ ↓ ← →): jedna kratka na strzałkę.",
+          "Obroty: ↑ naprzód, ↺ w lewo, ↻ w prawo. Mała strzałka pokazuje, w którą stronę patrzy robot.",
+          "Zapisz program: doprowadź robota do mety 🏁, najpierw przez gwiazdkę ⭐, jeśli jest. Ściany 🧱 blokują drogę.",
+          "Gdzie się zatrzyma? Wykonaj wydrukowany program i zaznacz kratkę, na której robot stanie."
         ))
       ),
       seekAndFind = SeekAndFindOff(
@@ -2776,7 +2834,8 @@ object Strings:
       startFrom = "Empezar con",
       pages = "Páginas",
       custom = "Personalizado",
-      answers = "Soluciones"
+      answers = "Soluciones",
+      enlarge = "Ampliar la vista previa"
     ),
     timer = Timer(
       name = "Cronómetro",
@@ -2988,15 +3047,32 @@ object Strings:
         ))
       ),
       guideRobot = GuideRobotOff(
-        printTitle = "Guía al robot — escribe el camino de flechas",
-        sheetHint = "Imprime la hoja y escribe las flechas que llevan a cada robot a su meta.",
-        writeLabel = "Escribe las flechas",
+        printTitle = "Guía al robot",
+        sheetHint = "Imprime la hoja. Escribe las órdenes que llevan al robot a la meta, o sigue un programa y marca dónde se para el robot.",
+        writeLabel = "Escribe el programa",
+        form = GuideRobotForm(
+          tasks = "Tareas",
+          taskWrite = "Escribe el programa",
+          taskStop = "¿Dónde se para?",
+          perPage = "Tableros por página",
+          size = "Tamaño",
+          commands = "Órdenes",
+          arrows = "Flechas",
+          turns = "Giros",
+          walls = "Muros",
+          star = "Recoge antes una ⭐",
+          length = "Longitud del programa",
+          keyForward = "avanzar",
+          keyLeft = "girar a la izquierda",
+          keyRight = "girar a la derecha",
+          stopLabel = "Marca dónde se para el robot"
+        ),
         rules = Rules("Cómo jugar", List(
-          "El robot 🤖 empieza en la cuadrícula y debe llegar a la meta 🏁.",
-          "En la hoja fácil, escribe flechas (↑ ↓ ← →) — una casilla por flecha.",
-          "En las hojas difíciles el robot gira: ↑ avanzar, ↺ girar a la izquierda, ↻ girar a la derecha.",
-          "Los muros 🧱 cierran el paso, así que esquívalos.",
-          "En las hojas difíciles, pasa por la estrella ⭐ antes de la meta."
+          "El robot 🤖 empieza en la cuadrícula. Cada tablero muestra qué órdenes usar.",
+          "Flechas (↑ ↓ ← →): una casilla por flecha.",
+          "Giros: ↑ avanzar, ↺ girar a la izquierda, ↻ girar a la derecha. La flechita muestra hacia dónde mira el robot.",
+          "Escribe el programa: lleva al robot a la meta 🏁, pasando antes por la estrella ⭐ si la hay. Los muros 🧱 cierran el paso.",
+          "¿Dónde se para? Sigue el programa impreso y marca la casilla donde se para el robot."
         ))
       ),
       seekAndFind = SeekAndFindOff(
@@ -3618,7 +3694,8 @@ object Strings:
       startFrom = "Partir de",
       pages = "Pages",
       custom = "Personnalisé",
-      answers = "Solutions"
+      answers = "Solutions",
+      enlarge = "Agrandir l’aperçu"
     ),
     timer = Timer(
       name = "Minuteur",
@@ -3830,15 +3907,32 @@ object Strings:
         ))
       ),
       guideRobot = GuideRobotOff(
-        printTitle = "Guide le robot — écris le chemin en flèches",
-        sheetHint = "Imprimez la feuille et écrivez les flèches qui mènent chaque robot à son arrivée.",
-        writeLabel = "Écris les flèches",
+        printTitle = "Guide le robot",
+        sheetHint = "Imprimez la feuille. Écrivez les commandes qui mènent le robot à l’arrivée, ou suivez un programme et marquez où le robot s’arrête.",
+        writeLabel = "Écris le programme",
+        form = GuideRobotForm(
+          tasks = "Tâches",
+          taskWrite = "Écris le programme",
+          taskStop = "Où s’arrête-t-il ?",
+          perPage = "Plateaux par page",
+          size = "Taille",
+          commands = "Commandes",
+          arrows = "Flèches",
+          turns = "Virages",
+          walls = "Murs",
+          star = "Ramasse d’abord une ⭐",
+          length = "Longueur du programme",
+          keyForward = "avancer",
+          keyLeft = "tourner à gauche",
+          keyRight = "tourner à droite",
+          stopLabel = "Marque où le robot s’arrête"
+        ),
         rules = Rules("Comment jouer", List(
-          "Le robot 🤖 démarre sur la grille et doit atteindre l'arrivée 🏁.",
-          "Sur la feuille facile, écris des flèches (↑ ↓ ← →) — une case par flèche.",
-          "Sur les feuilles difficiles le robot tourne : ↑ avancer, ↺ tourner à gauche, ↻ tourner à droite.",
-          "Les murs 🧱 bloquent le passage, alors contourne-les.",
-          "Sur les feuilles difficiles, passe sur l'étoile ⭐ avant l'arrivée."
+          "Le robot 🤖 démarre sur la grille. Chaque plateau montre quelles commandes utiliser.",
+          "Flèches (↑ ↓ ← →) : une case par flèche.",
+          "Virages : ↑ avancer, ↺ tourner à gauche, ↻ tourner à droite. La petite flèche montre où regarde le robot.",
+          "Écris le programme : mène le robot à l’arrivée 🏁, en passant d’abord par l’étoile ⭐ s’il y en a une. Les murs 🧱 bloquent le passage.",
+          "Où s’arrête-t-il ? Suis le programme imprimé et marque la case où le robot s’arrête."
         ))
       ),
       seekAndFind = SeekAndFindOff(
@@ -4460,7 +4554,8 @@ object Strings:
       startFrom = "Vorlage",
       pages = "Seiten",
       custom = "Eigene",
-      answers = "Lösungen"
+      answers = "Lösungen",
+      enlarge = "Vorschau vergrößern"
     ),
     timer = Timer(
       name = "Stoppuhr",
@@ -4672,15 +4767,32 @@ object Strings:
         ))
       ),
       guideRobot = GuideRobotOff(
-        printTitle = "Führe den Roboter — schreibe den Pfeilweg",
-        sheetHint = "Druckt das Blatt aus und schreibt die Pfeile, die jeden Roboter zu seinem Ziel führen.",
-        writeLabel = "Schreibe die Pfeile",
+        printTitle = "Führe den Roboter",
+        sheetHint = "Druckt das Blatt aus. Schreibt die Befehle, die den Roboter zum Ziel führen, oder folgt einem Programm und markiert, wo der Roboter stehen bleibt.",
+        writeLabel = "Schreibe das Programm",
+        form = GuideRobotForm(
+          tasks = "Aufgaben",
+          taskWrite = "Schreibe das Programm",
+          taskStop = "Wo hält er an?",
+          perPage = "Felder pro Seite",
+          size = "Größe",
+          commands = "Befehle",
+          arrows = "Pfeile",
+          turns = "Drehungen",
+          walls = "Wände",
+          star = "Erst einen ⭐ sammeln",
+          length = "Programmlänge",
+          keyForward = "vorwärts",
+          keyLeft = "links drehen",
+          keyRight = "rechts drehen",
+          stopLabel = "Markiere, wo der Roboter stehen bleibt"
+        ),
         rules = Rules("So wird gespielt", List(
-          "Der Roboter 🤖 startet im Gitter und muss das Ziel 🏁 erreichen.",
-          "Auf dem leichten Blatt schreibe Pfeile (↑ ↓ ← →) — ein Feld pro Pfeil.",
-          "Auf den schweren Blättern dreht sich der Roboter: ↑ vorwärts, ↺ links, ↻ rechts.",
-          "Wände 🧱 versperren den Weg, also weiche ihnen aus.",
-          "Auf den schweren Blättern fahr über den Stern ⭐ vor dem Ziel."
+          "Der Roboter 🤖 startet im Gitter. Jedes Feld zeigt, welche Befehle gelten.",
+          "Pfeile (↑ ↓ ← →): ein Feld pro Pfeil.",
+          "Drehungen: ↑ vorwärts, ↺ links drehen, ↻ rechts drehen. Der kleine Pfeil zeigt, wohin der Roboter schaut.",
+          "Schreibe das Programm: Fahr den Roboter zum Ziel 🏁, zuerst über den Stern ⭐, wenn es einen gibt. Wände 🧱 versperren den Weg.",
+          "Wo hält er an? Folge dem gedruckten Programm und markiere das Feld, auf dem der Roboter stehen bleibt."
         ))
       ),
       seekAndFind = SeekAndFindOff(

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test"
-import { guardConsole, startPrinting, stepperPlus } from "./helpers"
+import { guardConsole, printA4, startPrinting, stepperPlus } from "./helpers"
 
 // Solve an n×n sudoku with boxRows×boxCols boxes by backtracking.
 // Small grids (4×4, 6×6) solve instantly.
@@ -151,8 +151,7 @@ test.describe("print", () => {
     await startPrinting(page)
     expect(await cells(page.locator(".print-only .sudoku-print-board").first()))
       .toEqual(await cells(preview.locator(".sudoku-print-board").first()))
-    await page.emulateMedia({ media: "print" })
-    await page.setViewportSize({ width: 794, height: 1123 }) // A4 @ 96dpi
+    await printA4(page)
     await page.screenshot({ path: "/tmp/sudoku-print-hard.png", fullPage: true })
   })
 

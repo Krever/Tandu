@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test"
-import { guardConsole, startPrinting, stepperPlus } from "./helpers"
+import { guardConsole, printA4, startPrinting, stepperPlus } from "./helpers"
 
 // The Word Search print page is a sheet builder: presets fill a form, a
 // live preview shows the page, and the print matches the preview.
@@ -25,8 +25,7 @@ test("presets fill the form, the preview follows, print matches it", async ({ pa
   // The print copies are the preview (same seed).
   await startPrinting(page)
   expect(await cells(page.locator(".print-only .word-search-print-grid").first())).toEqual(await cells(grids.first()))
-  await page.emulateMedia({ media: "print" })
-  await page.setViewportSize({ width: 794, height: 1123 }) // A4 @ 96dpi
+  await printA4(page)
   await page.screenshot({ path: "/tmp/word-search-print-hard.png", fullPage: true })
 })
 
@@ -93,8 +92,7 @@ test("a full answer page (20 answers) fits on one A4 sheet", async ({ page }) =>
   await page.goto("/activity/word-search/print/pp4.s12.w12.diag.back.ans.p5")
   await expect(page.getByTestId("ws-page-label")).toHaveText("1 / 6")
   await startPrinting(page)
-  await page.emulateMedia({ media: "print" })
-  await page.setViewportSize({ width: 794, height: 1123 })
+  await printA4(page)
   const answerPage = page.locator(".print-only .printable").last()
   await expect(answerPage.locator(".sb-answer")).toHaveCount(20)
   // A4 is 297 mm; the @page margins leave 277 mm. 96 px per inch.

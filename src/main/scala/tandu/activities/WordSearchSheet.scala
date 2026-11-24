@@ -54,13 +54,7 @@ object WordSearchSheet:
 
   // ---------- workbook ----------
 
-  /** All page bodies of a workbook row; the answer pages follow when the
-    * row has answers on. */
-  def workbookPages(token: String, n: Int, lang: Lang, rng: Random): Seq[HtmlElement] =
-    SheetBuilder.workbookPages(sheetSpec, token, n, lang, rng)
 
-  /** The editor of a workbook row: the print page's form and preview. */
-  def settingsEditor(token: Var[String]): HtmlElement = SheetBuilder.embedded(sheetSpec, token)
 
   /** The workbook row label: the preset name, otherwise the size and the
     * words (for example "11×11 · Words 8"; a label, not "8 words", so
@@ -219,7 +213,7 @@ object WordSearchSheet:
     val n = p.size
     div(
       cls := "word-search-print-grid",
-      styleAttr := s"--ws-size: $n; width: ${mm}mm; height: ${mm}mm; font-size: ${"%.2f".format(0.55 * mm / n)}mm;",
+      styleAttr := s"--ws-size: $n; " + SheetBuilder.boardStyle(mm, n, 0.55),
       for r <- 0 until n; c <- 0 until n yield div(cls := "word-search-print-cell", p.letterAt(r, c).toString),
       when(marks)(
         svg.svg(

@@ -2669,13 +2669,14 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
 .robot-dpad__btn:disabled { opacity: 0.4; cursor: default; box-shadow: none; }
 
 .robot-controls { justify-content: center; flex-wrap: wrap; margin-top: var(--space-2); }
-.robot-print-actions { max-width: 360px; margin-left: auto; margin-right: auto; }
 
-/* Printable worksheet — boards tiled two-up, each with a row of boxes beneath
-   for writing the arrow path by hand. */
+/* Printable worksheet: each board has its command key above it, and under
+   it either boxes for the program (Write) or a printed program (Where does
+   it stop?). The board size in mm and the symbol size are set inline per
+   recipe. 4 per page in two columns; 2 and 1 per page in one column. */
 .robot-print-sheet {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10mm;
   justify-content: center;
   align-content: start;
@@ -2693,29 +2694,44 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
   grid-template-columns: repeat(var(--robot-size), 1fr);
   grid-template-rows: repeat(var(--robot-size), 1fr);
   border: 2px solid black;
-  width: 78mm;
-  height: 78mm;
+  max-width: 100%;
 }
-.robot-print-item--easy .robot-print-board { width: 70mm; height: 70mm; }
+.robot-print-sheet--pp1, .robot-print-sheet--pp2 { grid-template-columns: minmax(0, 1fr); }
 .robot-print-cell {
   border: 1px solid #bbb;
   border-radius: 0;
   aspect-ratio: auto;
   background: #fff;
-  font-size: 7mm;
+  font-size: inherit;
 }
 .robot-print-cell.robot-cell--wall { background: #e5e5e5; }
 .robot-print-cell .robot-facing { color: #000; }
 .robot-print-write { width: 100%; }
 .robot-print-write__label { display: block; font-size: 10pt; margin-bottom: 1.5mm; }
 .robot-print-write__boxes { display: flex; flex-wrap: wrap; gap: 2mm; }
-.robot-print-box {
+.robot-print-box, .robot-print-cmd {
   display: inline-block;
   width: 8mm;
   height: 8mm;
   border: 1px solid #555;
   border-radius: 1mm;
 }
+.robot-print-key { font-size: 10pt; font-weight: 600; letter-spacing: 0.5mm; }
+.robot-print-program { display: flex; flex-wrap: wrap; gap: 1.5mm; margin-bottom: 1.5mm; }
+.robot-print-cmd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13pt;
+  font-weight: 700;
+}
+.robot-print-stop { display: block; font-size: 10pt; }
+/* Answers: a small board; Write shows the shortest program under it, Stop
+   marks the cell where the program stops. */
+.robot-answer { display: flex; flex-direction: column; align-items: center; gap: 1mm; }
+.sb-answer .robot-print-board { border-width: 1px; }
+.robot-answer-end { font-weight: 700; }
+.robot-answer-program { font-size: 9pt; font-weight: 600; max-width: 40mm; text-align: center; overflow-wrap: anywhere; }
 
 /* ---- P2P lobby ---- */
 .p2p-code {
@@ -3756,15 +3772,62 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
 .sb-pager__btn { min-width: 40px; min-height: 36px; padding: 0 var(--space-2); font-size: 20px; line-height: 1; }
 .sb-pager__label { min-width: 5ch; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .sb-preview {
+  position: relative;
   width: 240px;
   border: 1.5px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
   background: white;
   overflow: hidden;
+  cursor: zoom-in;
 }
+.sb-preview:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+/* A magnifier badge: it shows on hover (and on keyboard focus); touch
+   screens have no hover, so there it always shows. */
+.sb-preview__zoom {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  font-size: 15px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  pointer-events: none;
+}
+.sb-preview:hover .sb-preview__zoom, .sb-preview:focus-visible .sb-preview__zoom { opacity: 1; }
+@media (hover: none) { .sb-preview__zoom { opacity: 0.85; } }
+/* The enlarged page over a dimmed screen; a click anywhere closes it. */
+.sb-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 3vh 0;
+  background: rgba(20, 20, 20, 0.6);
+  cursor: zoom-out;
+  animation: sb-zoom-fade 0.15s ease-out;
+}
+.sb-zoom__page {
+  flex: none;
+  width: 190mm;
+  background: white;
+  border-radius: 4px;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.35);
+}
+@keyframes sb-zoom-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sb-zoom { animation: none; } }
 /* The page renders at the A4 body width and is zoomed down. */
 .sb-preview__page { width: 190mm; zoom: 0.33; }
-.sb-preview .printable { border: none; margin: 0; }
+.sb-preview .printable, .sb-zoom__page .printable { border: none; margin: 0; }
 .sb-form { flex: 1 1 300px; display: flex; flex-direction: column; gap: var(--space-3); }
 .sb-form__row {
   display: flex;

@@ -3,7 +3,7 @@ package tandu.activities
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import tandu.{AppState, Page, Routing}
-import tandu.i18n.{Lang, Strings}
+import tandu.i18n.Strings
 import tandu.ui.{Components, Mode, ModeChooser, RulesCard, SheetBuilder}
 import tandu.ui.Components.s
 import tandu.ui.DomExt.*
@@ -567,18 +567,12 @@ object Maze extends Activity:
 
   // ---------- workbook ----------
 
-  /** All `n` pages of a workbook row, from the same generator as the print
-    * page. */
-  def workbookPages(token: String, n: Int, lang: Lang, rng: Random): Seq[HtmlElement] =
-    SheetBuilder.workbookPages(sheetSpec, token, n, lang, rng)
 
-  /** The workbook row editor (see [[SheetBuilder.embedded]]). */
-  def settingsEditor(token: Var[String]): HtmlElement = SheetBuilder.embedded(sheetSpec, token)
 
   /** The row label: the preset name, or "Custom". */
   def tokenSummary(token: String): Strings => String = SheetBuilder.summary(sheetSpec, token)
 
-  private lazy val sheetSpec: SheetBuilder.Spec[SheetConfig, SheetPage] = SheetBuilder.Spec(
+  lazy val sheetSpec: SheetBuilder.Spec[SheetConfig, SheetPage] = SheetBuilder.Spec(
     testIdPrefix = "maze",
     presets = sheetPresets,
     encode = encodeConfig,

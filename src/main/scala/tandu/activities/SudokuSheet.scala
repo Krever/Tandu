@@ -1,7 +1,7 @@
 package tandu.activities
 
 import com.raquo.laminar.api.L.*
-import tandu.i18n.{Lang, Strings}
+import tandu.i18n.Strings
 import tandu.ui.SheetBuilder
 import tandu.ui.Components.s
 
@@ -64,13 +64,7 @@ object SudokuSheet:
 
   // ---------- workbook ----------
 
-  /** All page bodies of a workbook row; the answer pages follow when the
-    * row has answers on. */
-  def workbookPages(token: String, n: Int, lang: Lang, rng: Random): Seq[HtmlElement] =
-    SheetBuilder.workbookPages(sheetSpec, token, n, lang, rng)
 
-  /** The editor of a workbook row: the print page's form and preview. */
-  def settingsEditor(token: Var[String]): HtmlElement = SheetBuilder.embedded(sheetSpec, token)
 
   /** The workbook row label: the preset name, otherwise the size and the
     * level (for example "9×9 · Hard"). */
@@ -191,7 +185,7 @@ object SudokuSheet:
     div(
       cls := "sudoku-print-board",
       cls(s"sudoku-print-board--$n") := n != 9,
-      styleAttr := s"width: ${mm}mm; height: ${mm}mm; font-size: ${"%.2f".format(0.6 * mm / n)}mm; " + Sudoku.gridTemplate(n),
+      styleAttr := SheetBuilder.boardStyle(mm, n, 0.6) + " " + Sudoku.gridTemplate(n),
       grid.indices.map { i =>
         val (r, c) = (i / n, i % n)
         div(

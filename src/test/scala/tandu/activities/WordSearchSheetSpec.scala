@@ -109,7 +109,7 @@ class WordSearchSheetSpec extends AnyFunSuite:
     val ps = sheetPages(c, 10, 7L, Lang.En)
     val _ = assert(ps.size == 12) // 40 puzzles, 20 per answer page
     val puzzles = ps.take(10).zipWithIndex.flatMap {
-      case (SheetPage.Puzzles(xs), k) => xs.zipWithIndex.map((p, j) => AnswerEntry(s"${k + 1}·${j + 1}", p))
+      case (SheetPage.Puzzles(xs), k) => xs.zipWithIndex.map((p, j) => AnswerEntry(if xs.size == 1 then s"${k + 1}" else s"${k + 1}·${j + 1}", p))
       case _                          => Nil
     }
     val answers = ps.drop(10).flatMap { case SheetPage.Answers(es) => es; case _ => Nil }

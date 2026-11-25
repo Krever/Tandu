@@ -664,7 +664,29 @@ object Strings:
       whatNumber: String,
       // Connector for a comparison, read as "{a} {compare} {b}?"
       // e.g. "8 is greater or less than 6?"
-      compare: String
+      compare: String,
+      form: MathForm
+  )
+
+  /** The heading and the one-line instruction of a math puzzle page. */
+  final case class MathPageText(name: String, how: String)
+
+  /** The math print sheet: form labels and page texts. */
+  final case class MathForm(
+      types: String,
+      numbers: String,
+      crossing: String,
+      pictures: String,
+      upTo: String,
+      start: String,
+      newSheet: String,
+      practice: MathPageText,
+      word: MathPageText,
+      pyramids: MathPageText,
+      path: MathPageText,
+      pathPictures: String,
+      practicePictures: String,
+      scales: MathPageText
   )
 
   final case class Clock(
@@ -1675,12 +1697,28 @@ object Strings:
       nextProblem = "Next",
       skip = "Skip",
       printTitle = "Math Practice — worksheet",
-      printHint = "Pick a level, then print a sheet.",
+      printHint = "Pick the page types and the numbers, then print.",
       plus = "plus",
       minus = "minus",
       equals = "equals",
       whatNumber = "what number",
-      compare = "is greater or less than"
+      compare = "is greater or less than",
+      form = MathForm(
+        types = "Page types",
+        numbers = "Numbers up to",
+        crossing = "Crossing ten",
+        pictures = "Pictures",
+        upTo = "Up to",
+        start = "START",
+        newSheet = "New puzzles",
+        practice = MathPageText("Practice rows", "Write the answers."),
+        word = MathPageText("Secret word", "Solve each sum. Find the answer in the key and write its letter in the box."),
+        pyramids = MathPageText("Number pyramids", "Each brick is the sum of the two bricks under it. Fill in the empty bricks."),
+        path = MathPageText("Math maze", "Draw a line from START to the flag. You may pass a gate only when its sum makes the number in the circle."),
+        pathPictures = "Draw a line from START to the flag. You may pass a gate only when it holds as many things as the number in the circle.",
+        practicePictures = "Count and write the answers. For a minus, first cross out that many things.",
+        scales = MathPageText("Balance scales", "Both sides weigh the same. Write the missing weight.")
+      )
     ),
     clock = Clock(
       name = "Clock",
@@ -2535,12 +2573,28 @@ object Strings:
       nextProblem = "Następne",
       skip = "Pomiń",
       printTitle = "Matematyka — karta pracy",
-      printHint = "Wybierz poziom i wydrukuj kartę.",
+      printHint = "Wybierz rodzaje stron i liczby, potem drukuj.",
       plus = "plus",
       minus = "minus",
       equals = "równa się",
       whatNumber = "ile",
-      compare = "jest większe czy mniejsze niż"
+      compare = "jest większe czy mniejsze niż",
+      form = MathForm(
+        types = "Rodzaje stron",
+        numbers = "Liczby do",
+        crossing = "Przekraczanie dziesiątki",
+        pictures = "Obrazki",
+        upTo = "Do",
+        start = "START",
+        newSheet = "Nowe zadania",
+        practice = MathPageText("Ćwiczenia", "Wpisz wyniki."),
+        word = MathPageText("Tajne słowo", "Policz każde działanie. Znajdź wynik w kluczu i wpisz jego literę do kratki."),
+        pyramids = MathPageText("Piramidy liczbowe", "Każda cegiełka to suma dwóch cegiełek pod nią. Uzupełnij puste cegiełki."),
+        path = MathPageText("Labirynt z działaniami", "Narysuj linię od STARTU do flagi. Przez bramkę przejdziesz tylko wtedy, gdy jej działanie daje liczbę z kółka."),
+        pathPictures = "Narysuj linię od STARTU do flagi. Przez bramkę przejdziesz tylko wtedy, gdy jest w niej tyle rzeczy, ile pokazuje liczba w kółku.",
+        practicePictures = "Policz i wpisz wyniki. Przy minusie najpierw skreśl tyle rzeczy.",
+        scales = MathPageText("Wagi", "Obie strony ważą tyle samo. Wpisz brakujący ciężarek.")
+      )
     ),
     clock = Clock(
       name = "Zegar",
@@ -3395,12 +3449,28 @@ object Strings:
       nextProblem = "Siguiente",
       skip = "Saltar",
       printTitle = "Matemáticas — hoja",
-      printHint = "Elige un nivel e imprime una hoja.",
+      printHint = "Elige los tipos de página y los números, y luego imprime.",
       plus = "más",
       minus = "menos",
       equals = "es igual a",
       whatNumber = "qué número",
-      compare = "es mayor o menor que"
+      compare = "es mayor o menor que",
+      form = MathForm(
+        types = "Tipos de página",
+        numbers = "Números hasta",
+        crossing = "Pasar la decena",
+        pictures = "Dibujos",
+        upTo = "Hasta",
+        start = "SALIDA",
+        newSheet = "Nuevos ejercicios",
+        practice = MathPageText("Ejercicios", "Escribe los resultados."),
+        word = MathPageText("Palabra secreta", "Resuelve cada cuenta. Busca el resultado en la clave y escribe su letra en la casilla."),
+        pyramids = MathPageText("Pirámides de números", "Cada ladrillo es la suma de los dos de abajo. Completa los ladrillos vacíos."),
+        path = MathPageText("Laberinto de cuentas", "Dibuja una línea de la SALIDA a la bandera. Solo puedes pasar por una puerta si su cuenta da el número del círculo."),
+        pathPictures = "Dibuja una línea de la SALIDA a la bandera. Solo puedes pasar por una puerta si tiene tantas cosas como el número del círculo.",
+        practicePictures = "Cuenta y escribe los resultados. Con un menos, primero tacha esa cantidad de cosas.",
+        scales = MathPageText("Balanzas", "Los dos lados pesan lo mismo. Escribe el peso que falta.")
+      )
     ),
     clock = Clock(
       name = "Reloj",
@@ -4255,12 +4325,28 @@ object Strings:
       nextProblem = "Suivant",
       skip = "Passer",
       printTitle = "Maths — fiche",
-      printHint = "Choisis un niveau et imprime une fiche.",
+      printHint = "Choisis les types de page et les nombres, puis imprime.",
       plus = "plus",
       minus = "moins",
       equals = "égale",
       whatNumber = "quel nombre",
-      compare = "est plus grand ou plus petit que"
+      compare = "est plus grand ou plus petit que",
+      form = MathForm(
+        types = "Types de page",
+        numbers = "Nombres jusqu'à",
+        crossing = "Passage de la dizaine",
+        pictures = "Images",
+        upTo = "Jusqu'à",
+        start = "DÉPART",
+        newSheet = "Nouveaux exercices",
+        practice = MathPageText("Exercices", "Écris les résultats."),
+        word = MathPageText("Mot secret", "Calcule chaque opération. Trouve le résultat dans la clé et écris sa lettre dans la case."),
+        pyramids = MathPageText("Pyramides de nombres", "Chaque brique est la somme des deux briques en dessous. Complète les briques vides."),
+        path = MathPageText("Labyrinthe à calculs", "Trace un trait du DÉPART au drapeau. Tu ne peux passer une porte que si son calcul donne le nombre du cercle."),
+        pathPictures = "Trace un trait du DÉPART au drapeau. Tu ne peux passer une porte que si elle a autant d'objets que le nombre du cercle.",
+        practicePictures = "Compte et écris les réponses. Pour un moins, barre d'abord autant d'objets.",
+        scales = MathPageText("Balances", "Les deux côtés pèsent pareil. Écris le poids qui manque.")
+      )
     ),
     clock = Clock(
       name = "Horloge",
@@ -5115,12 +5201,28 @@ object Strings:
       nextProblem = "Weiter",
       skip = "Überspringen",
       printTitle = "Rechnen — Arbeitsblatt",
-      printHint = "Stufe wählen und Blatt drucken.",
+      printHint = "Wähle die Seitenarten und die Zahlen, dann drucke.",
       plus = "plus",
       minus = "minus",
       equals = "ist gleich",
       whatNumber = "welche Zahl",
-      compare = "ist größer oder kleiner als"
+      compare = "ist größer oder kleiner als",
+      form = MathForm(
+        types = "Seitenarten",
+        numbers = "Zahlen bis",
+        crossing = "Zehnerübergang",
+        pictures = "Bilder",
+        upTo = "Bis",
+        start = "START",
+        newSheet = "Neue Aufgaben",
+        practice = MathPageText("Übungen", "Schreibe die Ergebnisse auf."),
+        word = MathPageText("Geheimwort", "Rechne jede Aufgabe. Suche das Ergebnis im Schlüssel und schreibe seinen Buchstaben in das Kästchen."),
+        pyramids = MathPageText("Zahlenmauern", "Jeder Stein ist die Summe der zwei Steine darunter. Fülle die leeren Steine aus."),
+        path = MathPageText("Rechenlabyrinth", "Zeichne eine Linie vom START zur Fahne. Durch ein Tor darfst du nur, wenn seine Aufgabe die Zahl im Kreis ergibt."),
+        pathPictures = "Zeichne eine Linie vom START zur Fahne. Durch ein Tor darfst du nur, wenn darin so viele Dinge sind, wie die Zahl im Kreis zeigt.",
+        practicePictures = "Zähle und schreibe die Ergebnisse auf. Bei Minus streiche zuerst so viele Dinge durch.",
+        scales = MathPageText("Waagen", "Beide Seiten wiegen gleich viel. Schreibe das fehlende Gewicht auf.")
+      )
     ),
     clock = Clock(
       name = "Uhr",

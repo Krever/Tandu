@@ -126,7 +126,8 @@ object SheetBuilder:
 
   // ---------- answer pages ----------
 
-  /** The solution of one puzzle, labelled "page·puzzle" (both from 1). */
+  /** The solution of one puzzle, labelled "page·puzzle" (both from 1),
+    * or only "page" when a page has one puzzle. */
   final case class AnswerEntry[Q](label: String, puzzle: Q)
 
   /** A page of a sheet with answers: puzzles, or the answers of them. */
@@ -148,7 +149,8 @@ object SheetBuilder:
     def entries(a: Int): Vector[AnswerEntry[Q]] =
       (a * perAnswerPage until math.min((a + 1) * perAnswerPage, n * per)).map { i =>
         val (k, j) = (i / per, i % per)
-        AnswerEntry(s"${k + 1}·${j + 1}", puzzlePages(k)(j))
+        // "page·puzzle", or only the page when a page has one puzzle.
+        AnswerEntry(if per == 1 then s"${k + 1}" else s"${k + 1}·${j + 1}", puzzlePages(k)(j))
       }.toVector
     lazyPages(n + answerPages)(i =>
       if i < n then SheetPage.Puzzles(puzzlePages(i)) else SheetPage.Answers(entries(i - n)))
@@ -430,6 +432,7 @@ object SheetBuilder:
       testId
     )
 
-  /** A form row with a switch for one flag. */
-  def flag[C](config: Var[C], testId: String, label: Strings => String, get: C => Boolean, flip: C => C): HtmlElement =
-    formRow(label, Components.switch(config.signal.map(get), s(label), () => config.update(flip), testId))
+  /** A form row with a switch for one flag. `applies` false disables the
+    * switch (the flag does not apply to the other settings). */
+  def flag[C](config: Var[C], testId: String, label: Strings => String, get: C => Boolean, flip: C => C, applies: C => Boolean = (_: C) => true): HtmlElement =
+    formRow(label, Components.switch(config.signal.map(get), s(label), () => config.update(flip), testId, config.signal.map(c => !applies(c))))

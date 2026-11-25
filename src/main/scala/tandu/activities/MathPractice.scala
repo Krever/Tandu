@@ -3,7 +3,7 @@ package tandu.activities
 import com.raquo.laminar.api.L.*
 import tandu.{AppState, Kind, Page, Routing}
 import tandu.i18n.Strings
-import tandu.ui.{Components, Mode, ModeChooser, Pictures, Printable}
+import tandu.ui.{Components, Mode, ModeChooser, SheetBuilder}
 import tandu.ui.Components.s
 
 import scala.scalajs.js
@@ -67,11 +67,6 @@ object MathPractice extends Activity:
   )
 
   private val DefaultLevel = levels.head
-  // Rows must fit one A4 page within the printable wrapper (~277mm). 16 sat
-  // right at the edge: number-only rows fit, but picture rows (counting,
-  // add/subtract-with-objects) render a touch taller and tipped a sliver onto
-  // a phantom second page. 14 keeps the tallest picture-heavy variant clear.
-  private val WorksheetRows = 14
 
   private val emojiPool = Vector("🍎", "🍊", "🐶", "🐱", "⭐", "⚽", "🦋", "🐢", "🐠", "🌸", "🚗", "🎈")
   private def randomEmoji(): String = emojiPool(Random.nextInt(emojiPool.size))
@@ -224,7 +219,8 @@ object MathPractice extends Activity:
         id = "print",
         label = _.mode.offline,
         materials = List(_.offline.materials.printer, _.offline.materials.paperPen),
-        render = () => renderPrint()
+        hint = Some(_.mathPractice.printHint),
+        render = () => SheetBuilder.printPage(MathSheet.sheetSpec, id, div())
       )
     ))
 
@@ -416,114 +412,4 @@ object MathPractice extends Activity:
         div(cls := "mp-numeral mp-numeral--side", a.toString),
         div(cls := "mp-op mp-op--q", "?"),
         div(cls := "mp-numeral mp-numeral--side", b.toString)
-      )
-
-  // ---------- print ----------
-
-  /** One printed worksheet's rows, as a bare body for composed documents like
-    * workbooks. Recognize is skipped just like the offline mode's sheets. */
-  def printSheetBody(level: Level): HtmlElement =
-    val printable = level.kinds.filter(_ != TaskKind.Recognize)
-    val pickable = if printable.isEmpty then level.kinds else printable
-    div(
-      cls := "mp-print-sheet",
-      (1 to WorksheetRows).map(_ => printableRow(genTask(level, pickable(Random.nextInt(pickable.size)))))
-    )
-
-  private def renderPrint(): HtmlElement =
-    val tasks: Var[Vector[Task]] = Var(Vector.empty)
-
-    def generate(level: Level): Unit =
-      // Recognize is hard to print (kid would have to draw a group); everything
-      // else — count, compare, add/sub, missing — fits a fill-in row.
-      val printable = level.kinds.filter(_ != TaskKind.Recognize)
-      val pickable = if printable.isEmpty then level.kinds else printable
-      val rows = (1 to WorksheetRows).map { _ =>
-        val k = pickable(Random.nextInt(pickable.size))
-        genTask(level, k)
-      }.toVector
-      tasks.set(rows)
-      val _ = js.timers.setTimeout(50)(Printable.print())
-
-    div(
-      cls := "stack-lg",
-      div(
-        cls := "no-print stack",
-        Pictures.bwToggle(),
-        div(
-          cls := "row",
-          styleAttr := "justify-content: center; gap: 0.5rem; flex-wrap: wrap;",
-          levels.map { lv =>
-            button(
-              cls := "btn btn--lg",
-              child.text <-- AppState.strings.map(str => s"${str.printable.print} — ${lv.label(str)}"),
-              onClick --> (_ => generate(lv))
-            )
-          }
-        ),
-        p(cls := "muted center", child.text <-- s(_.mathPractice.printHint))
-      ),
-      div(
-        cls := "print-only",
-        Printable.render(
-          title = _.mathPractice.printTitle,
-          body = div(
-            cls := "mp-print-sheet",
-            children <-- tasks.signal.map(_.map(printableRow))
-          )
-        )
-      )
-    )
-
-  private def printableRow(t: Task): HtmlElement = t.stem match
-    // Compare: the blank lives between the two values, no "= ___" tail.
-    case Stem.TwoGroups(a, b, None) =>
-      div(
-        cls := "mp-print-row mp-print-row--cmp",
-        div(cls := "mp-print-group", a.emoji * a.count),
-        div(cls := "mp-print-slot mp-print-slot--box"),
-        div(cls := "mp-print-group", b.emoji * b.count)
-      )
-    case Stem.TwoNumerals(a, b) =>
-      div(
-        cls := "mp-print-row mp-print-row--cmp",
-        div(cls := "mp-print-expr", a.toString),
-        div(cls := "mp-print-slot mp-print-slot--box"),
-        div(cls := "mp-print-expr", b.toString)
-      )
-    case stem =>
-      div(
-        cls := "mp-print-row",
-        div(cls := "mp-print-stem", printStem(stem)),
-        div(cls := "mp-print-eq", "="),
-        div(cls := "mp-print-slot")
-      )
-
-  private def printStem(stem: Stem): HtmlElement = stem match
-    case Stem.Expression(text) =>
-      val trimmed = text.replaceAll("\\s*=\\s*\\?\\s*$", "").trim
-      div(cls := "mp-print-expr", trimmed)
-    case Stem.ShowGroup(g) =>
-      div(cls := "mp-print-group", g.emoji * g.count)
-    case Stem.ShowNumeral(n) =>
-      div(cls := "mp-print-expr", n.toString)
-    case Stem.TwoGroups(a, b, op) =>
-      div(
-        cls := "mp-print-pic",
-        span(cls := "mp-print-group", a.emoji * a.count),
-        span(cls := "mp-print-op", op.getOrElse("?")),
-        span(cls := "mp-print-group", b.emoji * b.count)
-      )
-    case Stem.TwoNumerals(a, b) =>
-      div(
-        cls := "mp-print-pic",
-        span(cls := "mp-print-expr", a.toString),
-        span(cls := "mp-print-op", "?"),
-        span(cls := "mp-print-expr", b.toString)
-      )
-    case Stem.TakeAway(emoji, total, removed) =>
-      div(
-        cls := "mp-print-pic",
-        span(cls := "mp-print-expr", s"$total − $removed"),
-        span(cls := "mp-print-group", strikeItems(emoji, total, removed))
       )

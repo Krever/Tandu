@@ -215,10 +215,11 @@ object Components:
     )
 
   /** An on/off switch. */
-  def switch(on: Signal[Boolean], label: Signal[String], flip: () => Unit, testId: String = ""): HtmlElement =
+  def switch(on: Signal[Boolean], label: Signal[String], flip: () => Unit, testId: String = "", isDisabled: Signal[Boolean] = Val(false)): HtmlElement =
     button(
       typ := "button",
       cls := "wbk-toggle",
+      disabled <-- isDisabled,
       when(testId.nonEmpty)(dataAttr("testid") := testId),
       cls("is-on") <-- on,
       aria.pressed <-- on.map(_.toString),

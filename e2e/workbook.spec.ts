@@ -30,6 +30,7 @@ const mazeRows = (page) => kindRows(page, "Maze")
 const sudokuRows = (page) => kindRows(page, "Sudoku")
 const wordSearchRows = (page) => kindRows(page, "Word Search")
 const robotRows = (page) => kindRows(page, "Guide the Robot")
+const mathRows = (page) => kindRows(page, "Math")
 
 // Creates a book and gives it the first age band — the composition most
 // tests poke at.
@@ -123,17 +124,14 @@ test("adding pages is by kind; the variant is switched on the row, preview in ha
   await expect(page.locator(".wbk-add-chip", { hasText: "Sudoku" })).toHaveCount(1)
 
   // Step two: switch the variant via the row's dropdown — the preview
-  // re-renders. The default book has a Math row (Easy).
-  const mathRow = kindRows(page, "Math")
-  await mathRow.locator(".wbk-row__main").click()
-  const before = await mathRow.locator(".wbk-preview").textContent()
-  await expect(mathRow.locator(".wbk-variant-select option")).toHaveCount(3)
-  await mathRow.locator(".wbk-variant-select").selectOption({ index: 2 })
-  await expect(mathRow.locator(".wbk-preview")).not.toHaveText(before!)
-  // Handwriting offers all four sets, including the random mix.
+  // re-renders. Handwriting offers all four sets, including the random mix.
   const writingRow = page.locator(".wbk-row", { hasText: "Handwriting" })
   await expect(writingRow.locator(".wbk-variant-select option")).toHaveCount(4)
   await expect(writingRow.locator(".wbk-variant-select option").last()).toHaveText("Random")
+  await writingRow.locator(".wbk-row__main").click()
+  const before = await writingRow.locator(".wbk-preview").textContent()
+  await writingRow.locator(".wbk-variant-select").selectOption({ index: 1 })
+  await expect(writingRow.locator(".wbk-preview")).not.toHaveText(before!)
 })
 
 test("rows reorder by dragging the grip", async ({ page }) => {
@@ -587,4 +585,46 @@ test("a book preset replacing the rows refreshes an open Maze form", async ({ pa
   const stored = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("tandu.workbook.books")!)[0].rows.find(r => r.s === "maze").p)
   expect(stored).toMatch(/^s\d+\.winding\.few\.pp1$/)
+})
+
+test("a Math row has its own settings form; they save and print", async ({ page }) => {
+  await createBook(page)
+  const row = mathRows(page)
+  await expect(row).toHaveCount(1)
+  await expect(row.getByTestId("wbk-row-summary")).toHaveText("Easy")
+  await expect(row.locator(".wbk-variant-select")).toHaveCount(0)
+
+  // The summary unfolds the form; a change shows the description.
+  await row.getByTestId("wbk-row-summary").click()
+  await expect(row.getByTestId("mp-preview").locator(".mps-sheet")).toHaveCount(1)
+  await row.getByTestId("mp-range-20").click()
+  await expect(row.getByTestId("wbk-row-summary")).toHaveText("Up to 20 · Practice rows, Math maze")
+  await row.getByTestId("mp-answers").click()
+
+  // Saved: a reload keeps the settings.
+  await page.reload()
+  await expect(mathRows(page).getByTestId("wbk-row-summary")).toHaveText("Up to 20 · Practice rows, Math maze")
+
+  // Printed: the puzzle page, then the answer page of the row.
+  await page.locator(".wbk-print-btn").click()
+  await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
+  await expect(page.locator(".print-only .sb-answer")).toHaveCount(1)
+  await expect(page.locator(".print-only .mps-sheet")).toHaveCount(2)
+})
+
+test("books saved with the old Math levels keep their sheets", async ({ page }) => {
+  await page.goto("/workbook")
+  await page.evaluate(() => localStorage.setItem("tandu.workbook.books", JSON.stringify([{
+    id: "0123abd2", cover: false, name: "Old math", emoji: "➕",
+    rows: [{ s: "math-easy", c: 1 }, { s: "math-hard", c: 1 }],
+  }])))
+  await page.goto("/workbook/0123abd2")
+  await expect(page.getByTestId("wbk-row-summary")).toHaveText(["Easy", "Hard"])
+
+  await page.locator(".wbk-print-btn").click()
+  await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
+  const sheets = page.locator(".print-only .mps-sheet")
+  await expect(sheets).toHaveCount(2)
+  await expect(sheets.nth(0)).toHaveClass(/mps-sheet--(path|practice)/)
+  await expect(sheets.nth(1)).toHaveClass(/mps-sheet--(word|pyramids|path|scales)/)
 })

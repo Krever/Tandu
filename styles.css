@@ -26,7 +26,7 @@
    list; they use the emoji font of the device. */
 .wb-picture, .wb-pic-choice, .wb-print-emoji, .wb-print-pic,
 .mem-card, .mem-print-card,
-.mp-group, .mp-choice-pic, .mp-print-group,
+.mp-group, .mp-choice-pic, .mps-pics,
 .snf-emoji, .snf-chip__emoji,
 .sudoku-board--4, .sudoku-board--6, .sudoku-pad--emoji,
 .maze-marker,
@@ -1977,6 +1977,55 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
 .sb-answer .sudoku-print-cell--boxt { border-top-width: 1px; }
 .sb-answer .sudoku-print-cell--given { font-weight: 700; color: black; }
 
+/* Math print sheet: five kinds of puzzle page, one per page. */
+.mps-sheet { display: flex; flex-direction: column; gap: 4mm; color: black; }
+.mps-sheet__head { display: flex; flex-direction: column; gap: 1mm; }
+.mps-sheet__name { margin: 0; font-size: 18pt; line-height: 1.1; }
+.mps-sheet__how { margin: 0; font-size: 11pt; color: #333; }
+.mps-slot {
+  display: inline-flex; align-items: flex-end; justify-content: center;
+  min-width: 14mm; height: 8mm; border-bottom: 1.5px solid #222; font-weight: 700;
+}
+.mps-slot--sign { min-width: 10mm; border: 1.5px solid #222; border-radius: 1.5mm; align-items: center; }
+.mps-pics { font-size: 15pt; letter-spacing: 0.5px; line-height: 1.2; }
+.mps-rows { display: flex; flex-direction: column; gap: 4.5mm; font-size: 17pt; }
+.mps-rows--two { display: grid; grid-template-columns: 1fr 1fr; gap: 4.2mm 10mm; }
+.mps-row { display: flex; align-items: flex-end; gap: 1.5mm; white-space: nowrap; }
+.mps-rows--pics .mps-row { align-items: center; }
+.mps-words { display: flex; flex-direction: column; gap: 9mm; }
+.mps-word-block { display: flex; flex-direction: column; align-items: center; gap: 4mm; }
+.mps-word { display: flex; gap: 2mm; justify-content: center; }
+.mps-letter { display: flex; flex-direction: column; align-items: center; gap: 1.5mm; width: 23mm; }
+.mps-letter__box {
+  width: 17mm; height: 17mm; border: 1.6px solid #222; border-radius: 2mm;
+  display: flex; align-items: center; justify-content: center; font-size: 22pt; font-weight: 700;
+}
+.mps-letter__sum { font-size: 13pt; white-space: nowrap; }
+.mps-key {
+  display: flex; flex-wrap: wrap; gap: 2mm 4mm; justify-content: center;
+  font-size: 13pt; padding: 2.5mm 4mm; border: 1px dashed #888; border-radius: 2mm;
+}
+.mps-key__pair { white-space: nowrap; display: inline-flex; align-items: center; gap: 1mm; }
+.mps-pyramids { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm 6mm; margin-top: 2mm; }
+.mps-pyramid { display: flex; flex-direction: column; align-items: center; }
+.mps-prow { display: flex; }
+.mps-brick {
+  width: 17mm; height: 12mm; margin: 0 -0.4px -0.8px; border: 1.6px solid #222;
+  display: flex; align-items: center; justify-content: center; font-size: 17pt; font-weight: 700; background: white;
+}
+.mps-brick.is-blank { font-weight: 400; color: #666; }
+.mps-path-wrap { display: flex; flex-direction: column; align-items: center; gap: 4mm; }
+.mps-target {
+  width: 15mm; height: 15mm; border: 2px solid #222; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 20pt; font-weight: 700;
+}
+.mps-maze svg { display: block; max-width: 100%; height: auto; }
+.mps-scales { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.mps-scale svg { display: block; width: 100%; height: auto; }
+/* An answer page: four solved pages, each the full page at 0.45. */
+.mps-answer-page { width: 85.5mm; height: 112mm; overflow: hidden; border: 0.5px solid #ccc; }
+.mps-answer-page__inner { width: 190mm; transform: scale(0.45); transform-origin: top left; }
+
 /* Minesweeper */
 .ms-board {
   display: grid;
@@ -3166,40 +3215,6 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
 .clock-daypart__emoji { font-size: 34px; line-height: 1; }
 .clock-daypart__label { font-size: 16px; }
 
-/* Math print worksheet */
-.mp-print-sheet { display: flex; flex-direction: column; gap: 12px; }
-.mp-print-row {
-  display: grid;
-  grid-template-columns: 1fr auto 96px;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 4px;
-  border-bottom: 1px dashed #999;
-  min-height: 48px;
-}
-.mp-print-stem { font-size: 22px; }
-.mp-print-expr { font-weight: 700; letter-spacing: 0.04em; }
-.mp-print-group { font-size: 24px; line-height: 1.2; }
-.mp-print-pic { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.mp-print-op { font-weight: 700; font-size: 22px; }
-.mp-print-eq { font-weight: 700; font-size: 22px; }
-.mp-print-slot {
-  border-bottom: 1.5px solid #333;
-  width: 96px;
-  height: 26px;
-}
-.mp-print-row--cmp {
-  grid-template-columns: 1fr auto 1fr;
-  justify-items: center;
-}
-.mp-print-slot--box {
-  border: 1.5px dashed #333;
-  border-bottom: 1.5px dashed #333;
-  border-radius: 4px;
-  width: 56px;
-  height: 36px;
-}
-
 /* Reading: age-banded book list. Sections stack; each book is a row that
    wraps on narrow screens (title block above, links below). */
 .reading-list {
@@ -4182,6 +4197,7 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
   transition: transform 150ms ease, background 150ms ease;
 }
 .wbk-toggle.is-on { background: var(--tint-sky); }
+.wbk-toggle:disabled { opacity: 0.4; cursor: not-allowed; }
 .wbk-toggle.is-on .wbk-toggle__knob {
   transform: translateX(17px);
   background: var(--color-border-strong);

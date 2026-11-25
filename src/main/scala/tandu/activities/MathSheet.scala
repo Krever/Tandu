@@ -367,7 +367,7 @@ object MathSheet:
       case SheetPage.Puzzles(ps) => div(ps.map(body(_, solved = false)))
       case SheetPage.Answers(entries) =>
         SheetBuilder.answersBody(entries, AnswerColumns) { p =>
-          div(cls := "mps-answer-page", div(cls := "mps-answer-page__inner", body(p, solved = true)))
+          div(cls := "sb-answer-page", div(cls := "sb-answer-page__inner", body(p, solved = true)))
         }
 
   /** The form rows: page types, numbers up to, crossing ten, pictures,

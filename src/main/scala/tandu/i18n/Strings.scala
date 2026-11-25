@@ -639,7 +639,28 @@ object Strings:
       nextWord: String,
       skip: String,
       printTitle: String,
-      printHint: String
+      form: WordForm
+  )
+
+  final case class WordPageText(name: String, how: String)
+
+  /** The Word Builder print sheet: form labels and page texts. */
+  final case class WordForm(
+      types: String,
+      words: String,
+      short: String,
+      medium: String,
+      long: String,
+      caps: String,
+      mix: String,
+      newSheet: String,
+      spell: WordPageText,
+      missing: WordPageText,
+      read: WordPageText,
+      matchUp: WordPageText,
+      secret: WordPageText,
+      cross: WordPageText,
+      draw: String
   )
 
   final case class MathPracticeLevel(name: String, description: String)
@@ -1683,7 +1704,23 @@ object Strings:
       nextWord = "Next word",
       skip = "Skip",
       printTitle = "Read & Spell — worksheet",
-      printHint = "Pick a level, then print a sheet."
+      form = WordForm(
+        types = "Page types",
+        words = "Words",
+        short = "Short",
+        medium = "Medium",
+        long = "Long",
+        caps = "Capitals",
+        mix = "Mix types on a page",
+        newSheet = "New words",
+        spell = WordPageText("Spell it", "Use the letters to write the word for the picture."),
+        missing = WordPageText("Missing letters", "Write the missing letters. The letters you need are under each word."),
+        read = WordPageText("Read and circle", "Read the word. Circle its picture."),
+        matchUp = WordPageText("Match", "Draw a line from each word to its picture."),
+        secret = WordPageText("Secret word", "Write the first letter of each picture. Draw the word you get."),
+        cross = WordPageText("Picture crossword", "Write the word for each picture in the grid. → across, ↓ down."),
+        draw = "draw it"
+      )
     ),
     mathPractice = MathPractice(
       name = "Math Practice",
@@ -2559,7 +2596,23 @@ object Strings:
       nextWord = "Następne słowo",
       skip = "Pomiń",
       printTitle = "Czytaj i pisz — karta do druku",
-      printHint = "Wybierz poziom i wydrukuj kartę."
+      form = WordForm(
+        types = "Rodzaje stron",
+        words = "Słowa",
+        short = "Krótkie",
+        medium = "Średnie",
+        long = "Długie",
+        caps = "Wielkie litery",
+        mix = "Mieszaj rodzaje na stronie",
+        newSheet = "Nowe słowa",
+        spell = WordPageText("Ułóż słowo", "Z liter ułóż słowo do obrazka."),
+        missing = WordPageText("Brakujące litery", "Wpisz brakujące litery. Potrzebne litery są pod słowem."),
+        read = WordPageText("Przeczytaj i zakreśl", "Przeczytaj słowo. Zakreśl jego obrazek."),
+        matchUp = WordPageText("Połącz", "Połącz linią każde słowo z jego obrazkiem."),
+        secret = WordPageText("Tajne słowo", "Wpisz pierwszą literę każdego obrazka. Narysuj słowo, które wyszło."),
+        cross = WordPageText("Krzyżówka obrazkowa", "Wpisz nazwę każdego obrazka w kratki. → poziomo, ↓ pionowo."),
+        draw = "narysuj"
+      )
     ),
     mathPractice = MathPractice(
       name = "Matematyka",
@@ -3435,7 +3488,23 @@ object Strings:
       nextWord = "Siguiente palabra",
       skip = "Saltar",
       printTitle = "Lee y deletrea — hoja",
-      printHint = "Elige un nivel e imprime una hoja."
+      form = WordForm(
+        types = "Tipos de página",
+        words = "Palabras",
+        short = "Cortas",
+        medium = "Medianas",
+        long = "Largas",
+        caps = "Mayúsculas",
+        mix = "Mezclar tipos en una página",
+        newSheet = "Palabras nuevas",
+        spell = WordPageText("Escribe la palabra", "Usa las letras para escribir la palabra del dibujo."),
+        missing = WordPageText("Letras que faltan", "Escribe las letras que faltan. Las letras que necesitas están debajo de cada palabra."),
+        read = WordPageText("Lee y rodea", "Lee la palabra. Rodea su dibujo."),
+        matchUp = WordPageText("Une", "Une con una línea cada palabra con su dibujo."),
+        secret = WordPageText("Palabra secreta", "Escribe la primera letra de cada dibujo. Dibuja la palabra que sale."),
+        cross = WordPageText("Crucigrama de dibujos", "Escribe el nombre de cada dibujo en la cuadrícula. → horizontal, ↓ vertical."),
+        draw = "dibújalo"
+      )
     ),
     mathPractice = MathPractice(
       name = "Práctica de matemáticas",
@@ -4311,7 +4380,23 @@ object Strings:
       nextWord = "Mot suivant",
       skip = "Passer",
       printTitle = "Lis et écris — fiche",
-      printHint = "Choisis un niveau et imprime une fiche."
+      form = WordForm(
+        types = "Types de page",
+        words = "Mots",
+        short = "Courts",
+        medium = "Moyens",
+        long = "Longs",
+        caps = "Majuscules",
+        mix = "Mélanger les types sur une page",
+        newSheet = "Nouveaux mots",
+        spell = WordPageText("Écris le mot", "Avec les lettres, écris le mot de l'image."),
+        missing = WordPageText("Lettres manquantes", "Écris les lettres qui manquent. Les lettres utiles sont sous chaque mot."),
+        read = WordPageText("Lis et entoure", "Lis le mot. Entoure son image."),
+        matchUp = WordPageText("Relie", "Relie chaque mot à son image."),
+        secret = WordPageText("Mot secret", "Écris la première lettre de chaque image. Dessine le mot trouvé."),
+        cross = WordPageText("Mots croisés en images", "Écris le nom de chaque image dans la grille. → horizontal, ↓ vertical."),
+        draw = "dessine-le"
+      )
     ),
     mathPractice = MathPractice(
       name = "Maths",
@@ -5187,7 +5272,23 @@ object Strings:
       nextWord = "Nächstes Wort",
       skip = "Überspringen",
       printTitle = "Lesen & Schreiben — Arbeitsblatt",
-      printHint = "Stufe wählen und Blatt drucken."
+      form = WordForm(
+        types = "Seitenarten",
+        words = "Wörter",
+        short = "Kurz",
+        medium = "Mittel",
+        long = "Lang",
+        caps = "Großbuchstaben",
+        mix = "Arten auf einer Seite mischen",
+        newSheet = "Neue Wörter",
+        spell = WordPageText("Schreib das Wort", "Schreib mit den Buchstaben das Wort zum Bild."),
+        missing = WordPageText("Fehlende Buchstaben", "Schreib die fehlenden Buchstaben. Die nötigen Buchstaben stehen unter jedem Wort."),
+        read = WordPageText("Lies und kreise ein", "Lies das Wort. Kreise sein Bild ein."),
+        matchUp = WordPageText("Verbinde", "Verbinde jedes Wort mit seinem Bild."),
+        secret = WordPageText("Geheimwort", "Schreib den ersten Buchstaben jedes Bildes. Mal das Wort, das herauskommt."),
+        cross = WordPageText("Bilderrätsel", "Schreib den Namen jedes Bildes ins Gitter. → waagerecht, ↓ senkrecht."),
+        draw = "mal es"
+      )
     ),
     mathPractice = MathPractice(
       name = "Rechnen üben",

@@ -3,7 +3,7 @@ package tandu.activities
 import com.raquo.laminar.api.L.*
 import tandu.{AppState, Kind, Page, Routing}
 import tandu.i18n.{Lang, Strings}
-import tandu.ui.{Components, Mode, ModeChooser, Pictures, Printable}
+import tandu.ui.{Components, Mode, ModeChooser, SheetBuilder}
 import tandu.ui.Components.s
 
 import scala.scalajs.js
@@ -62,7 +62,6 @@ object WordBuilder extends Activity:
   )
 
   private val DefaultLevel: Level = levels.head
-  private val WorksheetRows: Int  = 12
 
   // ---------- round generation ----------
 
@@ -131,7 +130,7 @@ object WordBuilder extends Activity:
         id = "print",
         label = _.mode.offline,
         materials = List(_.offline.materials.printer, _.offline.materials.paperPen),
-        render = () => renderPrint()
+        render = () => SheetBuilder.printPage(WordSheet.sheetSpec, id, div())
       )
     ))
 
@@ -377,81 +376,3 @@ object WordBuilder extends Activity:
           case _ => Nil
       }
     )
-
-  // ---------- print ----------
-
-  /** One printed worksheet's rows, as a bare body for composed documents like
-    * workbooks. */
-  def printSheetBody(level: Level, lang: Lang): HtmlElement =
-    val pool = WordBuilderBank.entriesInRange(lang, level.minLen, level.maxLen)
-    val picks = Random.shuffle(pool.toList).take(WorksheetRows).toVector
-    div(
-      cls := "wb-print-sheet",
-      picks.map(e => printableRow(randomRound(lang, level, e, pool)))
-    )
-
-  private def renderPrint(): HtmlElement =
-    val rounds: Var[Vector[Round]] = Var(Vector.empty)
-
-    def generate(level: Level): Unit =
-      val lang = AppState.lang.now()
-      val pool = WordBuilderBank.entriesInRange(lang, level.minLen, level.maxLen)
-      val picks = Random.shuffle(pool.toList).take(WorksheetRows).toVector
-      rounds.set(picks.map(e => randomRound(lang, level, e, pool)))
-      val _ = js.timers.setTimeout(50)(Printable.print())
-
-    div(
-      cls := "stack-lg",
-      div(
-        cls := "no-print stack",
-        Pictures.bwToggle(),
-        div(
-          cls := "row",
-          styleAttr := "justify-content: center; gap: 0.5rem; flex-wrap: wrap;",
-          levels.map { lv =>
-            button(
-              cls := "btn btn--lg",
-              child.text <-- AppState.strings.map(str => s"${str.printable.print} — ${lv.label(str)}"),
-              onClick --> (_ => generate(lv))
-            )
-          }
-        ),
-        p(cls := "muted center", child.text <-- s(_.wordBuilder.printHint))
-      ),
-      div(
-        cls := "print-only",
-        Printable.render(
-          title = _.wordBuilder.printTitle,
-          body = div(
-            cls := "wb-print-sheet",
-            children <-- rounds.signal.map(_.map(printableRow))
-          )
-        )
-      )
-    )
-
-  private def printableRow(r: Round): HtmlElement = r.kind match
-    case RoundKind.Spell(pool, slots) =>
-      div(
-        cls := "wb-print-row",
-        div(cls := "wb-print-emoji", r.entry.emoji),
-        div(
-          cls := "wb-print-pool",
-          pool.map(t => div(cls := "wb-print-tile", t.char.toString))
-        ),
-        div(cls := "wb-print-arrow", "→"),
-        div(
-          cls := "wb-print-slots",
-          slots.map(_ => div(cls := "wb-print-slot", ""))
-        )
-      )
-    case RoundKind.Read(choices, _, _) =>
-      div(
-        cls := "wb-print-row wb-print-row--read",
-        div(cls := "wb-print-word", r.target),
-        div(cls := "wb-print-arrow", "→"),
-        div(
-          cls := "wb-print-pics",
-          choices.map(e => div(cls := "wb-print-pic", e.emoji))
-        )
-      )

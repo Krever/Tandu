@@ -24,7 +24,7 @@
    activity shows a picture as text (also on SVG <text>). Emoji that
    are only decoration in the UI (tile icons, button labels) are not in the
    list; they use the emoji font of the device. */
-.wb-picture, .wb-pic-choice, .wb-print-emoji, .wb-print-pic,
+.wb-picture, .wb-pic-choice, .wbs-pic,
 .mem-card, .mem-print-card,
 .mp-group, .mp-choice-pic, .mps-pics,
 .snf-emoji, .snf-chip__emoji,
@@ -1970,6 +1970,9 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
   justify-content: center;
 }
 .sb-answer { display: flex; flex-direction: column; align-items: center; gap: 1mm; }
+/* A full puzzle page, small, on an answer page (Math, Word Builder). */
+.sb-answer-page { width: 85.5mm; height: 112mm; overflow: hidden; border: 0.5px solid #ccc; }
+.sb-answer-page__inner { width: 190mm; transform: scale(0.45); transform-origin: top left; }
 .sb-answer__label { font-size: 8pt; line-height: 1; }
 .sb-answer .sudoku-print-board { border-width: 1px; }
 .sb-answer .sudoku-print-cell { font-weight: 400; color: #666; border-width: 0.5px; }
@@ -2023,8 +2026,84 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
 .mps-scales { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
 .mps-scale svg { display: block; width: 100%; height: auto; }
 /* An answer page: four solved pages, each the full page at 0.45. */
-.mps-answer-page { width: 85.5mm; height: 112mm; overflow: hidden; border: 0.5px solid #ccc; }
-.mps-answer-page__inner { width: 190mm; transform: scale(0.45); transform-origin: top left; }
+
+/* Word Builder print sheet: six kinds of puzzle; a page holds one kind,
+   or (mixed) two or three kinds in thirds of the page. */
+.wbs-page { display: flex; flex-direction: column; gap: 5mm; color: black; }
+.wbs-part { display: flex; flex-direction: column; gap: 3mm; }
+.wbs-page--mixed .wbs-part + .wbs-part { border-top: 1px dashed #999; padding-top: 4mm; }
+.wbs-part__head { display: flex; flex-direction: column; gap: 1mm; }
+.wbs-part__name { margin: 0; font-size: 18pt; line-height: 1.1; }
+.wbs-page--mixed .wbs-part__name { font-size: 14pt; }
+.wbs-part__how { margin: 0; font-size: 11pt; color: #333; }
+.wbs-pic { font-size: 30pt; line-height: 1; }
+.wbs-box {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  width: 11mm; height: 11mm; border: 1.6px solid #222; border-radius: 1.5mm; font-size: 18pt; font-weight: 700;
+}
+.wbs-box.is-given { border-color: transparent; background: #eee; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.wbs-tile {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  width: 9mm; height: 9mm; border: 1.2px solid #777; border-radius: 1.5mm; font-size: 15pt;
+}
+.wbs-boxes, .wbs-tiles { display: flex; gap: 1.2mm; flex-wrap: wrap; }
+.wbs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7mm 6mm; }
+.wbs-spell { display: flex; flex-direction: column; gap: 2.5mm; }
+.wbs-spell__top { display: flex; align-items: center; gap: 3mm; }
+.wbs-missing { display: flex; align-items: center; gap: 3mm; }
+.wbs-missing__word { display: flex; flex-direction: column; gap: 1.5mm; }
+.wbs-hint { font-size: 10pt; color: #555; }
+/* Long words: smaller boxes; Missing letters puts the picture above the word. */
+.wbs-page--long .wbs-box { width: 9mm; height: 9mm; font-size: 15pt; }
+.wbs-page--long .wbs-tile { width: 7mm; height: 7mm; font-size: 12pt; }
+.wbs-page--long .wbs-boxes, .wbs-page--long .wbs-tiles { gap: 0.8mm; }
+.wbs-page--long .wbs-missing { flex-direction: column; align-items: flex-start; gap: 1.5mm; }
+.wbs-page--long .wbs-pic { font-size: 26pt; }
+.wbs-reads { display: flex; flex-direction: column; gap: 4mm; }
+.wbs-read { display: flex; align-items: center; justify-content: space-between; }
+.wbs-word { font-size: 22pt; font-weight: 700; }
+.wbs-choices { display: flex; gap: 10mm; }
+.wbs-choice {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 15mm; height: 15mm; border-radius: 50%; border: 1.6px solid transparent; font-size: 28pt;
+}
+.wbs-choice.is-circled { border-color: #222; }
+.wbs-match { display: grid; grid-template-columns: auto 1fr auto; padding: 0 12mm; }
+.wbs-match-word {
+  grid-column: 1; display: flex; align-items: center; justify-content: space-between; gap: 6mm;
+  height: 22mm; font-size: 20pt; font-weight: 700;
+}
+.wbs-match-pic { grid-column: 3; display: flex; align-items: center; gap: 4mm; height: 22mm; }
+.wbs-match-pic .wbs-pic { font-size: 34pt; }
+.wbs-match-mid { grid-column: 2; position: relative; min-width: 50mm; }
+.wbs-match-mid svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wbs-match-mid line { vector-effect: non-scaling-stroke; }
+.wbs-dot {
+  flex: none; width: 3mm; height: 3mm; border-radius: 50%; background: #222;
+  print-color-adjust: exact; -webkit-print-color-adjust: exact;
+}
+.wbs-page--mixed .wbs-match-word, .wbs-page--mixed .wbs-match-pic { height: 17mm; }
+.wbs-secrets { display: flex; flex-direction: column; gap: 9mm; }
+.wbs-secret { display: flex; align-items: flex-end; gap: 4mm; flex-wrap: wrap; }
+.wbs-secret__cell { display: flex; flex-direction: column; align-items: center; gap: 1.5mm; }
+.wbs-secret__eq { font-size: 20pt; margin: 0 1mm 2mm auto; color: #444; }
+.wbs-draw {
+  display: flex; align-items: center; justify-content: center; width: 34mm; height: 22mm;
+  border: 1.4px dashed #777; border-radius: 2mm; font-size: 10pt; font-weight: 700; color: #888;
+}
+.wbs-cross { display: flex; gap: 8mm; align-items: flex-start; }
+.wbs-cross__grid { display: grid; flex: none; }
+.wbs-cell { position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+.wbs-cell.is-on { border: 1.4px solid #222; margin: -0.7px; background: white; }
+.wbs-cell__n { position: absolute; top: 0.3mm; left: 0.8mm; font-size: 7pt; font-weight: 400; }
+.wbs-cross__clues { display: flex; flex-direction: column; gap: 3mm; font-size: 13pt; }
+.wbs-cross-clue { display: flex; align-items: center; gap: 3mm; }
+.wbs-cross-clue .wbs-pic { font-size: 24pt; }
+/* A page of one kind: more room to write between rows. */
+.wbs-page:not(.wbs-page--mixed) .wbs-grid { row-gap: 14mm; }
+.wbs-page:not(.wbs-page--mixed) .wbs-reads { gap: 6mm; }
+.wbs-page:not(.wbs-page--mixed) .wbs-secrets { gap: 16mm; }
+/* An answer page: four solved pages, each the full page at 0.45. */
 
 /* Minesweeper */
 .ms-board {
@@ -2910,39 +2989,6 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
   pointer-events: none;
 }
 
-/* Print worksheet */
-.wb-print-sheet { display: flex; flex-direction: column; gap: 16px; }
-.wb-print-row {
-  display: grid;
-  grid-template-columns: 64px auto auto 1fr;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 4px;
-  border-bottom: 1px dashed #999;
-}
-.wb-print-emoji { font-size: 44px; line-height: 1; text-align: center; }
-.wb-print-pool { display: flex; gap: 6px; flex-wrap: wrap; }
-.wb-print-tile {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 32px;
-  font-size: 18px;
-  font-weight: 700;
-  border: 1.5px solid #333;
-  border-radius: 4px;
-}
-.wb-print-arrow { font-size: 22px; color: #555; }
-.wb-print-slots { display: flex; gap: 6px; flex-wrap: wrap; }
-.wb-print-slot {
-  display: inline-block;
-  width: 28px;
-  height: 32px;
-  border: 1.5px dashed #333;
-  border-radius: 4px;
-}
-
 /* Word stem (read direction: word -> picture) */
 .wb-word {
   font-family: var(--font-display);
@@ -2990,29 +3036,6 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
   border-color: var(--color-hit);
   background: color-mix(in srgb, var(--color-hit) 12%, var(--color-surface));
   animation: wb-shake 0.4s ease-in-out 1;
-}
-
-/* Print row for read direction */
-.wb-print-row--read {
-  grid-template-columns: auto auto 1fr;
-}
-.wb-print-word {
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  padding: 0 8px;
-}
-.wb-print-pics { display: flex; gap: 10px; flex-wrap: wrap; }
-.wb-print-pic {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  font-size: 28px;
-  line-height: 1;
-  border: 1.5px solid #333;
-  border-radius: 8px;
 }
 
 /* Math Practice */

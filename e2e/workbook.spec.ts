@@ -628,3 +628,49 @@ test("books saved with the old Math levels keep their sheets", async ({ page }) 
   await expect(sheets.nth(0)).toHaveClass(/mps-sheet--(path|practice)/)
   await expect(sheets.nth(1)).toHaveClass(/mps-sheet--(word|pyramids|path|scales)/)
 })
+
+const wordBuilderRows = (page) => kindRows(page, "Read & Spell")
+
+async function bookWith(page, name: string, rows: { s: string, c: number }[]) {
+  await page.goto("/workbook")
+  await page.evaluate(([name, rows]) => localStorage.setItem("tandu.workbook.books", JSON.stringify([{
+    id: "0123abd3", cover: false, name, emoji: "🔤", rows,
+  }])), [name, rows] as const)
+  await page.goto("/workbook/0123abd3")
+}
+
+test("a Read & Spell row has its own settings form; they save and print", async ({ page }) => {
+  await bookWith(page, "Words", [{ s: "word-builder-easy", c: 1 }])
+  const row = wordBuilderRows(page)
+  await expect(row).toHaveCount(1)
+  await expect(row.getByTestId("wbk-row-summary")).toHaveText("Easy")
+
+  // The summary unfolds the form; a change shows the description.
+  await row.getByTestId("wbk-row-summary").click()
+  await expect(row.getByTestId("wb-preview").locator(".wbs-page")).toHaveCount(1)
+  await row.getByTestId("wb-length-long").click()
+  await expect(row.getByTestId("wbk-row-summary")).toHaveText("Words: Long · Spell it, Read and circle, Match, Secret word")
+  await row.getByTestId("wb-answers").click()
+
+  // Saved: a reload keeps the settings.
+  await page.reload()
+  await expect(wordBuilderRows(page).getByTestId("wbk-row-summary")).toHaveText("Words: Long · Spell it, Read and circle, Match, Secret word")
+
+  // Printed: the puzzle page, then the answer page of the row.
+  await page.locator(".wbk-print-btn").click()
+  await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
+  await expect(page.locator(".print-only .sb-answer")).toHaveCount(1)
+  await expect(page.locator(".print-only .wbs-page")).toHaveCount(2)
+})
+
+test("books saved with the old Read & Spell levels keep their sheets", async ({ page }) => {
+  await bookWith(page, "Old words", [{ s: "word-builder-easy", c: 1 }, { s: "word-builder-hard", c: 1 }])
+  await expect(page.getByTestId("wbk-row-summary")).toHaveText(["Easy", "Hard"])
+
+  await page.locator(".wbk-print-btn").click()
+  await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
+  const pages = page.locator(".print-only .wbs-page")
+  await expect(pages).toHaveCount(2)
+  await expect(pages.nth(0).locator(".wbs-part")).toHaveCount(1)
+  await expect(pages.nth(1)).toHaveClass(/wbs-page--long/)
+})

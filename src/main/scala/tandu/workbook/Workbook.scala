@@ -2,7 +2,7 @@ package tandu.workbook
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
-import tandu.activities.{Battleships, DotToDot, GuideRobotSheet, LetterTracing, MathSheet, Maze, SeekAndFind, SudokuSheet, WordBuilder, WordSearchSheet}
+import tandu.activities.{Battleships, DotToDot, GuideRobotSheet, LetterTracing, MathSheet, Maze, SeekAndFind, SudokuSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.ui.SheetBuilder
 
@@ -158,11 +158,12 @@ object Workbook:
     Group("math", "➕", "mustard", _.mathPractice.name, List(
       sheetSource("math", _.mathPractice.name, MathSheet.sheetSpec, MathSheet.tokenSummary)
     )),
-    Group("word-builder", "🔤", "teal", _.wordBuilder.name,
-      WordBuilder.levels.map { l =>
-        Source(s"word-builder-${l.id}", l.label, _.wordBuilder.printTitle,
-          ctx => WordBuilder.printSheetBody(l, ctx.lang))
-      }),
+    // One source with its own form (the print page's form): page types,
+    // word length, capitals, mix, answers. Rows keep their settings in
+    // `params`.
+    Group("word-builder", "🔤", "teal", _.wordBuilder.name, List(
+      sheetSource("word-builder", _.wordBuilder.name, WordSheet.sheetSpec, WordSheet.tokenSummary)
+    )),
     // One source with its own form (the print page's form): puzzles per
     // page, size, words, directions, answers. Rows keep their settings in
     // `params`.
@@ -267,6 +268,7 @@ object Workbook:
 
   /** A one-page Math row with the settings of a preset. */
   private def mathRow(presetId: String): Row = settingsRow("math", MathSheet.presetToken(presetId))
+  private def wordBuilderRow(presetId: String): Row = settingsRow("word-builder", WordSheet.presetToken(presetId))
 
   /** A one-page Maze row with the settings of a preset. */
   private def mazeRow(presetId: String): Row = settingsRow("maze", Maze.presetToken(presetId))
@@ -288,7 +290,7 @@ object Workbook:
       Row("letter-tracing-lower", 1),
       seekRow(SeekAndFind.presetToken("medium")),
       sudokuRow("sudoku-emoji6"),
-      Row("word-builder-easy", 1),
+      wordBuilderRow("easy"),
       wordSearchRow("easy"),
       mathRow("medium"),
       mazeRow("medium"),
@@ -302,7 +304,7 @@ object Workbook:
       wordSearchRow("medium"),
       wordSearchRow("hard"),
       mathRow("hard"),
-      Row("word-builder-medium", 1),
+      wordBuilderRow("medium"),
       seekRow(SeekAndFind.presetToken("hard")),
       settingsRow("guide-robot", GuideRobotSheet.presetToken("medium"))
     )),
@@ -351,7 +353,8 @@ object Workbook:
         SudokuSheet.legacyTokens.map((id, token) => id -> ("sudoku", token)) ++
         presetRows("word-search", WordSearchSheet.sheetSpec) ++
         presetRows("guide-robot", GuideRobotSheet.sheetSpec) ++
-        presetRows("math", MathSheet.sheetSpec)
+        presetRows("math", MathSheet.sheetSpec) ++
+        presetRows("word-builder", WordSheet.sheetSpec)
 
     /** The old `<kind>-easy|medium|hard` source ids of a kind, mapped to
       * the kind and the token of the preset of the same name. */

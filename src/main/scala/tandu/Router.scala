@@ -15,6 +15,8 @@ enum Page:
   /** A shared workbook recipe arriving as a link; `payload` is the encoded
     * recipe, imported on visit (see WorkbookPage). */
   case WorkbookShared(payload: String)
+  /** The print catalog: every kind of printable page, numbered. */
+  case Catalog
 
 object Routing:
 
@@ -53,6 +55,9 @@ object Routing:
       pattern = root / "workbook" / "shared" / segment[String] / endOfSegments
     )
 
+  private val routeCatalog: Route[Page.Catalog.type, Unit] =
+    Route.staticPartial(Page.Catalog, root / "catalog" / endOfSegments)
+
   private val routeTool: Route[Page.Tool, String] =
     Route[Page.Tool, String](
       encode = _.id,
@@ -68,10 +73,12 @@ object Routing:
     case Page.Workbook(None)     => "w"
     case Page.Workbook(Some(i))  => s"w:$i"
     case Page.WorkbookShared(p)  => s"ws:$p"
+    case Page.Catalog            => "c"
 
   private def deserialize(s: String): Page =
     if s == "h" then Page.Home
     else if s == "w" then Page.Workbook(None)
+    else if s == "c" then Page.Catalog
     else if s.startsWith("ws:") then Page.WorkbookShared(s.drop(3))
     else if s.startsWith("w:") then Page.Workbook(Option.when(s.drop(2).nonEmpty)(s.drop(2)))
     else if s.startsWith("a:") then
@@ -83,7 +90,7 @@ object Routing:
     else Page.Home
 
   val router: Router[Page] = new Router[Page](
-    routes = List(routeHome, routeWorkbookList, routeWorkbookShared, routeWorkbookEditor, routeActivity, routeTool),
+    routes = List(routeHome, routeCatalog, routeWorkbookList, routeWorkbookShared, routeWorkbookEditor, routeActivity, routeTool),
     serializePage = serialize,
     deserializePage = deserialize,
     getPageTitle = _ => "Tandu",
@@ -106,3 +113,4 @@ object Routing:
       Tools.byId(id).map(t => s"${t.name(s)} — ${s.appTitle}").getOrElse(s.appTitle)
     case Page.Workbook(_)        => s"${s.workbook.name} — ${s.appTitle}"
     case Page.WorkbookShared(_)  => s"${s.workbook.name} — ${s.appTitle}"
+    case Page.Catalog            => s"${s.catalog.title} — ${s.appTitle}"

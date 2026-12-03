@@ -106,15 +106,17 @@ object Memory extends Activity:
     )
 
   private def printableSheet(): HtmlElement =
+    Printable.render(title = _.offline.memory.printTitle, body = printSheetBody())
+
+  /** The card sheet without the printable frame (the print catalog shows
+    * it too). */
+  def printSheetBody(): HtmlElement =
     // Pairs sit next to each other on the sheet; the parent shuffles after cutting.
     val pairs = 24
     val deck  = Emojis.take(pairs).flatMap(e => List(e, e))
-    Printable.render(
-      title = _.offline.memory.printTitle,
-      body = div(
-        cls := "mem-print-sheet",
-        deck.map(emoji => div(cls := "mem-print-card", emoji))
-      )
+    div(
+      cls := "mem-print-sheet",
+      deck.map(emoji => div(cls := "mem-print-card", emoji))
     )
 
   private def renderPlay(): HtmlElement =

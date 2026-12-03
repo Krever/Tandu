@@ -308,17 +308,16 @@ object SheetBuilder:
     * Enter) on the page enlarges it: see [[zoomView]]. */
   private def previewBox(spec: Spec[?, ?], sheet: Signal[HtmlElement], below: HtmlElement*): HtmlElement =
     val page = div(cls := "sb-preview__page", child <-- sheet)
-    // The enlarged view is mounted on the document body, so that no
-    // ancestor (a workbook row) can clip it or move it.
-    var zoomed: Option[RootNode] = None
-    def close(): Unit =
-      zoomed.foreach(_.unmount())
-      zoomed = None
+    var close: Option[() => Unit] = None
+    def shut(): Unit =
+      close.foreach(_())
+      close = None
     def open(): Unit =
-      if zoomed.isEmpty then
+      if close.isEmpty then
         Option(page.ref.firstElementChild).foreach { printable =>
+          // A copy: the preview stays as it is, so nothing moves.
           val copy = printable.cloneNode(true).asInstanceOf[dom.html.Element]
-          zoomed = Some(render(dom.document.body, zoomView(copy, () => close())))
+          close = Some(showZoom(div(onMountCallback(ctx => { val _ = ctx.thisNode.ref.appendChild(copy) })), onClose = () => close = None))
         }
     div(
       cls := "sb-builder__preview stack",
@@ -332,32 +331,56 @@ object SheetBuilder:
         span(cls := "sb-preview__zoom", aria.hidden := true, "🔍"),
         onClick --> (_ => open()),
         onKeyDown.filter(e => e.key == "Enter" || e.key == " ") --> { e => e.preventDefault(); open() },
-        onUnmountCallback(_ => close())
+        onUnmountCallback(_ => shut())
       ),
       below
     )
 
-  /** The enlarged page: a copy of the preview page (the preview stays as it
-    * is, so nothing moves), as wide as the window allows, over a dimmed
-    * screen. A click anywhere or Esc closes it. */
-  private def zoomView(copy: dom.html.Element, close: () => Unit): HtmlElement =
+  /** Show `page` enlarged over a dimmed screen, as wide as the window
+    * allows (up to the real size). The view is mounted on the document
+    * body, so that no ancestor can clip it or move it. A click outside the
+    * action bar, or Esc, closes it. `actions` makes the buttons of a bar at
+    * the bottom of the screen; it gets the close function. `onClose` runs
+    * after each close. Returns the close function. */
+  def showZoom(page: HtmlElement, actions: (() => Unit) => Seq[HtmlElement] = _ => Nil, onClose: () => Unit = () => ()): () => Unit =
+    var root: Option[RootNode] = None
+    def close(): Unit =
+      root.foreach { r =>
+        root = None
+        val _ = r.unmount()
+        onClose()
+      }
+    val bar = actions(() => close())
+    root = Some(render(dom.document.body, zoomView(page, () => close(), bar)))
+    () => close()
+
+  /** The enlarged page; a page taller than the window scrolls (the whole
+    * page at once would be too small to read on a wide, low screen). */
+  private def zoomView(page: HtmlElement, close: () => Unit, bar: Seq[HtmlElement]): HtmlElement =
     div(
       cls := "sb-zoom no-print",
+      cls("sb-zoom--actions") := bar.nonEmpty,
       role := "dialog",
       htmlAttr("aria-modal", com.raquo.laminar.codecs.StringAsIsCodec) := "true",
       onClick --> (_ => close()),
       documentEvents(_.onKeyDown).filter(_.key == "Escape") --> (_ => close()),
       div(
         cls := "sb-zoom__page",
+        page,
         onMountCallback { ctx =>
           val el = ctx.thisNode.ref
-          val _ = el.appendChild(copy)
-          // Fit the window width, up to the real size; a page taller than
-          // the window scrolls (the whole page at once would be too small
-          // to read on a wide, low screen).
+          // Fit the window width, up to the real size.
           val fit = math.min(1.0, dom.window.innerWidth * 0.94 / el.offsetWidth)
           el.style.setProperty("zoom", fit.toString)
         }
+      ),
+      when(bar.nonEmpty)(
+        div(
+          cls := "sb-zoom__actions",
+          // A tap in the bar must not close the view.
+          onClick.stopPropagation --> (_ => ()),
+          bar
+        )
       )
     )
 

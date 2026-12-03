@@ -48,7 +48,8 @@ final case class Strings(
     dotToDot: Strings.DotToDot,
     letterTracing: Strings.LetterTracing,
     seekAndFind: Strings.SeekAndFind,
-    workbook: Strings.Workbook
+    workbook: Strings.Workbook,
+    catalog: Strings.Catalog
 )
 
 object Strings:
@@ -999,6 +1000,30 @@ object Strings:
       importFailed: String
   )
 
+  /** The print catalog: every kind of printable page, numbered. */
+  final case class Catalog(
+      title: String,
+      intro: String,
+      /** The title on the first printed page, for the child. */
+      printTitle: String,
+      printCatalog: String,
+      /** The label of the strip of number buttons. */
+      jumpTo: String,
+      open: String,
+      addToWorkbook: String,
+      newBook: String,
+      /** The note after an add; `{}` is replaced by the book's name. */
+      added: String,
+      openBook: String,
+      /** The text of the home tile. */
+      homeDesc: String,
+      countCircle: String,
+      countWrite: String,
+      /** The Dot-to-Dot kinds: dots with numbers, dots with letters. */
+      numbers: String,
+      letters: String
+  )
+
   val en: Strings = Strings(
     drawAndGuess = DrawAndGuess(
       name = "Draw & Guess",
@@ -1923,6 +1948,23 @@ object Strings:
       exportBooks = "Export all",
       importBooks = "Import",
       importFailed = "That file isn't a workbook export."
+    ),
+    catalog = Catalog(
+      title = "Print catalog",
+      intro = "Everything Tandu can print. Find a number, or tap a page to see it big.",
+      printTitle = "What would you like to print?",
+      printCatalog = "Print the catalog",
+      jumpTo = "Go to number",
+      open = "Open",
+      addToWorkbook = "Add to workbook",
+      newBook = "New book",
+      added = "Added to “{}”.",
+      openBook = "Open the book",
+      homeDesc = "Every sheet you can print, on one page — let your child pick.",
+      countCircle = "Count and circle",
+      countWrite = "Count and write",
+      numbers = "Numbers",
+      letters = "Letters"
     )
   )
 
@@ -2850,6 +2892,23 @@ object Strings:
       exportBooks = "Eksportuj wszystkie",
       importBooks = "Wczytaj z pliku",
       importFailed = "To nie jest plik z książeczkami."
+    ),
+    catalog = Catalog(
+      title = "Katalog wydruków",
+      intro = "Wszystko, co Tandu może wydrukować. Znajdź numer albo dotknij strony, aby ją powiększyć.",
+      printTitle = "Co chcesz wydrukować?",
+      printCatalog = "Drukuj katalog",
+      jumpTo = "Przejdź do numeru",
+      open = "Otwórz",
+      addToWorkbook = "Dodaj do książeczki",
+      newBook = "Nowa książeczka",
+      added = "Dodano do „{}”.",
+      openBook = "Otwórz książeczkę",
+      homeDesc = "Wszystkie karty do druku na jednej stronie — niech dziecko wybierze.",
+      countCircle = "Policz i zakreśl",
+      countWrite = "Policz i wpisz",
+      numbers = "Liczby",
+      letters = "Litery"
     )
   )
 
@@ -3777,6 +3836,23 @@ object Strings:
       exportBooks = "Exportar todo",
       importBooks = "Importar",
       importFailed = "Ese archivo no es una exportación de cuadernillos."
+    ),
+    catalog = Catalog(
+      title = "Catálogo de impresión",
+      intro = "Todo lo que Tandu puede imprimir. Busca un número o toca una página para verla en grande.",
+      printTitle = "¿Qué te gustaría imprimir?",
+      printCatalog = "Imprimir el catálogo",
+      jumpTo = "Ir al número",
+      open = "Abrir",
+      addToWorkbook = "Añadir al cuadernillo",
+      newBook = "Cuadernillo nuevo",
+      added = "Añadido a «{}».",
+      openBook = "Abrir el cuadernillo",
+      homeDesc = "Todas las hojas para imprimir en una página: deja que tu hijo elija.",
+      countCircle = "Cuenta y rodea",
+      countWrite = "Cuenta y escribe",
+      numbers = "Números",
+      letters = "Letras"
     )
   )
 
@@ -4704,6 +4780,23 @@ object Strings:
       exportBooks = "Tout exporter",
       importBooks = "Importer",
       importFailed = "Ce fichier n'est pas un export de cahiers."
+    ),
+    catalog = Catalog(
+      title = "Catalogue à imprimer",
+      intro = "Tout ce que Tandu peut imprimer. Cherchez un numéro ou touchez une page pour l'agrandir.",
+      printTitle = "Qu'aimerais-tu imprimer ?",
+      printCatalog = "Imprimer le catalogue",
+      jumpTo = "Aller au numéro",
+      open = "Ouvrir",
+      addToWorkbook = "Ajouter au cahier",
+      newBook = "Nouveau cahier",
+      added = "Ajouté à « {} ».",
+      openBook = "Ouvrir le cahier",
+      homeDesc = "Toutes les fiches à imprimer sur une page : laissez votre enfant choisir.",
+      countCircle = "Compte et entoure",
+      countWrite = "Compte et écris",
+      numbers = "Nombres",
+      letters = "Lettres"
     )
   )
 
@@ -5631,6 +5724,23 @@ object Strings:
       exportBooks = "Alle exportieren",
       importBooks = "Importieren",
       importFailed = "Diese Datei ist kein Heft-Export."
+    ),
+    catalog = Catalog(
+      title = "Druckkatalog",
+      intro = "Alles, was Tandu drucken kann. Finde eine Nummer oder tippe auf eine Seite, um sie groß zu sehen.",
+      printTitle = "Was möchtest du drucken?",
+      printCatalog = "Katalog drucken",
+      jumpTo = "Zur Nummer",
+      open = "Öffnen",
+      addToWorkbook = "Zum Rätselheft hinzufügen",
+      newBook = "Neues Heft",
+      added = "Zu „{}“ hinzugefügt.",
+      openBook = "Heft öffnen",
+      homeDesc = "Alle Blätter zum Drucken auf einer Seite – lass dein Kind wählen.",
+      countCircle = "Zählen und einkreisen",
+      countWrite = "Zählen und schreiben",
+      numbers = "Zahlen",
+      letters = "Buchstaben"
     )
   )
 

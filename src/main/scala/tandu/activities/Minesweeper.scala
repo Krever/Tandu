@@ -172,7 +172,9 @@ object Minesweeper extends Activity:
     ))
 
   // First variant is the implicit default when the URL has no variant segment.
-  private val variantSignal: Signal[Variant] =
+  // Lazy: the object must load without a browser window (unit tests load
+  // the activity registry).
+  private lazy val variantSignal: Signal[Variant] =
     Routing.router.currentPageSignal.map {
       case Page.Activity(`id`, path) =>
         path.headOption.flatMap(s => variants.find(_.id == s)).getOrElse(variants(0))

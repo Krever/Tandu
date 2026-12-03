@@ -2,7 +2,7 @@ package tandu
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
-import tandu.pages.{ActivityPage, HomePage, ToolPage, WorkbookPage}
+import tandu.pages.{ActivityPage, CatalogPage, HomePage, ToolPage, WorkbookPage}
 
 @main def main(): Unit =
   Pwa.init()
@@ -29,6 +29,7 @@ import tandu.pages.{ActivityPage, HomePage, ToolPage, WorkbookPage}
         // sub-choosers).
         case Page.Workbook(_)       => Page.Workbook(None)
         case Page.WorkbookShared(_) => Page.Workbook(None)
+        case Page.Catalog           => Page.Catalog
       }
       .distinct
       .map {
@@ -37,6 +38,7 @@ import tandu.pages.{ActivityPage, HomePage, ToolPage, WorkbookPage}
         case Page.Tool(id)          => ToolPage.render(id)
         case Page.Workbook(_)       => WorkbookPage.render()
         case Page.WorkbookShared(_) => WorkbookPage.render()
+        case Page.Catalog           => CatalogPage.render()
       }
   )
   tandu.ui.Pictures.preload()

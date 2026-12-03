@@ -125,7 +125,10 @@ object WorkbookPage:
           else bs.map(b => bookCard(b, books, pendingDelete)).toList
         },
         Components.primaryBig(s(_.workbook.createBook), createBook()),
-        libraryActions(books, importError)
+        libraryActions(books, importError),
+        // Ideas for a book: every kind of page, as examples.
+        Components.tile(s(_.catalog.title), s(_.catalog.homeDesc), Routing.go(Page.Catalog), glyph = "🗂️")
+          .amend(cls := "no-print", dataAttr("testid") := "wbk-catalog")
       ),
       confirmDeleteModal(
         isOpen = pendingDelete.signal.map(_.isDefined),

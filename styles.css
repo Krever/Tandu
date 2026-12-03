@@ -4509,3 +4509,205 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
 .wbk-gomoku-cell { border: 0 solid #999; }
 .wbk-gomoku-cell:not(:nth-child(10n)) { border-right-width: 0.3mm; }
 .wbk-gomoku-cell:nth-child(-n+90) { border-bottom-width: 0.3mm; }
+
+/* The action bar of the enlarged page (for example the print catalog):
+   at the bottom of the screen, above the page. The page gets room under
+   it, so that its bottom can scroll above the bar. */
+.sb-zoom--actions { padding-bottom: 160px; }
+.sb-zoom__actions {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(92vw, 520px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+  cursor: default;
+}
+
+/* Print catalog. A thumbnail is the real page (190 mm × 275 mm, the
+   printable area of an A4 sheet) at a small zoom: 144 px wide on a phone
+   (two cards in a row), 180 px on a wider screen (three in a row). */
+.cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.cat-chip {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 6px;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 20px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.cat-chip:hover, .cat-chip:focus-visible { background: var(--color-primary); color: var(--color-primary-text); }
+.cat-group { display: flex; flex-direction: column; gap: var(--space-3); }
+.cat-group__head { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 20px; }
+.cat-group__glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--tile-stamp);
+  font-size: 20px;
+}
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 153px);
+  justify-content: center;
+  gap: 12px;
+}
+.cat-card {
+  --cat-zoom: 0.2005;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-radius: var(--radius-sm);
+  cursor: zoom-in;
+  scroll-margin: 80px;
+}
+.cat-card.is-marked { outline: 4px solid var(--color-primary); outline-offset: 4px; animation: cat-mark 0.6s ease-out 2; }
+@keyframes cat-mark { 50% { outline-offset: 10px; } }
+@media (prefers-reduced-motion: reduce) { .cat-card.is-marked { animation: none; } }
+.cat-thumb {
+  position: relative;
+  padding: 3px;
+  background: white;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.cat-thumb__page {
+  width: 190mm;
+  height: 275mm;
+  overflow: hidden;
+  zoom: var(--cat-zoom);
+}
+.cat-thumb__page .printable {
+  display: flex;
+  flex-direction: column;
+  min-height: 275mm;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+}
+.cat-thumb__page .printable__footer { margin-top: auto; }
+/* The number sits at the start of the name line, under the page: on the
+   page it would cover the page title. */
+.cat-num {
+  flex: none;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  border-radius: 16px;
+  background: var(--color-primary);
+  color: white;
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.cat-card__label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; line-height: 1.25; }
+.cat-card__name { font-weight: 700; font-size: 15px; }
+.cat-card__level {
+  padding: 0 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+@media (min-width: 560px) {
+  .cat-grid { grid-template-columns: repeat(auto-fill, 189px); }
+  .cat-card { --cat-zoom: 0.2507; }
+}
+.cat-actions { justify-content: center; gap: var(--space-2); }
+.cat-books { display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow-y: auto; }
+.cat-book {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: white;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.cat-book:hover, .cat-book:focus-visible { border-color: var(--color-border-strong); }
+.cat-book__emoji { font-size: 22px; width: 28px; text-align: center; }
+.cat-added { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; }
+.cat-added p { margin: 0; font-weight: 600; }
+.cat-toolbar { justify-content: center; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+/* Print catalog on paper: 3 × 3 cells on each A4 page (190 mm × 277 mm
+   inside the margins). A cell is 47 mm × 67 mm of page, then its number
+   and name. */
+.cat-print-page { display: flex; flex-direction: column; gap: 4mm; max-width: 190mm; }
+.cat-print__title { margin: 0 0 2mm; text-align: center; font-size: 26pt; line-height: 1.1; color: black; }
+.cat-print-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  column-gap: 6mm;
+  row-gap: 5mm;
+}
+.cat-cell {
+  --cat-zoom: 0.245;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5mm;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+.cat-cell .cat-thumb { padding: 1mm; border: 0.3mm solid black; border-radius: 1mm; }
+.cat-cell .cat-num {
+  min-width: 9mm;
+  height: 9mm;
+  padding: 0 1.2mm;
+  border-radius: 4.5mm;
+  border: 0.6mm solid black;
+  background: white;
+  color: black;
+  font-size: 15pt;
+}
+.cat-cell__name {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5mm 1.5mm;
+  max-width: 58mm;
+  text-align: center;
+  font-size: 10.5pt;
+  font-weight: 700;
+  line-height: 1.2;
+  color: black;
+}
+.cat-cell__glyph { font-weight: 400; }
+.cat-cell .cat-card__level { font-size: 8pt; color: #444; border-color: #888; }
+@media print {
+  .cat-print-page + .cat-print-page { break-before: page; page-break-before: always; }
+}

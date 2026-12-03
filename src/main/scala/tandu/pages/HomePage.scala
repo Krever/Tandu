@@ -140,6 +140,10 @@ object HomePage:
         // than crowding the activity filters: a richer "make a book" hero that
         // stays the most prominent thing here without competing with the grid.
         workbookHero(),
+        // The print catalog sits under the workbook card: both are about
+        // printing.
+        Components.tile(s(_.catalog.title), s(_.catalog.homeDesc), Routing.go(Page.Catalog), glyph = "🗂️")
+          .amend(cls := "no-print", dataAttr("testid") := "home-catalog"),
         div(
           cls := "stack",
           Tools.all.map: t =>

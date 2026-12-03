@@ -261,7 +261,9 @@ object Jigsaw extends Activity:
 
   // Easy is the implicit default when the URL has no variant segment.
   private val DefaultVariant = variants(0)
-  private val variantSignal: Signal[Variant] =
+  // Lazy: the object must load without a browser window (unit tests load
+  // the activity registry).
+  private lazy val variantSignal: Signal[Variant] =
     Routing.router.currentPageSignal.map {
       case Page.Activity(`id`, vId :: _) => variants.find(_.id == vId).getOrElse(DefaultVariant)
       case _                             => DefaultVariant

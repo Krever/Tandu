@@ -72,30 +72,31 @@ object Categories extends Activity:
     )
 
   private def printableSheet(): HtmlElement =
-    val lang = AppState.lang.now()
+    Printable.render(title = _.offline.categories.printTitle, body = printSheetBody(AppState.lang.now()))
+
+  /** The score sheet without the printable frame, with the categories of
+    * `lang` (the print catalog shows it too). */
+  def printSheetBody(lang: Lang): HtmlElement =
     val cats = CategoryBank.coreCategoriesFor(lang).toList
-    Printable.render(
-      title = _.offline.categories.printTitle,
-      body = div(
-        cls := "cg-print-sheet",
-        table(
-          cls := "cg-print-table",
-          thead(
-            tr(
-              th(cls := "cg-print-th cg-print-th--cat", child.text <-- s(_.offline.categories.categoriesLabel)),
-              (0 until PrintColumns).map(_ => th(cls := "cg-print-th", "")),
-              th(cls := "cg-print-th cg-print-th--score", child.text <-- s(_.offline.categories.scoresLabel))
-            )
-          ),
-          tbody(
-            cats.map { cat =>
-              tr(
-                td(cls := "cg-print-td cg-print-td--cat", cat),
-                (0 until PrintColumns).map(_ => td(cls := "cg-print-td", "")),
-                td(cls := "cg-print-td cg-print-td--score", "")
-              )
-            }
+    div(
+      cls := "cg-print-sheet",
+      table(
+        cls := "cg-print-table",
+        thead(
+          tr(
+            th(cls := "cg-print-th cg-print-th--cat", child.text <-- s(_.offline.categories.categoriesLabel)),
+            (0 until PrintColumns).map(_ => th(cls := "cg-print-th", "")),
+            th(cls := "cg-print-th cg-print-th--score", child.text <-- s(_.offline.categories.scoresLabel))
           )
+        ),
+        tbody(
+          cats.map { cat =>
+            tr(
+              td(cls := "cg-print-td cg-print-td--cat", cat),
+              (0 until PrintColumns).map(_ => td(cls := "cg-print-td", "")),
+              td(cls := "cg-print-td cg-print-td--score", "")
+            )
+          }
         )
       )
     )

@@ -23,8 +23,9 @@ object Printable:
     * The printed sheets are hidden on the screen, thus the browser has not
     * decoded their images. A print that starts immediately can show a sheet
     * with no pictures. This function first waits until all images in the
-    * print-only areas are decoded, with a time limit. A call during that
-    * wait does nothing, and its `done` does not run. */
+    * print-only areas are decoded and the fonts are loaded, with a time
+    * limit. A call during that wait does nothing, and its `done` does not
+    * run. */
   def print(done: () => Unit = () => ()): Unit = if !printPending then
     printPending = true
     def go(): Unit =
@@ -39,8 +40,14 @@ object Printable:
         Some(el.decode().asInstanceOf[js.Promise[Any]].`catch`[Any]((_: Any) => ()))
       else None
     }
-    if decodes.isEmpty then go()
-    else DomExt.afterOrTimeout(js.Promise.all(js.Array(decodes*)), DecodeTimeoutMs)(() => go())
+    // Fonts that are still loading (for example the tracing font) must be
+    // there too, or the print shows the fallback letter shapes.
+    val fonts = dom.document.asInstanceOf[js.Dynamic].fonts
+    val fontsReady =
+      if js.isUndefined(fonts) then Nil else List(fonts.ready.asInstanceOf[js.Promise[Any]])
+    val waits = decodes ++ fontsReady
+    if waits.isEmpty then go()
+    else DomExt.afterOrTimeout(js.Promise.all(js.Array(waits*)), DecodeTimeoutMs)(() => go())
 
   def render(
       title: Strings => String,

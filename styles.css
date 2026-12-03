@@ -13,6 +13,15 @@
   src: url("./fonts/pictures-mono.woff2") format("woff2");
   font-display: swap;
 }
+/* The letters of the Letter Tracing sheets: Andika Bold, cut down (see
+   scripts/tracing-font.mjs). "block": a sheet must not show the fallback
+   letter shapes. */
+@font-face {
+  font-family: "Tandu Tracing";
+  src: url("./fonts/tracing.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
 
 /* Black-and-white print (`Pictures.printBw` sets the class on the root).
    A sheet that is shown on the screen, such as a workbook preview, uses the
@@ -24,7 +33,7 @@
    activity shows a picture as text (also on SVG <text>). Emoji that
    are only decoration in the UI (tile icons, button labels) are not in the
    list; they use the emoji font of the device. */
-.wb-picture, .wb-pic-choice, .wbs-pic,
+.wb-picture, .wb-pic-choice, .wbs-pic, .lts-pic,
 .mem-card, .mem-print-card,
 .mp-group, .mp-choice-pic, .mps-pics,
 .snf-emoji, .snf-chip__emoji,
@@ -3651,18 +3660,22 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
   font-variant-numeric: tabular-nums;
 }
 
-.lt-print-sheet { display: flex; flex-direction: column; gap: 8px; }
-.lt-print-row { display: block; width: 100%; height: auto; }
-.lt-print-rule { stroke: #8a8a8a; stroke-width: 1.5; }
-.lt-print-rule--mid { stroke: #b5b5b5; stroke-width: 1; stroke-dasharray: 7 6; }
-.lt-print-glyph {
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 75px;
-  font-weight: 600;
-  fill: #222;
-}
-.lt-print-glyph--trace { fill: #cdcdcd; }
-.lt-print-glyph--faint { fill: #e4e4e4; }
+/* Letter Tracing sheet: ruled rows that fill the page, in one or two
+   columns. Row SVGs use mm units (LetterTracingSheet.Geom). */
+.lts-page { display: grid; grid-template-columns: 1fr; column-gap: 6mm; }
+.lts-page--cols2 { grid-template-columns: 1fr 1fr; }
+.lts-col { display: flex; flex-direction: column; min-width: 0; }
+.lts-row { display: block; width: 100%; overflow: visible; }
+.lts-rule { stroke: #8a8a8a; stroke-width: 0.35; }
+.lts-rule--mid { stroke: #b5b5b5; stroke-width: 0.25; stroke-dasharray: 1.6 1.4; }
+.lts-glyph { font-family: "Tandu Tracing", system-ui, sans-serif; font-weight: 700; }
+.lts-glyph--model { fill: #222; }
+.lts-glyph--grey { fill: #c8c8c8; }
+.lts-glyph--faint { fill: #e4e4e4; }
+.lts-what { display: flex; flex-direction: column; gap: var(--space-2); }
+.lts-items { width: 100%; font: inherit; padding: var(--space-2) var(--space-3); border: 2px solid var(--color-border-strong); border-radius: var(--radius-md); background: var(--color-surface, white); color: inherit; }
+.lts-fills { gap: var(--space-2); flex-wrap: wrap; }
+.lts-fill { padding: var(--space-1) var(--space-3); }
 
 /* Seek & Find — busy emoji scene; tap (or print and circle) the targets.
    The board's aspect-ratio must match SeekAndFind.scala's 100×120 viewBox
@@ -3874,6 +3887,8 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
   justify-content: space-between;
   gap: var(--space-2);
 }
+/* The control keeps to the right, also when it wraps below its label. */
+.sb-form__row > :last-child { margin-left: auto; }
 .sb-form__label { font-size: 14px; font-weight: 600; color: var(--color-muted); }
 .sb-form__range { gap: var(--space-2); }
 .sb-form__range input[type="range"] { width: 140px; }

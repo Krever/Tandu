@@ -124,14 +124,14 @@ test("adding pages is by kind; the variant is switched on the row, preview in ha
   await expect(page.locator(".wbk-add-chip", { hasText: "Sudoku" })).toHaveCount(1)
 
   // Step two: switch the variant via the row's dropdown — the preview
-  // re-renders. Handwriting offers all four sets, including the random mix.
-  const writingRow = page.locator(".wbk-row", { hasText: "Handwriting" })
-  await expect(writingRow.locator(".wbk-variant-select option")).toHaveCount(4)
-  await expect(writingRow.locator(".wbk-variant-select option").last()).toHaveText("Random")
-  await writingRow.locator(".wbk-row__main").click()
-  const before = await writingRow.locator(".wbk-preview").textContent()
-  await writingRow.locator(".wbk-variant-select").selectOption({ index: 1 })
-  await expect(writingRow.locator(".wbk-preview")).not.toHaveText(before!)
+  // re-renders. Tic-tac-toe grids offer the classic and the Gomoku board.
+  await bookWith(page, "Grids", [{ s: "tic-tac-toe-grids", c: 1 }])
+  const gridRow = page.locator(".wbk-row:not(.wbk-row--cover)").first()
+  await expect(gridRow.locator(".wbk-variant-select option")).toHaveCount(2)
+  await gridRow.locator(".wbk-row__main").click()
+  const before = await gridRow.locator(".wbk-preview").innerHTML()
+  await gridRow.locator(".wbk-variant-select").selectOption({ index: 1 })
+  await expect.poll(() => gridRow.locator(".wbk-preview").innerHTML()).not.toBe(before)
 })
 
 test("rows reorder by dragging the grip", async ({ page }) => {
@@ -673,4 +673,45 @@ test("books saved with the old Read & Spell levels keep their sheets", async ({ 
   await expect(pages).toHaveCount(2)
   await expect(pages.nth(0).locator(".wbs-part")).toHaveCount(1)
   await expect(pages.nth(1)).toHaveClass(/wbs-page--long/)
+})
+
+const handwritingRows = (page) => kindRows(page, "Handwriting")
+
+test("a Handwriting row has its own settings form; they save and print", async ({ page }) => {
+  await bookWith(page, "Letters", [{ s: "letter-tracing-upper", c: 1 }])
+  const row = handwritingRows(page)
+  await expect(row).toHaveCount(1)
+  await expect(row.getByTestId("wbk-row-summary")).toHaveText("A- · Small")
+
+  // The summary unfolds the form; a change shows in the summary.
+  await row.getByTestId("wbk-row-summary").click()
+  await expect(row.getByTestId("lt-preview").locator(".lts-page")).toHaveCount(1)
+  await row.getByTestId("lt-size-big").click()
+  await row.getByTestId("lt-cols2").click()
+  await expect(row.getByTestId("wbk-row-summary")).toHaveText("A- · Big")
+
+  // Saved: a reload keeps the settings.
+  await page.reload()
+  await expect(handwritingRows(page).getByTestId("wbk-row-summary")).toHaveText("A- · Big")
+
+  // Printed: one page of two columns of big rows.
+  await page.locator(".wbk-print-btn").click()
+  await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
+  await expect(page.locator(".print-only .lts-page")).toHaveCount(1)
+  await expect(page.locator(".print-only .lts-row")).toHaveCount(16)
+})
+
+test("books saved with the old Handwriting sets keep their sheets", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
+  await bookWith(page, "Old letters", [{ s: "letter-tracing-upper", c: 2 }, { s: "letter-tracing-numbers", c: 1 }])
+  await expect(page.getByTestId("wbk-row-summary")).toHaveText(["A- · Small", "0-9 · Small"])
+
+  await page.locator(".wbk-print-btn").click()
+  await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
+  const pages = page.locator(".print-only .lts-page")
+  await expect(pages).toHaveCount(3)
+  const firstModel = (i: number) => pages.nth(i).locator(".lts-glyph--model").first()
+  await expect(firstModel(0)).toHaveText("A")
+  await expect(firstModel(1)).toHaveText("Q")
+  await expect(firstModel(2)).toHaveText("0")
 })

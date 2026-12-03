@@ -5,7 +5,7 @@ import org.scalajs.dom
 import tandu.{AppState, Kind, Page, Routing}
 import tandu.audio.Speech
 import tandu.i18n.{Lang, Strings}
-import tandu.ui.{Components, Mode, ModeChooser, Printable}
+import tandu.ui.{Components, Mode, ModeChooser, SheetBuilder, TracingFont}
 import tandu.ui.Components.s
 import tandu.ui.DomExt.*
 
@@ -46,9 +46,6 @@ object LetterTracing extends Activity:
     Variant("random",  _.letterTracing.random,  l => upperChars(l) ++ lowerChars(l) ++ digitChars, shuffled = true)
   )
 
-  // Random order only makes sense interactively; printed sheets stay ordered.
-  private val printVariants: List[Variant] = variants.filterNot(_.shuffled)
-
   private val DefaultVariant: Variant = variants.head
 
   // Canvas guide palette: paper like PaintSurface, ruled lines in a soft
@@ -73,7 +70,7 @@ object LetterTracing extends Activity:
         id = "print",
         label = _.mode.offline,
         materials = List(_.offline.materials.printer, _.offline.materials.paperPen),
-        render = () => renderPrint()
+        render = () => SheetBuilder.printPage(LetterTracingSheet.sheetSpec, id, div())
       )
     ))
 
@@ -182,11 +179,11 @@ object LetterTracing extends Activity:
       rule(top, dashed = false)
       rule((top + base) / 2, dashed = true)
       rule(base, dashed = false)
-      // Cap height is ~0.72em in common UI fonts, so this size makes a
-      // capital span the top rule to the baseline.
-      val fontPx = ((base - top) / 0.72).toInt
+      // The cap height of the tracing font is 0.725 em, so this size makes
+      // a capital span the top rule to the baseline.
+      val fontPx = ((base - top) / 0.725).toInt
       ctx.fillStyle = GuideGray
-      ctx.font = s"600 ${fontPx}px system-ui, sans-serif"
+      ctx.font = TracingFont.css(fontPx)
       ctx.textAlign = "center"
       ctx.textBaseline = "alphabetic"
       ctx.fillText(current.toString, w / 2, base)
@@ -221,6 +218,8 @@ object LetterTracing extends Activity:
         current = c
         dom.window.requestAnimationFrame(_ => drawGuide()): Unit
       },
+      // The tracing font can arrive after the first draw: draw again then.
+      onMountCallback(_ => { val _ = TracingFont.ready.`then`[Unit]((_: Any) => drawGuide()) }),
       onPointerDown --> { e =>
         e.preventDefault()
         cv.setPointerCapture(e.pointerId)
@@ -270,93 +269,4 @@ object LetterTracing extends Activity:
         Components.speakBtn(charSig.map(Speech.spokenLetter)),
         Components.ghost(s(_.paint.clear), drawGuide())
       )
-    )
-
-  // ---------- print ----------
-
-  private val RowsPerSheet = 10
-
-  // Row geometry in viewBox units. A 75px glyph (cap height ~0.72em, set in
-  // CSS) spans the 54-unit gap between the top rule and the baseline.
-  private val RowW    = 760
-  private val RowH    = 88
-  private val RowTop  = 14.0
-  private val RowBase = 68.0
-
-  /** One printed worksheet of `RowsPerSheet` rows, as a bare body for composed
-    * documents like workbooks. Ordered variants walk the character set —
-    * `pageIdx` 0 starts the alphabet, 1 continues it, wrapping around so any
-    * requested count yields a sheet. A shuffled variant instead deals a fresh
-    * random hand of characters per page. */
-  def printSheetBody(v: Variant, lang: Lang, pageIdx: Int): HtmlElement =
-    val chars = v.chars(lang)
-    val rows =
-      if v.shuffled then scala.util.Random.shuffle(chars).take(RowsPerSheet)
-      else
-        val groups = chars.grouped(RowsPerSheet).toVector
-        groups(pageIdx % groups.size)
-    div(cls := "lt-print-sheet", rows.map(printRow))
-
-  private def renderPrint(): HtmlElement =
-    val slot = Printable.printSlot[Variant]()
-    div(
-      cls := "stack-lg",
-      div(
-        cls := "no-print stack",
-        div(
-          cls := "row",
-          styleAttr := "justify-content: center; gap: 0.5rem; flex-wrap: wrap;",
-          printVariants.map { v =>
-            button(
-              cls := "btn btn--lg",
-              child.text <-- AppState.strings.map(str => s"${str.printable.print} — ${v.label(str)}"),
-              onClick --> (_ => slot.trigger(v))
-            )
-          }
-        ),
-        p(cls := "muted center", child.text <-- s(_.letterTracing.printHint))
-      ),
-      slot.mount { v =>
-        val sheets = v.chars(AppState.lang.now()).grouped(RowsPerSheet).toList
-        div(
-          sheets.map { group =>
-            Printable.render(
-              title = _.letterTracing.printTitle,
-              body = div(cls := "lt-print-sheet", group.map(printRow))
-            )
-          }
-        )
-      }
-    )
-
-  /** One ruled worksheet row: a solid model glyph, then trace glyphs that
-    * fade out towards the end of the line — guidance tapers off and the
-    * last stretch is for writing freely. SVG keeps the glyph baselines
-    * exactly on the drawn rules — no font-metric guesswork in CSS. */
-  private def printRow(c: Char): SvgElement =
-    def rule(y: Double, extraCls: String) =
-      svg.line(
-        svg.cls := s"lt-print-rule $extraCls".trim,
-        svg.x1 := "0",
-        svg.x2 := RowW.toString,
-        svg.y1 := y.toString,
-        svg.y2 := y.toString
-      )
-    def glyphAt(x: Int, glyphCls: String) =
-      svg.text(
-        svg.cls := s"lt-print-glyph $glyphCls".trim,
-        svg.x := x.toString,
-        svg.y := RowBase.toString,
-        svg.textAnchor := "middle",
-        c.toString
-      )
-    svg.svg(
-      svg.cls := "lt-print-row",
-      svg.viewBox := s"0 0 $RowW $RowH",
-      rule(RowTop, ""),
-      rule((RowTop + RowBase) / 2, "lt-print-rule--mid"),
-      rule(RowBase, ""),
-      glyphAt(55, ""),
-      List(150, 245, 340, 435).map(x => glyphAt(x, "lt-print-glyph--trace")),
-      List(530, 625).map(x => glyphAt(x, "lt-print-glyph--faint"))
     )

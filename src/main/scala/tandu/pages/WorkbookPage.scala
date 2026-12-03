@@ -490,7 +490,7 @@ object WorkbookPage:
         Workbook.byId(row.sourceId).toList.flatMap { (_, src) =>
           val bodies = src.settings match
             case Some(st) => st.pages(src.paramsOf(row), row.count, lang, rng)
-            case None     => (0 until row.count).map(i => src.render(Ctx(lang, rng, i)))
+            case None     => (0 until row.count).map(_ => src.render(Ctx(lang, rng)))
           bodies.map(body => Printable.render(title = src.titleOf(row), body = body))
         }
       }
@@ -905,7 +905,7 @@ object WorkbookPage:
       cls := "wbk-preview",
       div(
         cls := "wbk-preview__page",
-        src.render(Ctx(AppState.lang.now(), new Random(), 0))
+        src.render(Ctx(AppState.lang.now(), new Random()))
       )
     )
 

@@ -40,4 +40,5 @@ import tandu.pages.{ActivityPage, HomePage, ToolPage, WorkbookPage}
       }
   )
   tandu.ui.Pictures.preload()
+  tandu.ui.TracingFont.preload()
   val _ = render(container, app)

@@ -2,7 +2,7 @@ package tandu.workbook
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
-import tandu.activities.{Battleships, DotToDot, GuideRobotSheet, LetterTracing, MathSheet, Maze, SeekAndFind, SudokuSheet, WordSearchSheet, WordSheet}
+import tandu.activities.{Battleships, DotToDot, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, SeekAndFind, SudokuSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.ui.SheetBuilder
 
@@ -50,10 +50,8 @@ object Workbook:
 
   // ---------- page sources ----------
 
-  /** Everything a render needs besides the source itself. `pageIndex` counts
-    * within one row, so sequenced sources (letter tracing) can hand out page
-    * 1, page 2, … of their material. */
-  final case class Ctx(lang: Lang, rng: Random, pageIndex: Int)
+  /** Everything a render needs besides the source itself. */
+  final case class Ctx(lang: Lang, rng: Random)
 
   /** Settings that a parent can change per row, edited with the source's
     * own form. The token is opaque to the workbook: it is saved, shared and
@@ -120,11 +118,10 @@ object Workbook:
     * deliberately absent: DotToDot.coloringSheetBody exists but the outlines
     * aren't good enough yet — revisit before surfacing.) */
   val groups: List[Group] = List(
-    Group("letter-tracing", "✍️", "peach", _.letterTracing.name,
-      LetterTracing.variants.map { v =>
-        Source(s"letter-tracing-${v.id}", v.label, _.letterTracing.printTitle,
-          ctx => LetterTracing.printSheetBody(v, ctx.lang, ctx.pageIndex))
-      }),
+    // One source with its own form (the print page's form).
+    Group("letter-tracing", "✍️", "peach", _.letterTracing.name, List(
+      sheetSource("letter-tracing", _.letterTracing.name, LetterTracingSheet.sheetSpec, LetterTracingSheet.tokenSummary)
+    )),
     Group("dot-to-dot", "✏️", "sky", _.dotToDot.name, List(
       Source("dot-to-dot", _.dotToDot.name, _.offline.dotToDot.printTitle,
         ctx => DotToDot.printSheetBody(ctx.rng))
@@ -269,6 +266,7 @@ object Workbook:
   /** A one-page Math row with the settings of a preset. */
   private def mathRow(presetId: String): Row = settingsRow("math", MathSheet.presetToken(presetId))
   private def wordBuilderRow(presetId: String): Row = settingsRow("word-builder", WordSheet.presetToken(presetId))
+  private def letterTracingRow(presetId: String): Row = settingsRow("letter-tracing", LetterTracingSheet.presetToken(presetId))
 
   /** A one-page Maze row with the settings of a preset. */
   private def mazeRow(presetId: String): Row = settingsRow("maze", Maze.presetToken(presetId))
@@ -276,7 +274,7 @@ object Workbook:
   val presets: List[Preset] = List(
     // Pre-readers: pictures, pens and counting; no word puzzles yet.
     Preset("age-4-5", _.workbook.age45, Vector(
-      Row("letter-tracing-upper", 1),
+      letterTracingRow("easy"),
       Row("dot-to-dot", 1),
       seekRow(SeekAndFind.presetToken("easy")),
       seekRow(SeekAndFind.countSheetToken),
@@ -287,7 +285,7 @@ object Workbook:
     // Early readers: word builder and word search join in.
     Preset("age-6-7", _.workbook.age67, Vector(
       Row("dot-to-dot", 1),
-      Row("letter-tracing-lower", 1),
+      letterTracingRow("medium"),
       seekRow(SeekAndFind.presetToken("medium")),
       sudokuRow("sudoku-emoji6"),
       wordBuilderRow("easy"),
@@ -344,7 +342,7 @@ object Workbook:
       }*)
 
     /** Old source ids of Seek & Find, Maze, Sudoku, Word Search, Guide
-      * Robot and Math, mapped to (new source id, settings token of the same sheet). Books saved before
+      * Robot, Math, Read & Spell and Letter Tracing, mapped to (new source id, settings token of the same sheet). Books saved before
       * these kinds got their forms keep their pages. */
     private val legacyRows: Map[String, (String, String)] =
       presetRows("seek-and-find", SeekAndFind.sheetSpec) +
@@ -354,7 +352,8 @@ object Workbook:
         presetRows("word-search", WordSearchSheet.sheetSpec) ++
         presetRows("guide-robot", GuideRobotSheet.sheetSpec) ++
         presetRows("math", MathSheet.sheetSpec) ++
-        presetRows("word-builder", WordSheet.sheetSpec)
+        presetRows("word-builder", WordSheet.sheetSpec) ++
+        LetterTracingSheet.legacyTokens.map((id, token) => id -> ("letter-tracing", token))
 
     /** The old `<kind>-easy|medium|hard` source ids of a kind, mapped to
       * the kind and the token of the preset of the same name. */

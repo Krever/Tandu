@@ -795,7 +795,31 @@ object Strings:
       numbers: String,
       random: String,
       printTitle: String,
-      printHint: String
+      form: TraceForm
+  )
+
+  /** The labels of the Letter Tracing sheet form. */
+  final case class TraceForm(
+      what: String,
+      ownText: String,
+      text: String,
+      placeholder: String,
+      pairs: String,
+      pictureWords: String,
+      guide: String,
+      trace: String,
+      fade: String,
+      write: String,
+      size: String,
+      big: String,
+      medium: String,
+      small: String,
+      cols2: String,
+      random: String,
+      presetEasy: String,
+      presetMedium: String,
+      presetHard: String,
+      newSheet: String
   )
 
   final case class WordSearchVariant(name: String, description: String)
@@ -1632,7 +1656,28 @@ object Strings:
       numbers = "Numbers",
       random = "Random",
       printTitle = "Handwriting — worksheet",
-      printHint = "Pick a set, then print a sheet and trace with a pencil."
+      form = TraceForm(
+        what = "What to trace",
+        ownText = "Own text",
+        text = "Text",
+        placeholder = "e.g. A-, m-p, Ola",
+        pairs = "Pairs (Aa)",
+        pictureWords = "Picture words",
+        guide = "Guide",
+        trace = "Trace",
+        fade = "Fade",
+        write = "Write",
+        size = "Size",
+        big = "Big",
+        medium = "Medium",
+        small = "Small",
+        cols2 = "2 columns",
+        random = "Random order",
+        presetEasy = "Easy",
+        presetMedium = "Medium",
+        presetHard = "Hard",
+        newSheet = "New sheet"
+      )
     ),
     seekAndFind = SeekAndFind(
       name = "Seek & Find",
@@ -2524,7 +2569,28 @@ object Strings:
       numbers = "Cyfry",
       random = "Losowo",
       printTitle = "Pisanie po śladzie — karta do druku",
-      printHint = "Wybierz zestaw, wydrukuj kartę i pisz po śladzie ołówkiem."
+      form = TraceForm(
+        what = "Co pisać",
+        ownText = "Własny tekst",
+        text = "Tekst",
+        placeholder = "np. A-, m-p, Ola",
+        pairs = "Pary (Aa)",
+        pictureWords = "Słowa z obrazkiem",
+        guide = "Pomoc",
+        trace = "Po śladzie",
+        fade = "Coraz słabiej",
+        write = "Samodzielnie",
+        size = "Wielkość",
+        big = "Duże",
+        medium = "Średnie",
+        small = "Małe",
+        cols2 = "2 kolumny",
+        random = "Losowa kolejność",
+        presetEasy = "Łatwy",
+        presetMedium = "Średni",
+        presetHard = "Trudny",
+        newSheet = "Nowa karta"
+      )
     ),
     seekAndFind = SeekAndFind(
       name = "Wyszukiwanka",
@@ -3416,7 +3482,28 @@ object Strings:
       numbers = "Números",
       random = "Al azar",
       printTitle = "Caligrafía — hoja",
-      printHint = "Elige un grupo, imprime una hoja y repasa con un lápiz."
+      form = TraceForm(
+        what = "Qué escribir",
+        ownText = "Texto propio",
+        text = "Texto",
+        placeholder = "p. ej. A-, m-p, Ola",
+        pairs = "Parejas (Aa)",
+        pictureWords = "Palabras con dibujo",
+        guide = "Guía",
+        trace = "Repasar",
+        fade = "Cada vez menos",
+        write = "Escribir",
+        size = "Tamaño",
+        big = "Grande",
+        medium = "Mediano",
+        small = "Pequeño",
+        cols2 = "2 columnas",
+        random = "Orden aleatorio",
+        presetEasy = "Fácil",
+        presetMedium = "Medio",
+        presetHard = "Difícil",
+        newSheet = "Hoja nueva"
+      )
     ),
     seekAndFind = SeekAndFind(
       name = "Busca y encuentra",
@@ -4308,7 +4395,28 @@ object Strings:
       numbers = "Chiffres",
       random = "Au hasard",
       printTitle = "Écriture — fiche",
-      printHint = "Choisis un groupe, imprime une fiche et repasse au crayon."
+      form = TraceForm(
+        what = "Quoi écrire",
+        ownText = "Texte libre",
+        text = "Texte",
+        placeholder = "ex. A-, m-p, Ola",
+        pairs = "Paires (Aa)",
+        pictureWords = "Mots illustrés",
+        guide = "Modèle",
+        trace = "Repasser",
+        fade = "De moins en moins",
+        write = "Écrire",
+        size = "Taille",
+        big = "Grande",
+        medium = "Moyenne",
+        small = "Petite",
+        cols2 = "2 colonnes",
+        random = "Ordre aléatoire",
+        presetEasy = "Facile",
+        presetMedium = "Moyen",
+        presetHard = "Difficile",
+        newSheet = "Nouvelle fiche"
+      )
     ),
     seekAndFind = SeekAndFind(
       name = "Cherche et trouve",
@@ -5200,7 +5308,28 @@ object Strings:
       numbers = "Zahlen",
       random = "Zufällig",
       printTitle = "Schreiben üben — Arbeitsblatt",
-      printHint = "Wähle eine Gruppe, drucke ein Blatt und spure mit dem Stift nach."
+      form = TraceForm(
+        what = "Was schreiben",
+        ownText = "Eigener Text",
+        text = "Text",
+        placeholder = "z. B. A-, m-p, Ola",
+        pairs = "Paare (Aa)",
+        pictureWords = "Bildwörter",
+        guide = "Hilfe",
+        trace = "Nachspuren",
+        fade = "Immer weniger",
+        write = "Schreiben",
+        size = "Größe",
+        big = "Groß",
+        medium = "Mittel",
+        small = "Klein",
+        cols2 = "2 Spalten",
+        random = "Zufällige Reihenfolge",
+        presetEasy = "Leicht",
+        presetMedium = "Mittel",
+        presetHard = "Schwer",
+        newSheet = "Neues Blatt"
+      )
     ),
     seekAndFind = SeekAndFind(
       name = "Wimmelbild",

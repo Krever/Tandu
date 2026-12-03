@@ -4707,17 +4707,27 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
 }
 .cat-cell__name {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
   align-items: center;
-  gap: 0.5mm 1.5mm;
+  gap: 2mm;
   max-width: 58mm;
-  text-align: center;
-  font-size: 10.5pt;
-  font-weight: 700;
-  line-height: 1.2;
   color: black;
 }
+/* Two fixed lines next to the number: every cell has the same height. */
+.cat-cell__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.cat-cell__activity,
+.cat-cell__kind {
+  display: flex;
+  align-items: center;
+  gap: 1.2mm;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cat-cell__activity { font-size: 10.5pt; font-weight: 700; }
+.cat-cell__kind { font-size: 9pt; font-weight: 500; min-height: 1.2em; }
+/* A long kind gets "…"; the level tag stays whole. */
+.cat-cell__kind > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cat-cell__kind .cat-card__level { flex: none; }
 .cat-cell__glyph { font-weight: 400; }
 .cat-cell .cat-card__level { font-size: 8pt; color: #444; border-color: #888; }
 @media print {

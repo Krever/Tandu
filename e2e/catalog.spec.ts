@@ -146,6 +146,23 @@ test("Add to workbook: a new book with no saved books; Esc closes the panel", as
 
 // ---------- print ----------
 
+test("a printed cell names the activity and the kind of page", async ({ page }) => {
+  await english(page)
+  await page.goto("/catalog")
+  await page.getByTestId("cat-print").click()
+  const cells = page.locator(".print-only .cat-cell")
+  const label = async (i: number) => [
+    (await cells.nth(i).locator(".cat-cell__activity").textContent())!.trim(),
+    (await cells.nth(i).locator(".cat-cell__kind").textContent())!.trim(),
+  ]
+  expect(await label(0)).toEqual(["✍️Handwriting", "Small letters"])
+  const all = await Promise.all(Array.from({ length: await cells.count() }, (_, i) => label(i)))
+  expect(all.some(([a, k]) => a.endsWith("Maze") && k.startsWith("Circle"))).toBe(true)
+  // No repeat when the page has the activity's own name.
+  const memory = all.find(([a]) => a.endsWith("Memory"))!
+  expect(memory[1]).toBe("")
+})
+
 test("printing gives 9 examples per A4 page, and every page fits", async ({ page }) => {
   await english(page)
   await page.goto("/catalog")

@@ -170,9 +170,23 @@ object CatalogPage:
               div(
                 cls := "cat-cell__name",
                 number(n),
-                span(cls := "cat-cell__glyph", groupOf(n).glyph),
-                span(child.text <-- s(e.name)),
-                e.level.map(l => span(cls := "cat-card__level", child.text <-- s(l)))
+                // On paper there is no group header. Thus the cell gives the
+                // activity on line 1 and the kind of page and level on line 2.
+                // The kind is not repeated when it is the activity's own name
+                // ("Memory", not "Memory / Memory").
+                div(
+                  cls := "cat-cell__text",
+                  div(
+                    cls := "cat-cell__activity",
+                    span(cls := "cat-cell__glyph", groupOf(n).glyph),
+                    span(child.text <-- s(groupOf(n).name))
+                  ),
+                  div(
+                    cls := "cat-cell__kind",
+                    span(child.text <-- s(st => if e.name(st) == groupOf(n).name(st) then "" else e.name(st))),
+                    e.level.map(l => span(cls := "cat-card__level", child.text <-- s(l)))
+                  )
+                )
               )
             )
           }

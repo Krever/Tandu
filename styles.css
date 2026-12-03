@@ -42,7 +42,8 @@
 .maze-marker,
 .robot-cell,
 .clock-daypart__emoji,
-.wbk-cover__emoji, .wbk-book-card__emoji, .wbk-emoji-current, .wbk-emoji-btn {
+.wbk-cover__emoji, .wbk-book-card__emoji, .wbk-emoji-current, .wbk-emoji-btn,
+.cat-cell__glyph {
   font-family: var(--font-pictures);
 }
 

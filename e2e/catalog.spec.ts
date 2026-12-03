@@ -146,6 +146,16 @@ test("Add to workbook: a new book with no saved books; Esc closes the panel", as
 
 // ---------- print ----------
 
+test("black and white: the printed cell icons use the mono picture font", async ({ page }) => {
+  await english(page)
+  await page.addInitScript(() => localStorage.setItem("tandu.printBw", "true"))
+  await page.goto("/catalog")
+  await page.getByTestId("cat-print").click()
+  await printA4(page)
+  const glyph = page.locator(".print-only .cat-cell__glyph").first()
+  expect(await glyph.evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Tandu Pictures Mono")
+})
+
 test("a printed cell names the activity and the kind of page", async ({ page }) => {
   await english(page)
   await page.goto("/catalog")

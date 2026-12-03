@@ -220,9 +220,12 @@ object Workbook:
       )
     )
 
-  // Paper geometry in viewBox units ≙ mm: 10mm ruling, 5mm squares — the
-  // school-notebook standards. SVG strokes, not CSS backgrounds, because
-  // browsers skip backgrounds when printing by default.
+  // Paper geometry in mm: 10 mm ruling, 5 mm squares (the school-notebook
+  // standards). SVG strokes, not CSS backgrounds, because browsers skip
+  // backgrounds when printing by default. The SVG has no viewBox: the
+  // lengths are true mm, and the sheet is as wide as its frame (190 mm on
+  // a printed page, less in a preview or a catalog thumbnail). The lines
+  // across use the full width; the SVG clips the lines that run past it.
   private val PaperW = 190
   private val PaperH = 235
 
@@ -235,26 +238,18 @@ object Workbook:
         case "lined" =>
           svg.svg(
             svg.cls := "wbk-paper-svg",
-            svg.viewBox := s"0 0 $PaperW $PaperH",
-            (1 until PaperH / 10).map(i => paperLine(0, i * 10, PaperW, i * 10))
+            (1 until PaperH / 10).map(i => paperLine("0", s"${i * 10}mm", "100%", s"${i * 10}mm"))
           )
         case _ =>
           svg.svg(
             svg.cls := "wbk-paper-svg",
-            svg.viewBox := s"0 0 $PaperW $PaperH",
-            (0 to PaperH / 5).map(i => paperLine(0, i * 5, PaperW, i * 5)) ++
-              (0 to PaperW / 5).map(i => paperLine(i * 5, 0, i * 5, PaperH))
+            (0 to PaperH / 5).map(i => paperLine("0", s"${i * 5}mm", "100%", s"${i * 5}mm")) ++
+              (0 to PaperW / 5).map(i => paperLine(s"${i * 5}mm", "0", s"${i * 5}mm", "100%"))
           )
     )
 
-  private def paperLine(x1: Int, y1: Int, x2: Int, y2: Int): SvgElement =
-    svg.line(
-      svg.cls := "wbk-paper-line",
-      svg.x1 := x1.toString,
-      svg.y1 := y1.toString,
-      svg.x2 := x2.toString,
-      svg.y2 := y2.toString
-    )
+  private def paperLine(x1: String, y1: String, x2: String, y2: String): SvgElement =
+    svg.line(svg.cls := "wbk-paper-line", svg.x1 := x1, svg.y1 := y1, svg.x2 := x2, svg.y2 := y2)
 
   // ---------- presets ----------
 

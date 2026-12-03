@@ -5,49 +5,28 @@ import org.scalajs.dom
 import tandu.{AppState, Page, Routing, Storage}
 import tandu.catalog.Catalog
 import tandu.catalog.Catalog.{Entry, Group}
-import tandu.ui.{Components, Pictures, Printable, SheetBuilder}
+import tandu.ui.{Components, Pictures, Printable}
 import tandu.ui.Components.s
 import tandu.workbook.Workbook
 import tandu.workbook.Workbook.{Codec, Recipe, Row}
 
-import scala.scalajs.js
 
-/** The print catalog page: number chips, then the examples in groups. A
-  * tap on a chip scrolls to that example and marks it. The numbers are
-  * the same on the screen and on paper. */
+/** The print catalog page: the examples in groups, each with its number.
+  * A tap on an example opens its print page; a small button under it adds
+  * it to a workbook. The numbers are the same on the screen and on paper. */
 object CatalogPage:
-
-  /** How long a chip tap marks its example. */
-  private val MarkMs = 2000
 
   /** A thumbnail is drawn when it comes this near the screen. */
   private val DrawMargin = "400px"
 
   def render(): HtmlElement =
-    // The example that a chip tap marked, for a moment.
-    val marked: Var[Option[Int]] = Var(None)
-    def jump(n: Int): Unit =
-      Option(dom.document.getElementById(s"cat-$n")).foreach { el =>
-        val _ = el.asInstanceOf[js.Dynamic].scrollIntoView(js.Dynamic.literal(behavior = "smooth", block = "center"))
-        marked.set(Some(n))
-        val _ = js.timers.setTimeout(MarkMs)(if marked.now().contains(n) then marked.set(None))
-      }
-    // The large view is mounted on the document body: close it when the
-    // page goes away (for example on Back).
-    var closeLarge: Option[() => Unit] = None
-    def openLarge(e: Entry): Unit =
-      if closeLarge.isEmpty then
-        closeLarge = Some(SheetBuilder.showZoom(
-          div(child <-- AppState.lang.signal.distinct.map(e.page)),
-          close => actions(e, close),
-          onClose = () => closeLarge = None
-        ))
+    // The example that the "Add to workbook" panel is open for.
+    val adding: Var[Option[Entry]] = Var(None)
     // The print copies exist only while printing, so the screen page
     // stays light.
     val printing = Var(false)
     div(
       cls := "app stack-lg",
-      onUnmountCallback(_ => closeLarge.foreach(_())),
       // Ctrl+P and the browser menu print too, not only the button.
       windowEvents(_.onBeforePrint) --> (_ => printing.set(true)),
       windowEvents(_.onAfterPrint) --> (_ => printing.set(false)),
@@ -62,8 +41,8 @@ object CatalogPage:
         }).amend(dataAttr("testid") := "cat-print"),
         Pictures.bwToggle()
       ),
-      chips(jump),
-      Catalog.groups.map((g, es) => group(g, es, marked.signal, openLarge)),
+      Catalog.groups.map((g, es) => group(g, es, e => adding.set(Some(e)))),
+      child <-- adding.signal.map(_.fold(emptyNode)(e => addSheet(e, () => adding.set(None)))),
       div(
         cls := "print-only",
         // Distinct: the beforeprint of the Print button's own dialog sets
@@ -72,23 +51,7 @@ object CatalogPage:
       )
     )
 
-  /** The strip of number buttons, 1…N. */
-  private def chips(jump: Int => Unit): HtmlElement =
-    navTag(
-      cls := "cat-chips no-print",
-      aria.label <-- s(_.catalog.jumpTo),
-      Catalog.numbered.map { (n, _) =>
-        button(
-          typ := "button",
-          cls := "cat-chip",
-          dataAttr("testid") := s"cat-chip-$n",
-          n.toString,
-          onClick --> (_ => jump(n))
-        )
-      }
-    )
-
-  private def group(g: Group, entries: Vector[(Int, Entry)], marked: Signal[Option[Int]], open: Entry => Unit): HtmlElement =
+  private def group(g: Group, entries: Vector[(Int, Entry)], add: Entry => Unit): HtmlElement =
     sectionTag(
       cls := "cat-group no-print",
       h2(
@@ -96,35 +59,56 @@ object CatalogPage:
         span(cls := s"cat-group__glyph activity-card--${g.tint}", aria.hidden := true, g.glyph),
         span(cls := "cat-group__title", child.text <-- s(g.name))
       ),
-      div(cls := "cat-grid", entries.map((n, e) => card(n, e, marked, open)))
+      div(cls := "cat-grid", entries.map((n, e) => card(n, e, add)))
     )
 
-  private def card(n: Int, e: Entry, marked: Signal[Option[Int]], open: Entry => Unit): HtmlElement =
+  /** One example: a link to its print page (the page picture, the number
+    * and the name), then the "Add to workbook" button, outside the link.
+    * Tic-tac-toe and Gomoku have no print page: their card is not a link. */
+  private def card(n: Int, e: Entry, add: Entry => Unit): HtmlElement =
+    val body = Seq(thumb(e, lazyDraw = true), caption(n, e, opens = e.source.open.isDefined))
     div(
       cls := "cat-card",
       idAttr := s"cat-$n",
       dataAttr("testid") := s"cat-card-$n",
-      role := "button",
-      tabIndex := 0,
-      aria.label <-- s(str => s"$n. ${e.name(str)}"),
-      cls("is-marked") <-- marked.map(_.contains(n)),
-      onClick --> (_ => open(e)),
-      onKeyDown.filter(k => k.key == "Enter" || k.key == " ") --> { k => k.preventDefault(); open(e) },
-      thumb(e, lazyDraw = true),
-      caption(n, e)
+      e.source.open match
+        case Some(p) =>
+          a(
+            cls := "cat-card__open",
+            dataAttr("testid") := s"cat-open-$n",
+            href := Routing.router.relativeUrlForPage(p),
+            // A plain click stays in the app; a click with a modifier key
+            // (a new tab) is the browser's.
+            onClick.filter(ev => ev.button == 0 && !(ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey)) --> { ev =>
+              ev.preventDefault()
+              Routing.go(p)
+            },
+            body
+          )
+        case None => div(cls := "cat-card__body", body),
+      e.source.row.map(_ =>
+        button(
+          typ := "button",
+          cls := "cat-add",
+          dataAttr("testid") := s"cat-add-$n",
+          child.text <-- s(str => s"＋ ${str.catalog.addToWorkbook}"),
+          onClick --> (_ => add(e))
+        ))
     )
 
   /** The number of an example in a large circle. It is under the page, not
     * on it, so that it does not cover the page title. */
   private def number(n: Int): HtmlElement = span(cls := "cat-num", n.toString)
 
-  /** The number, the name and the level tag of an example. */
-  private def caption(n: Int, e: Entry): HtmlElement =
+  /** The number, the name and the level tag of an example; "Open ›" when
+    * the card opens a print page. */
+  private def caption(n: Int, e: Entry, opens: Boolean): HtmlElement =
     div(
       cls := "cat-card__label",
       number(n),
       span(cls := "cat-card__name", child.text <-- s(e.name)),
-      e.level.map(l => span(cls := "cat-card__level", child.text <-- s(l)))
+      e.level.map(l => span(cls := "cat-card__level", child.text <-- s(l))),
+      when(opens)(span(cls := "cat-card__go", child.text <-- s(str => s"${str.catalog.open} ›")))
     )
 
   /** The scaled-down page. With `lazyDraw`, the page is
@@ -196,70 +180,72 @@ object CatalogPage:
       )
     }.toVector
 
-  // ---------- the large view ----------
+  // ---------- add to workbook ----------
 
-  /** What the action bar shows under its buttons. */
+  /** What the "Add to workbook" panel shows. */
   private enum Panel:
-    case Closed
     case Books(books: Vector[Recipe])
     /** The row was added to the book `id` (`saved` false: the save failed). */
     case Added(id: String, name: String, saved: Boolean)
 
-  /** The buttons of the large view: Open and Add to workbook, when the
-    * example has them; Add shows the saved books and "New book", then a
-    * note with a link to the book. */
-  private def actions(e: Entry, close: () => Unit): Seq[HtmlElement] =
-    val panel = Var(Panel.Closed)
-    def go(p: Page): Unit =
-      close()
-      Routing.go(p)
-    val buttons = div(
-      cls := "row cat-actions",
-      e.source.open.map(p =>
-        Components.primary(s(_.catalog.open), go(p)).amend(dataAttr("testid") := "cat-open")),
-      e.source.row.map(_ =>
-        Components.ghost(s(_.catalog.addToWorkbook), panel.set(Panel.Books(loadBooks())))
-          .amend(dataAttr("testid") := "cat-add"))
-    )
-    val below = div(
-      child <-- panel.signal.map {
-        case Panel.Closed => emptyNode
-        case Panel.Books(books) =>
-          div(
-            cls := "cat-books",
-            books.map(b =>
+  /** The "Add to workbook" panel of one example, at the bottom of the
+    * screen: the saved books and "New book", then a note with a link to
+    * the book. A tap outside the panel, the close button or Esc closes it. */
+  private def addSheet(e: Entry, close: () => Unit): HtmlElement =
+    val panel = Var[Panel](Panel.Books(loadBooks()))
+    div(
+      cls := "cat-sheet-backdrop no-print",
+      onClick --> (_ => close()),
+      documentEvents(_.onKeyDown).filter(_.key == "Escape") --> (_ => close()),
+      div(
+        cls := "cat-sheet",
+        dataAttr("testid") := "cat-sheet",
+        role := "dialog",
+        htmlAttr("aria-modal", com.raquo.laminar.codecs.StringAsIsCodec) := "true",
+        onClick.stopPropagation --> (_ => ()),
+        div(
+          cls := "row cat-sheet__head",
+          span(cls := "cat-sheet__title", child.text <-- s(str => s"${str.catalog.addToWorkbook}: ${e.name(str)}")),
+          button(typ := "button", cls := "btn btn--ghost btn--icon", aria.label <-- s(_.common.close), "✕", onClick --> (_ => close()))
+        ),
+        child <-- panel.signal.map {
+          case Panel.Books(books) =>
+            div(
+              cls := "cat-books",
+              books.map(b =>
+                button(
+                  typ := "button",
+                  cls := "cat-book",
+                  dataAttr("testid") := s"cat-book-${b.id}",
+                  span(cls := "cat-book__emoji", b.coverEmoji),
+                  span(child.text <-- s(bookName(b))),
+                  onClick --> (_ => e.source.row.foreach(r => panel.set(add(r, Some(b.id)))))
+                )),
               button(
                 typ := "button",
-                cls := "cat-book",
-                dataAttr("testid") := s"cat-book-${b.id}",
-                span(cls := "cat-book__emoji", b.coverEmoji),
-                span(child.text <-- s(bookName(b))),
-                onClick --> (_ => e.source.row.foreach(r => panel.set(add(r, Some(b.id)))))
-              )),
-            button(
-              typ := "button",
-              cls := "cat-book cat-book--new",
-              dataAttr("testid") := "cat-new-book",
-              span(cls := "cat-book__emoji", "＋"),
-              span(child.text <-- s(_.catalog.newBook)),
-              onClick --> (_ => e.source.row.foreach(r => panel.set(add(r, None))))
+                cls := "cat-book cat-book--new",
+                dataAttr("testid") := "cat-new-book",
+                span(cls := "cat-book__emoji", "＋"),
+                span(child.text <-- s(_.catalog.newBook)),
+                onClick --> (_ => e.source.row.foreach(r => panel.set(add(r, None))))
+              )
             )
-          )
-        case Panel.Added(id, name, saved) =>
-          div(
-            cls := "cat-added",
-            p(
-              dataAttr("testid") := "cat-added",
-              child.text <-- s(str =>
-                if saved then str.catalog.added.replace("{}", if name.trim.nonEmpty then name.trim else str.workbook.unnamedBook)
-                else str.workbook.saveFailed)
-            ),
-            when(saved)(
-              Components.ghost(s(_.catalog.openBook), go(Page.Workbook(Some(id)))).amend(dataAttr("testid") := "cat-open-book"))
-          )
-      }
+          case Panel.Added(id, name, saved) =>
+            div(
+              cls := "cat-added",
+              p(
+                dataAttr("testid") := "cat-added",
+                child.text <-- s(str =>
+                  if saved then str.catalog.added.replace("{}", if name.trim.nonEmpty then name.trim else str.workbook.unnamedBook)
+                  else str.workbook.saveFailed)
+              ),
+              when(saved)(
+                Components.ghost(s(_.catalog.openBook), { close(); Routing.go(Page.Workbook(Some(id))) })
+                  .amend(dataAttr("testid") := "cat-open-book"))
+            )
+        }
+      )
     )
-    Seq(buttons, below)
 
   private def bookName(b: Recipe): tandu.i18n.Strings => String =
     str => if b.name.trim.nonEmpty then b.name.trim else str.workbook.unnamedBook

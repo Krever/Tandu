@@ -2,8 +2,8 @@ import { test, expect } from "@playwright/test"
 import { guardConsole, printA4, startPrinting } from "./helpers"
 
 // The print catalog: every kind of printable page as a numbered example.
-// Number chips find an example; a tap on an example opens a large view
-// with Open and Add to workbook; the catalog prints 3 × 3 per A4 page.
+// A tap on an example opens its print page; a small button under it adds
+// it to a workbook; the catalog prints 3 × 3 per A4 page.
 
 guardConsole(test, expect)
 
@@ -12,11 +12,13 @@ const mm = (px: number) => px / (96 / 25.4)
 const english = (page) => page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
 const card = (page, n: number) => page.getByTestId(`cat-card-${n}`)
 
-test("the page shows every entry with its number", async ({ page }) => {
+test("the page shows every entry with its number, and no number chips", async ({ page }) => {
   await english(page)
   await page.goto("/catalog")
-  await expect(page.locator("[data-testid^=cat-chip-]")).toHaveCount(N)
   await expect(page.locator("[data-testid^=cat-card-]")).toHaveCount(N)
+  await expect(page.locator(".cat-chips, [data-testid^=cat-chip-]")).toHaveCount(0)
+  // The intro tells what a tap does now: it opens the print page.
+  await expect(page.getByText("Everything Tandu can print. Tap a page to open it.")).toBeVisible()
   await expect(card(page, 1).locator(".cat-num")).toHaveText("1")
   await expect(card(page, 21).locator(".cat-num")).toHaveText("21")
   await expect(card(page, 21).locator(".cat-card__name")).toHaveText("Number pyramids")
@@ -25,22 +27,12 @@ test("the page shows every entry with its number", async ({ page }) => {
   await expect(page.locator(".cat-group__title").first()).toHaveText("Handwriting")
 })
 
-test("a chip scrolls to its example and marks it for a moment", async ({ page }) => {
-  await english(page)
-  await page.goto("/catalog")
-  await expect(card(page, 30)).not.toBeInViewport()
-  await page.getByTestId("cat-chip-30").click()
-  await expect(card(page, 30)).toBeInViewport()
-  await expect(card(page, 30)).toHaveClass(/is-marked/)
-  await expect(card(page, 30)).not.toHaveClass(/is-marked/, { timeout: 5000 })
-})
-
 test("thumbnails are drawn when they come near the screen", async ({ page }) => {
   await english(page)
   await page.goto("/catalog")
   await expect(card(page, 1).locator(".printable")).toHaveCount(1)
   await expect(card(page, N).locator(".printable")).toHaveCount(0)
-  await page.getByTestId(`cat-chip-${N}`).click()
+  await card(page, N).scrollIntoViewIfNeeded()
   await expect(card(page, N).locator(".printable")).toHaveCount(1)
 })
 
@@ -49,7 +41,7 @@ test("a change of the language draws the pages again", async ({ page }) => {
   await page.goto("/catalog")
   const title = card(page, 1).locator(".printable__title")
   await expect(title).toHaveText("Handwriting — worksheet")
-  await page.getByTestId("cat-chip-24").click()
+  await card(page, 24).scrollIntoViewIfNeeded()
   const word = card(page, 24).locator(".printable__body")
   await expect(word).toHaveCount(1)
   const before = await word.textContent()
@@ -71,30 +63,41 @@ test("phone width: two cards in a row, no side scroll", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 })
 
-// ---------- the large view ----------
+// ---------- a tap opens the print page ----------
 
 const books = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("tandu.workbook.books") ?? "[]"))
 
-test("a tap shows the page large; Esc and a tap outside close it", async ({ page }) => {
+test("a tap on a card opens its print page with the recipe", async ({ page }) => {
   await english(page)
   await page.goto("/catalog")
-  await card(page, 21).click()
-  const zoom = page.locator(".sb-zoom")
-  await expect(zoom.locator(".printable__title")).toHaveText("Math Practice — worksheet")
-  await page.keyboard.press("Escape")
-  await expect(zoom).toHaveCount(0)
-  await card(page, 21).click()
-  await zoom.locator(".sb-zoom__page").click()
-  await expect(zoom).toHaveCount(0)
-})
-
-test("Open goes to the print page with the recipe and closes the view", async ({ page }) => {
-  await english(page)
-  await page.goto("/catalog")
-  await card(page, 21).click()
-  await page.getByTestId("cat-open").click()
+  await card(page, 21).locator(".cat-thumb").click()
   await expect(page).toHaveURL(/\/activity\/math-practice\/print\/pyramids\.n20$/)
   await expect(page.locator(".sb-zoom")).toHaveCount(0)
+})
+
+test("each card is a link to its print page, with an Open sign", async ({ page }) => {
+  await english(page)
+  await page.goto("/catalog")
+  await expect(page.getByTestId("cat-open-21")).toHaveAttribute("href", "/activity/math-practice/print/pyramids.n20")
+  await expect(page.getByTestId("cat-open-21")).toContainText("Open")
+  await expect(page.getByTestId("cat-open-32")).toHaveAttribute("href", "/activity/memory/print")
+  await expect(page.getByTestId(`cat-open-${N}`)).toHaveAttribute("href", "/tool/paper")
+  await expect(card(page, 21).locator(".cat-thumb")).toHaveCSS("cursor", "pointer")
+  // The keyboard: Enter on the focused link opens the page.
+  await page.getByTestId("cat-open-21").focus()
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/\/activity\/math-practice\/print\/pyramids\.n20$/)
+})
+
+test("Tic-tac-toe has no print page: no link, only Add to workbook", async ({ page }) => {
+  await english(page)
+  await page.goto("/catalog")
+  await expect(page.getByTestId("cat-open-33")).toHaveCount(0)
+  await expect(card(page, 33).locator("a")).toHaveCount(0)
+  await expect(page.getByTestId("cat-add-33")).toBeVisible()
+  // Memory has a print page but no workbook row.
+  await expect(page.getByTestId("cat-open-32")).toBeVisible()
+  await expect(page.getByTestId("cat-add-32")).toHaveCount(0)
 })
 
 test("Add to workbook: a saved book gets the row, and the note links to it", async ({ page }) => {
@@ -106,8 +109,9 @@ test("Add to workbook: a saved book gets the row, and the note links to it", asy
       ]))
   })
   await page.goto("/catalog")
-  await card(page, 8).click()
-  await page.getByTestId("cat-add").click()
+  await page.getByTestId("cat-add-8").click()
+  // The Add button does not open the print page.
+  await expect(page).toHaveURL(/\/catalog$/)
   await expect(page.getByTestId("cat-new-book")).toBeVisible()
   await page.getByTestId("cat-book-b1").click()
   await expect(page.getByTestId("cat-added")).toContainText("Ola")
@@ -116,15 +120,20 @@ test("Add to workbook: a saved book gets the row, and the note links to it", asy
   expect(saved[0].rows).toEqual([{ s: "maze", c: 1, p: "s11.winding.few.pp4" }, { s: "sudoku", c: 1, p: "g4.shapes.easy.pp6" }])
   await page.getByTestId("cat-open-book").click()
   await expect(page).toHaveURL(/\/workbook\/b1$/)
-  await expect(page.locator(".sb-zoom")).toHaveCount(0)
+  await expect(page.locator(".cat-sheet")).toHaveCount(0)
   await expect(page.getByTestId("wbk-row-summary")).toHaveCount(2)
 })
 
-test("Add to workbook: a new book with no saved books", async ({ page }) => {
+test("Add to workbook: a new book with no saved books; Esc closes the panel", async ({ page }) => {
   await english(page)
   await page.goto("/catalog")
-  await card(page, 21).click()
-  await page.getByTestId("cat-add").click()
+  await page.getByTestId("cat-add-21").click()
+  await expect(page.getByTestId("cat-sheet")).toContainText("Number pyramids")
+  await page.keyboard.press("Escape")
+  await expect(page.getByTestId("cat-sheet")).toHaveCount(0)
+  // The keyboard reaches the Add button.
+  await page.getByTestId("cat-add-21").focus()
+  await page.keyboard.press("Enter")
   await expect(page.locator("[data-testid^=cat-book-]")).toHaveCount(0)
   await page.getByTestId("cat-new-book").click()
   await expect(page.getByTestId("cat-added")).toContainText("Untitled")
@@ -133,18 +142,6 @@ test("Add to workbook: a new book with no saved books", async ({ page }) => {
   expect(saved[0].rows).toEqual([{ s: "math", c: 1, p: "pyramids.n20" }])
   await page.getByTestId("cat-open-book").click()
   await expect(page).toHaveURL(new RegExp(`/workbook/${saved[0].id}$`))
-})
-
-test("Memory has no Add to workbook; Tic-tac-toe has no Open", async ({ page }) => {
-  await english(page)
-  await page.goto("/catalog")
-  await card(page, 32).click()
-  await expect(page.getByTestId("cat-open")).toBeVisible()
-  await expect(page.getByTestId("cat-add")).toHaveCount(0)
-  await page.keyboard.press("Escape")
-  await card(page, 33).click()
-  await expect(page.getByTestId("cat-add")).toBeVisible()
-  await expect(page.getByTestId("cat-open")).toHaveCount(0)
 })
 
 // ---------- print ----------
@@ -170,7 +167,7 @@ test("printing gives 9 examples per A4 page, and every page fits", async ({ page
     expect(mm(box.height)).toBeLessThanOrEqual(277)
     expect(mm(box.width)).toBeLessThanOrEqual(190.5)
   }
-  for (const id of ["cat-chip-1", "cat-print", "cat-card-1"]) await expect(page.getByTestId(id)).toBeHidden()
+  for (const id of ["cat-print", "cat-card-1"]) await expect(page.getByTestId(id)).toBeHidden()
   // The real print: five A4 pages, no empty page and no cell cut across pages.
   const pdf = (await page.pdf({ format: "A4" })).toString("latin1")
   expect(pdf.match(/\/Type\s*\/Page[^s]/g)?.length).toBe(5)
@@ -243,8 +240,8 @@ test("the Dot-to-Dot example is drawn after the picture font, so it is the same 
     Array.from(e.querySelectorAll("circle.dts-mark")).map((c) => `${c.getAttribute("cx")},${c.getAttribute("cy")}`).join(" "))
   const shown = await thumb.evaluateAll(look)
   await expect.poll(() => page.evaluate(() => document.fonts.check('16px "Tandu Pictures"', "🐶")), { timeout: 10_000 }).toBe(true)
-  await card(page, 3).click()
-  const big = page.locator(".sb-zoom .dts-board")
+  await startPrinting(page)
+  const big = page.locator(".print-only .cat-cell").nth(2).locator(".dts-board")
   await expect(big).toHaveCount(1, { timeout: 20_000 })
   expect(await big.evaluateAll(look)).toEqual(shown)
 })
@@ -255,8 +252,7 @@ test("Dot-to-Dot has numbers and letters", async ({ page }) => {
   await expect(card(page, 3).locator(".cat-card__name")).toHaveText("Numbers")
   await expect(card(page, 4).locator(".cat-card__name")).toHaveText("Letters")
   await expect(card(page, 4).locator(".dts-num").first()).toHaveText("A", { timeout: 20_000 })
-  await card(page, 4).click()
-  await page.getByTestId("cat-open").click()
+  await card(page, 4).locator(".cat-thumb").click()
   await expect(page).toHaveURL(/\/activity\/dot-to-dot\/print\/d30\.abc\.x2\.hint$/)
 })
 
@@ -276,4 +272,89 @@ test("the number circle does not cover the page, on the screen and on paper", as
   const thumb = (await cell.locator(".cat-thumb").boundingBox())!
   expect(apart(num, thumb)).toBe(true)
   expect(num.height).toBeGreaterThanOrEqual(30) // about 8 mm: easy to read
+})
+
+// ---------- user review: nothing runs past the page ----------
+
+/** The elements in each page that run past the left or right edge of the
+  * page box (a thumbnail page is 190 mm wide, zoomed). The content of an
+  * SVG is not checked: the SVG clips it to its own box. */
+const overflowing = (pages) => pages.evaluateAll((els) =>
+  els.flatMap((pg, i) => {
+    const box = pg.getBoundingClientRect()
+    return Array.from(pg.querySelectorAll("*"))
+      .filter((c) => !c.parentElement?.closest("svg"))
+      .filter((c) => { const r = c.getBoundingClientRect(); return r.width > 0 && (r.left < box.left - 1 || r.right > box.right + 1) })
+      .slice(0, 3)
+      .map((c) => { const r = c.getBoundingClientRect(); return `${i + 1}: ${c.tagName}.${c.getAttribute("class")} ${Math.round(box.left - r.left)}/${Math.round(r.right - box.right)}px` })
+  }))
+
+test("no thumbnail runs past its page, on the screen and on paper", async ({ page }) => {
+  await english(page)
+  await page.goto("/catalog")
+  for (let n = 1; n <= N; n++) {
+    await card(page, n).scrollIntoViewIfNeeded()
+    await expect(card(page, n).locator(".printable")).toHaveCount(1, { timeout: 20_000 })
+  }
+  expect(await overflowing(page.locator(".cat-card .cat-thumb__page"))).toEqual([])
+  await startPrinting(page)
+  await printA4(page)
+  await expect(page.locator(".print-only .cat-cell .printable")).toHaveCount(N)
+  expect(await overflowing(page.locator(".print-only .cat-thumb__page"))).toEqual([])
+})
+
+test("paper fits a narrower frame and keeps 10 mm lines and 5 mm squares", async ({ page }) => {
+  await english(page)
+  await page.goto("/catalog")
+  await card(page, N).scrollIntoViewIfNeeded()
+  const squared = card(page, N).locator(".wbk-paper--squared")
+  await expect(squared).toBeVisible()
+  // A frame 120 mm wide.
+  await squared.evaluate((el) => { (el.parentElement as HTMLElement).style.width = "120mm" })
+  const geometry = await squared.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    const z = box.width / el.offsetWidth // the thumbnail zoom
+    const mm = (px) => px / z / (96 / 25.4)
+    const lines = Array.from(el.querySelectorAll("line")).map((l) => l.getBoundingClientRect())
+    const across = lines.filter((r) => r.height < 1).map((r) => r.top).sort((a, b) => a - b)
+    // The lines across end at the frame; the SVG clips the lines down that are past it.
+    const svgBox = el.querySelector("svg")!.getBoundingClientRect()
+    const acrossRight = Math.max(...lines.filter((r) => r.height < 1).map((r) => r.right))
+    return { width: mm(box.width), right: Math.max(acrossRight, svgBox.right) - box.right, step: mm(across[1] - across[0]),
+      clips: getComputedStyle(el.querySelector("svg")!).overflow }
+  })
+  expect(geometry.width).toBeCloseTo(120, 0)
+  expect(geometry.right).toBeLessThanOrEqual(1)
+  expect(geometry.step).toBeCloseTo(5, 1)
+  expect(geometry.clips).toBe("hidden")
+})
+
+/** At the moment of window.print: the size (mm) of each printed paper
+  * sheet and the step (mm) of its lines across. */
+const capturePaperAtPrint = (page) => page.addInitScript(() => {
+  window.print = () => {
+    const mm = (px) => px / (96 / 25.4)
+    ;(window as any).__paper = Array.from(document.querySelectorAll(".print-only .wbk-paper")).map((el) => {
+      const r = el.getBoundingClientRect()
+      const ys = Array.from(el.querySelectorAll("line")).map((l) => l.getBoundingClientRect()).filter((b) => b.height < 1).map((b) => b.top).sort((a, b) => a - b)
+      return { kind: el.className, w: Math.round(mm(r.width)), h: Math.round(mm(r.height)), step: ys.length > 1 ? Math.round(mm(ys[1] - ys[0]) * 10) / 10 : 0 }
+    })
+  }
+})
+
+test("the Paper tool and the workbook still print paper at full size", async ({ page }) => {
+  await english(page)
+  await capturePaperAtPrint(page)
+  await page.setViewportSize({ width: 794, height: 1123 })
+  await page.emulateMedia({ media: "print" })
+  await page.goto("/tool/paper")
+  // Print media hides the buttons: send the click event directly.
+  await page.locator(".paper-print-actions button").nth(2).dispatchEvent("click")
+  await expect.poll(() => page.evaluate(() => (window as any).__paper)).toEqual([{ kind: "wbk-paper wbk-paper--squared", w: 190, h: 235, step: 5 }])
+  await page.evaluate(() => localStorage.setItem("tandu.workbook.books", JSON.stringify([
+    { id: "p1", cover: false, name: "P", emoji: "🦊", rows: [{ s: "paper-lined", c: 1 }] },
+  ])))
+  await page.goto("/workbook/p1")
+  await page.locator(".wbk-print-btn").dispatchEvent("click")
+  await expect.poll(() => page.evaluate(() => (window as any).__paper)).toEqual([{ kind: "wbk-paper wbk-paper--lined", w: 190, h: 235, step: 10 }])
 })

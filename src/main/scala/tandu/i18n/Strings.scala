@@ -1007,8 +1007,6 @@ object Strings:
       /** The title on the first printed page, for the child. */
       printTitle: String,
       printCatalog: String,
-      /** The label of the strip of number buttons. */
-      jumpTo: String,
       open: String,
       addToWorkbook: String,
       newBook: String,
@@ -1951,10 +1949,9 @@ object Strings:
     ),
     catalog = Catalog(
       title = "Print catalog",
-      intro = "Everything Tandu can print. Find a number, or tap a page to see it big.",
+      intro = "Everything Tandu can print. Tap a page to open it.",
       printTitle = "What would you like to print?",
       printCatalog = "Print the catalog",
-      jumpTo = "Go to number",
       open = "Open",
       addToWorkbook = "Add to workbook",
       newBook = "New book",
@@ -2895,10 +2892,9 @@ object Strings:
     ),
     catalog = Catalog(
       title = "Katalog wydruków",
-      intro = "Wszystko, co Tandu może wydrukować. Znajdź numer albo dotknij strony, aby ją powiększyć.",
+      intro = "Wszystko, co Tandu może wydrukować. Dotknij strony, aby ją otworzyć.",
       printTitle = "Co chcesz wydrukować?",
       printCatalog = "Drukuj katalog",
-      jumpTo = "Przejdź do numeru",
       open = "Otwórz",
       addToWorkbook = "Dodaj do książeczki",
       newBook = "Nowa książeczka",
@@ -3839,10 +3835,9 @@ object Strings:
     ),
     catalog = Catalog(
       title = "Catálogo de impresión",
-      intro = "Todo lo que Tandu puede imprimir. Busca un número o toca una página para verla en grande.",
+      intro = "Todo lo que Tandu puede imprimir. Toca una página para abrirla.",
       printTitle = "¿Qué te gustaría imprimir?",
       printCatalog = "Imprimir el catálogo",
-      jumpTo = "Ir al número",
       open = "Abrir",
       addToWorkbook = "Añadir al cuadernillo",
       newBook = "Cuadernillo nuevo",
@@ -4783,10 +4778,9 @@ object Strings:
     ),
     catalog = Catalog(
       title = "Catalogue à imprimer",
-      intro = "Tout ce que Tandu peut imprimer. Cherchez un numéro ou touchez une page pour l'agrandir.",
+      intro = "Tout ce que Tandu peut imprimer. Touchez une page pour l'ouvrir.",
       printTitle = "Qu'aimerais-tu imprimer ?",
       printCatalog = "Imprimer le catalogue",
-      jumpTo = "Aller au numéro",
       open = "Ouvrir",
       addToWorkbook = "Ajouter au cahier",
       newBook = "Nouveau cahier",
@@ -5727,10 +5721,9 @@ object Strings:
     ),
     catalog = Catalog(
       title = "Druckkatalog",
-      intro = "Alles, was Tandu drucken kann. Finde eine Nummer oder tippe auf eine Seite, um sie groß zu sehen.",
+      intro = "Alles, was Tandu drucken kann. Tippe auf eine Seite, um sie zu öffnen.",
       printTitle = "Was möchtest du drucken?",
       printCatalog = "Katalog drucken",
-      jumpTo = "Zur Nummer",
       open = "Öffnen",
       addToWorkbook = "Zum Rätselheft hinzufügen",
       newBook = "Neues Heft",

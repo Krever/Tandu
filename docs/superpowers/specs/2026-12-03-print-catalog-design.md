@@ -28,16 +28,13 @@ screen**.
     order shown), large and easy to read;
   - a short **name** (the kind of page, for example "Pyramids"), and a
     small level tag where the level matters (Easy / Medium / Hard).
-- **Finding a number on screen:** a strip of number chips at the top
-  (1…N). Tapping a chip scrolls to that example and marks it for a moment.
-  The numbers on screen and on paper are the same.
-- **Tapping an example** opens a large view of the page (the zoom view the
-  sheet builders already have) with two actions:
-  - **Open** — goes to that activity's print page with the same recipe
-    (for sheet builder activities: `activity/<id>/print/<token>`).
-  - **Add to workbook** — adds a row with this recipe to a workbook: a
-    short list of the saved books plus "New book"; afterwards a short note
-    with a link to that book.
+- The numbers on screen and on paper are the same.
+- **Tapping an example** goes to that activity's print page with the same
+  recipe (for sheet builder activities: `activity/<id>/print/<token>`).
+- **Add to workbook** — a small button on each card, not part of the tap
+  area: adds a row with this recipe to a workbook from a short list of the
+  saved books plus "New book"; afterwards a short note with a link to that
+  book.
 - **Print catalog** button: prints the catalog as A4 pages, 9 examples per
   page (3 × 3), each with its number and name under the picture; a short
   title on the first page ("What would you like to print?" in the 5
@@ -111,7 +108,6 @@ new printable activity cannot be missed.
 
 ```
  [ Print catalog ]                       [B/W]
- 1 2 3 4 5 6 7 8 9 10 11 12 … 38        ← number chips
 
  ✍️ Handwriting
  ┌──────┐ ┌──────┐
@@ -136,7 +132,7 @@ new printable activity cannot be missed.
   under it.
 - The group headers are not repeated per page; each cell shows the
   activity glyph beside its name instead, so a cell reads on its own.
-- No number chips, buttons or zoom view in print.
+- No buttons in print.
 
 ## Dot-to-Dot and parallel work
 
@@ -157,12 +153,11 @@ the home and workbook links.
 - Unit: entry list — numbers are 1…N with no gaps, every printable
   activity has an entry, every sheet builder token decodes to a recipe
   that encodes back to the same token, fixed seeds give the same pages.
-- e2e: the page shows all entries with their numbers; tapping a chip
-  scrolls to and marks that example; the zoom view's Open goes to the
-  right print page with the recipe; Add to workbook adds a row to a chosen
-  book and to a new book; printing gives 9 per page on A4 pages and every
-  page fits; the catalog looks the same after a reload; the home and
-  workbook links.
+- e2e: the page shows all entries with their numbers; a tap on a card goes
+  to the right print page with the recipe; Add to workbook adds a row to a
+  chosen book and to a new book; printing gives 9 per page on A4 pages and
+  every page fits; no element of a page picture is wider than the page; the
+  catalog looks the same after a reload; the home and workbook links.
 - Screenshots of the screen page and the print pages for a visual check
   before the final review.
 
@@ -216,20 +211,15 @@ took the option closest to the intent above.
   `math-pyramids`), not from its number, so that a new entry does not change
   the other pictures.
 - **Tic-tac-toe and Gomoku have no Open** (ruling): the activity has no print
-  page (the grids exist only in the workbook). The large view shows only
-  "Add to workbook" for them. Cost if wrong: a parent who wants to print one
+  page (the grids exist only in the workbook). Their cards are not links:
+  no "Open ›", no hover lift; they show only "Add to workbook". Cost if wrong: a parent who wants to print one
   grid page must make a book.
-- **Add to workbook** (builder's call): a panel in the large view lists the
-  saved books (picture and name, "Untitled" for no name) and "New book". A
+- **Add to workbook** (builder's call): the small button on the card opens a
+  panel at the bottom of the screen (a click outside it, ✕ or Esc closes
+  it). The panel lists the saved books (picture and name, "Untitled" for no name) and "New book". A
   tap adds a one-page row with the example's recipe, saves, and shows "Added
   to <book>" with an "Open the book" link. "New book" makes an unnamed book
   that holds only that row.
-- **Large view** (builder's call): the sheet builder zoom view, with an
-  action bar fixed at the bottom of the screen. A click outside the page and
-  the bar, or Esc, closes it.
-- **Number chips** (builder's call): a wrapped strip of round number
-  buttons under the header (not sticky). A tap scrolls the example to the
-  middle of the screen and marks it for about two seconds.
 - **Card sizes and lazy drawing** (builder's call): thumbnails 144 px wide
   on a phone (2 per row), 180 px on wider screens (3 per row); each thumbnail is drawn
   when it comes within 400 px of the screen (IntersectionObserver), and
@@ -250,3 +240,32 @@ took the option closest to the intent above.
   up by one. The number circle is at the start of the name line under the
   page, not on the page: on the page it covered the page title. Cost if
   wrong: the number is a little further from the top-left corner.
+
+## After the user review
+
+The user said: "the numbers at the top are redundant but there is no way to
+navigate to the print page for particular exercise. And last one with pages
+- the grid/lines go outside the page".
+
+- **No number chips** (ruling, user): the strip and its strings are removed.
+  The numbers stay on the cards and on paper.
+- **A tap opens the print page** (ruling, user): the whole card (picture and
+  name line) is a link to the print page; a plain click goes there in the
+  app, Ctrl/Cmd-click opens a new tab. The card lifts a little on hover and
+  shows a focus ring; the name line ends with "Open ›". The large view is
+  removed, and so is the action bar that the catalog added to the sheet
+  builder zoom view (nothing else used it).
+- **Add to workbook stays** (ruling, user): a small button under the card,
+  reached with the keyboard, with the same book list, "New book" and
+  "Added to …" note. Memory and Categories still have none.
+- **Paper fits its frame** (builder's call): the lined and squared sheets
+  were drawn 190 mm wide, so in a narrower frame the lines went past the
+  page. The SVG now has no viewBox: its lines are at true millimetres (10 mm
+  lines, 5 mm squares), the lines across go to 100 % of the width, and the
+  SVG clips what is past its edge. The sheet is 100 % wide up to 190 mm. An
+  e2e test checks that the Paper tool and the workbook still print a
+  190 × 235 mm sheet with the same line steps.
+- **Edge check** (builder's call): an e2e test checks every page picture on
+  the screen and in print: no element is wider than the page box. Elements
+  inside an SVG are not checked, because the SVG clips them (for example
+  the pictures of Seek & Find).

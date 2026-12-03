@@ -2,7 +2,7 @@ package tandu.workbook
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
-import tandu.activities.{Battleships, DotToDot, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, SeekAndFind, SudokuSheet, WordSearchSheet, WordSheet}
+import tandu.activities.{Battleships, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, SeekAndFind, SudokuSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.ui.SheetBuilder
 
@@ -87,14 +87,22 @@ object Workbook:
 
   /** A source whose rows have the settings of a print page made with the
     * sheet builder: the same form, pages and title as the print page. The
-    * default settings are the first preset; `summary` labels a row. */
-  private def sheetSource[C, P](id: String, name: Strings => String, spec: SheetBuilder.Spec[C, P], summary: String => Strings => String): Source =
-    val default = spec.encode(spec.presets.head.config)
+    * default settings (of a row without settings) are `default`, or the
+    * first preset; `summary` labels a row. */
+  private def sheetSource[C, P](
+      id: String,
+      name: Strings => String,
+      spec: SheetBuilder.Spec[C, P],
+      summary: String => Strings => String,
+      default: Option[C] = None
+  ): Source =
+    val defaultConfig = default.getOrElse(spec.presets.head.config)
+    val token = spec.encode(defaultConfig)
     val pages: (String, Int, Lang, Random) => Seq[HtmlElement] = SheetBuilder.workbookPages(spec, _, _, _, _)
-    Source(id, name, spec.title(spec.presets.head.config),
-      ctx => pages(default, 1, ctx.lang, ctx.rng).head,
+    Source(id, name, spec.title(defaultConfig),
+      ctx => pages(token, 1, ctx.lang, ctx.rng).head,
       settings = Some(Settings(
-        default = default,
+        default = token,
         summary = summary,
         title = token => spec.title(spec.decode(token)),
         pages = pages,
@@ -122,9 +130,11 @@ object Workbook:
     Group("letter-tracing", "✍️", "peach", _.letterTracing.name, List(
       sheetSource("letter-tracing", _.letterTracing.name, LetterTracingSheet.sheetSpec, LetterTracingSheet.tokenSummary)
     )),
+    // A row without settings (saved before the form) keeps the sheet of
+    // that time: the Hard recipe.
     Group("dot-to-dot", "✏️", "sky", _.dotToDot.name, List(
-      Source("dot-to-dot", _.dotToDot.name, _.offline.dotToDot.printTitle,
-        ctx => DotToDot.printSheetBody(ctx.rng))
+      sheetSource("dot-to-dot", _.dotToDot.name, DotToDotSheet.sheetSpec, DotToDotSheet.tokenSummary,
+        default = Some(DotToDotSheet.legacyConfig))
     )),
     // One source with its own form (the print page's form): find or count,
     // themes, crowd, layout. Rows keep their settings in `params`.
@@ -266,6 +276,7 @@ object Workbook:
   /** A one-page Math row with the settings of a preset. */
   private def mathRow(presetId: String): Row = settingsRow("math", MathSheet.presetToken(presetId))
   private def wordBuilderRow(presetId: String): Row = settingsRow("word-builder", WordSheet.presetToken(presetId))
+  private def dotRow(presetId: String): Row = settingsRow("dot-to-dot", DotToDotSheet.presetToken(presetId))
   private def letterTracingRow(presetId: String): Row = settingsRow("letter-tracing", LetterTracingSheet.presetToken(presetId))
 
   /** A one-page Maze row with the settings of a preset. */
@@ -275,7 +286,7 @@ object Workbook:
     // Pre-readers: pictures, pens and counting; no word puzzles yet.
     Preset("age-4-5", _.workbook.age45, Vector(
       letterTracingRow("easy"),
-      Row("dot-to-dot", 1),
+      dotRow("easy"),
       seekRow(SeekAndFind.presetToken("easy")),
       seekRow(SeekAndFind.countSheetToken),
       sudokuRow("sudoku-emoji4"),
@@ -284,7 +295,7 @@ object Workbook:
     )),
     // Early readers: word builder and word search join in.
     Preset("age-6-7", _.workbook.age67, Vector(
-      Row("dot-to-dot", 1),
+      dotRow("medium"),
       letterTracingRow("medium"),
       seekRow(SeekAndFind.presetToken("medium")),
       sudokuRow("sudoku-emoji6"),
@@ -311,7 +322,7 @@ object Workbook:
       Row("tic-tac-toe-grids", 1),
       mazeRow("easy"),
       sudokuRow("sudoku-emoji6"),
-      Row("dot-to-dot", 1),
+      dotRow("medium"),
       seekRow(SeekAndFind.presetToken("medium")),
       wordSearchRow("easy"),
       mathRow("medium")

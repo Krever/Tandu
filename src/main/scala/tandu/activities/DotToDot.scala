@@ -4,12 +4,14 @@ import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import tandu.{AppState, Page, Routing}
 import tandu.i18n.Strings
-import tandu.ui.{Components, Mode, ModeChooser, Pictures, Printable, RulesCard}
+import tandu.ui.{Components, Mode, ModeChooser, Pictures, RulesCard, SheetBuilder}
 import tandu.ui.Components.s
 
 import scala.collection.mutable
 import scala.scalajs.js
 import scala.util.Random
+
+import DotGeometry.{Board, Dot, DotRecipe, Pad, Pt, View, chooseDots, rdpClosed}
 
 /** Connect-the-dots: tap numbered dots in order and a picture appears.
   *
@@ -50,26 +52,11 @@ object DotToDot extends Activity:
     * smooth curves, small enough that mask work stays in the low milliseconds. */
   private val Raster = 480
 
-  /** SVG user units for the board. All dots are normalised into this square
-    * with `Pad` of headroom so number labels never clip at the edge. */
-  private val View = 100.0
-  private val Pad  = 9.0
-
   // ---------- generator tunables (exercised via the /lab page) ----------
 
-  /** A candidate polygon must cover at least this fraction of the silhouette
-    * (intersection-over-union) to count as faithful. */
-  private val TargetIoU = 0.94
+  /** The in-app puzzle: 18 to 44 dots, IoU 0.94. */
+  private val InAppRecipe = DotRecipe(18, 44, 0.94)
 
-  /** Dot-count guard rails: below MinDots a puzzle is over too fast even when
-    * faithful; above MaxDots the shape is too intricate to be fun. */
-  private val MinDots = 18
-  private val MaxDots = 44
-
-  /** Minimum dot gap in raster px — comfortably above a fingertip once the
-    * board is scaled to screen size, and wide enough that adjacent number
-    * labels don't pile up on dense stretches (elephant legs). */
-  private val MinGapPx = 20.0
 
   /** Detail layer: how far inside the silhouette colour edges may sit (so the
     * outline itself is never given away), and how strong a colour step counts
@@ -85,7 +72,7 @@ object DotToDot extends Activity:
     * puzzle there (see the /lab page). Pictures that show two objects (a pair
     * of socks, two gloves) are not in the pool, because only one object
     * gets dots and the other one stays as loose lines. */
-  private val emojis = Vector(
+  val pool: Vector[String] = Vector(
     // animals
     "🐟", "🐠", "🦋", "🐢", "🐘", "🦆", "🐇", "🐳", "🦈", "🐦", "🐬", "🐧",
     "🐌", "🐈", "🐕", "🐖", "🐄", "🐑", "🦛", "🦏", "🐋", "🦭", "🦢",
@@ -108,10 +95,6 @@ object DotToDot extends Activity:
   )
 
   // ---------- model ----------
-
-  /** One numbered dot: position plus a precomputed label spot just outside
-    * the shape, both in View units. */
-  final case class Dot(x: Double, y: Double, lx: Double, ly: Double)
 
   /** `imageUrl` is the very canvas the dots were traced from, so placing it at
     * the raster square mapped into view units (`imgX/imgY/imgSize`) lines the
@@ -289,81 +272,20 @@ object DotToDot extends Activity:
       else contour += cur
     contour.toVector
 
-  /** Ramer–Douglas–Peucker on an open polyline: keep both endpoints, recurse
-    * on the farthest-out point while any point strays beyond `eps`. */
-  private def rdp(pts: IndexedSeq[(Double, Double)], eps: Double): Vector[(Double, Double)] =
-    if pts.length < 3 then pts.toVector
-    else
-      val (x1, y1) = pts.head
-      val (x2, y2) = pts.last
-      val dx = x2 - x1
-      val dy = y2 - y1
-      val len = math.hypot(dx, dy)
-      var maxDist = -1.0
-      var maxIdx = 0
-      var i = 1
-      while i < pts.length - 1 do
-        val (px, py) = pts(i)
-        val dist =
-          if len < 1e-9 then math.hypot(px - x1, py - y1)
-          else math.abs(dy * px - dx * py + x2 * y1 - y2 * x1) / len
-        if dist > maxDist then
-          maxDist = dist
-          maxIdx = i
-        i += 1
-      if maxDist <= eps then Vector(pts.head, pts.last)
-      else rdp(pts.slice(0, maxIdx + 1), eps).init ++ rdp(pts.slice(maxIdx, pts.length), eps)
-
-  /** RDP for a closed contour: anchor at point 0 and the point farthest from
-    * it (guaranteed real corners of the shape), simplify each half. The two
-    * shared anchors are deduplicated on concatenation. */
-  private def rdpClosed(pts: IndexedSeq[(Double, Double)], eps: Double): Vector[(Double, Double)] =
-    if pts.length < 4 then pts.toVector
-    else
-      val (x0, y0) = pts.head
-      var farIdx = 1
-      var farDist = -1.0
-      var i = 1
-      while i < pts.length do
-        val d = math.hypot(pts(i)._1 - x0, pts(i)._2 - y0)
-        if d > farDist then
-          farDist = d
-          farIdx = i
-        i += 1
-      val a = rdp(pts.slice(0, farIdx + 1), eps)
-      val b = rdp(pts.slice(farIdx, pts.length) :+ pts.head, eps)
-      a.init ++ b.init
-
-  /** Binary-search the RDP tolerance to land near `target` dots — used to top
-    * a too-sparse faithful polygon back up to a playable dot count. */
-  private def simplifyToCount(pts: IndexedSeq[(Double, Double)], target: Int): Vector[(Double, Double)] =
-    var lo = 0.2
-    var hi = Raster / 4.0
-    var best: Vector[(Double, Double)] = null
-    var iter = 0
-    while iter < 20 do
-      val mid = (lo + hi) / 2
-      val r = rdpClosed(pts, mid)
-      if best == null || math.abs(r.size - target) < math.abs(best.size - target) then best = r
-      if r.size > target then lo = mid else hi = mid
-      iter += 1
-    best
-
-  /** Greedy minimum-gap pass so dots stay tappable: drop any dot closer than
-    * `minGap` to the previously kept one (and the closing pair). Tiny detail
-    * clusters — an ear, a leaf stem — collapse to a single dot. */
-  private def spaceOut(pts: Vector[(Double, Double)], minGap: Double): Vector[(Double, Double)] =
-    val kept = mutable.ArrayBuffer(pts.head)
-    for p <- pts.tail do
-      if math.hypot(p._1 - kept.last._1, p._2 - kept.last._2) >= minGap then kept += p
-    if kept.size > 2 && math.hypot(kept.last._1 - kept.head._1, kept.last._2 - kept.head._2) < minGap then
-      val _ = kept.remove(kept.size - 1)
-    kept.toVector
-
   /** How faithfully the dots' straight-line polygon covers the silhouette:
     * fill it on a scratch canvas and compare pixels (intersection over union)
     * with the component mask. This is the recognisability gate. */
-  private def polygonIoU(comp: Array[Boolean], poly: Vector[(Double, Double)]): Double =
+  /** A shape mask packed in bits (1/8 of the memory of a Boolean array),
+    * so that the session can keep the masks of all pictures. */
+  private final class Bits(mask: Array[Boolean]):
+    // Only the words and the length stay; the Boolean array does not.
+    private val size = mask.length
+    private val words = new Array[Int]((size + 31) / 32)
+    mask.indices.foreach(i => if mask(i) then words(i >> 5) |= 1 << (i & 31))
+    def apply(i: Int): Boolean = ((words(i >> 5) >>> (i & 31)) & 1) != 0
+    def toArray: Array[Boolean] = Array.tabulate(size)(apply)
+
+  private def polygonIoU(comp: Bits, poly: Vector[(Double, Double)]): Double =
     if poly.size < 3 then return 0.0
     val ctx = scratchCtx()
     ctx.fillStyle = "#000"
@@ -376,40 +298,13 @@ object DotToDot extends Activity:
     var inter = 0
     var union = 0
     var i = 0
-    while i < comp.length do
+    while i < Raster * Raster do
       val a = comp(i)
       val b = data(i * 4 + 3) > 127
       if a && b then inter += 1
       if a || b then union += 1
       i += 1
     if union == 0 then 0.0 else inter.toDouble / union
-
-  /** Pick the dots: the *coarsest* simplification (fewest dots) whose polygon
-    * still meets `TargetIoU`, found by binary search on the RDP tolerance.
-    * Too-simple results are topped up to MinDots (extra dots never hurt
-    * fidelity); shapes needing more than MaxDots are rejected. */
-  private def chooseDots(
-      contour: Vector[(Double, Double)],
-      comp: Array[Boolean]
-  ): Option[Vector[(Double, Double)]] =
-    var lo = 0.6
-    var hi = 24.0
-    var feasible: Vector[(Double, Double)] = null
-    var iter = 0
-    while iter < 12 do
-      val mid = (lo + hi) / 2
-      val c = spaceOut(rdpClosed(contour, mid), MinGapPx)
-      if polygonIoU(comp, c) >= TargetIoU then
-        feasible = c
-        lo = mid // faithful — try even coarser
-      else hi = mid
-      iter += 1
-    Option(feasible).filter(_.size <= MaxDots).map { d =>
-      if d.size >= MinDots then d
-      else
-        val finer = spaceOut(simplifyToCount(contour, MinDots), MinGapPx)
-        if finer.size > d.size then finer else d
-    }
 
   // ---------- detail layer: the printed "eye" that anchors recognition ----------
 
@@ -491,217 +386,21 @@ object DotToDot extends Activity:
 
   // ---------- assembly ----------
 
-  /** Ray-cast point-in-polygon, used to push number labels to the *outside*
-    * of the shape. */
-  private def inside(poly: Vector[(Double, Double)], x: Double, y: Double): Boolean =
-    var in = false
-    var i = 0
-    var j = poly.length - 1
-    while i < poly.length do
-      val (xi, yi) = poly(i)
-      val (xj, yj) = poly(j)
-      if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi then in = !in
-      j = i
-      i += 1
-    in
+  /** The canvas work of one picture, done once for all recipes and
+    * boards: the reveal image (empty when not asked for), the shape mask,
+    * its contour (raster px) and the detail layer (made when it is first
+    * read, from a new raster: the pixel data is too large to keep). */
+  private final class Prepared(val emoji: String, val imageUrl: String, val comp: Bits, val contour: Vector[Pt]):
+    lazy val detailUrl: String =
+      val r = rasterize(emoji)
+      // The removal of thin parts also takes a rim of single pixels off
+      // corners and bumps. Those pixels are not a detached part: drawn
+      // as detail, they would show pieces of the outline, which is the
+      // puzzle. Thus the detail layer gets the shape grown back past
+      // that rim, and only real thin parts stay outside it.
+      detailLayer(r.data, alphaMask(r.data), morph(comp.toArray, ThinPartPx + 2, grow = true))
 
-  // ---------- number labels ----------
-  //
-  // A label is the text box of a dot number. Its centre is (lx, ly). The
-  // placement tries a ring of positions around each dot and keeps the one
-  // with the lowest cost. All values are in view units.
-
-  /** Radius of the ring that marks dot 1 (the start). The print sheet draws
-    * it, and labels keep clear of it. */
-  private val StartRingR = 2.6
-
-  /** Radius of a dot mark in the app. The print mark is smaller. */
-  private val DotR = 1.4
-
-  /** Free space between a label and a dot mark or the start ring. */
-  private val LabelMargin = 0.35
-
-  /** Space that a label must keep clear around a dot. */
-  private val DotClearR = DotR + LabelMargin
-
-  /** Half size of the text box of a number. A digit is approximately 1.9
-    * wide and 2.9 high at the label font size. */
-  private def labelHalfW(number: Int): Double = 0.95 * number.toString.length + 0.2
-  private val LabelHalfH = 1.5
-
-  /** Distances from the dot to the label centre, nearest first. */
-  private val LabelRadii = Vector(3.0, 3.6, 4.3, 5.2, 6.2)
-  private val LabelAngles = 16
-
-  // Costs. A hard collision must always lose against a soft preference.
-  private val CostCollision = 1000.0 // on a dot or on a different label
-  // Off the board, where the SVG cuts the number. This must lose against a
-  // position on the board that has some collisions.
-  private val CostOffBoard = 10 * CostCollision
-  private val CostOnLine    = 40.0   // on a line that the child draws
-  private val CostInside    = 30.0   // inside the shape, where the detail lines are
-  private val CostFarther   = 3.0    // for each step away from the dot
-  private val CostOffAxis   = 3.0    // turned away from the outward direction
-
-  private def circleHitsBox(cx: Double, cy: Double, r: Double, bx: Double, by: Double, hw: Double, hh: Double): Boolean =
-    val dx = math.max(math.abs(cx - bx) - hw, 0.0)
-    val dy = math.max(math.abs(cy - by) - hh, 0.0)
-    dx * dx + dy * dy < r * r
-
-  /** Liang–Barsky clip test: does the segment cross the box? The four
-    * sides of the box are clipped in a loop with local variables only,
-    * because this runs many times for each label. */
-  private def segmentHitsBox(
-      x0: Double, y0: Double, x1: Double, y1: Double,
-      bx: Double, by: Double, hw: Double, hh: Double
-  ): Boolean =
-    val dx = x1 - x0
-    val dy = y1 - y0
-    var t0 = 0.0
-    var t1 = 1.0
-    var ok = true
-    var side = 0
-    while ok && side < 4 do
-      val p = side match
-        case 0 => -dx
-        case 1 => dx
-        case 2 => -dy
-        case _ => dy
-      val q = side match
-        case 0 => x0 - (bx - hw)
-        case 1 => (bx + hw) - x0
-        case 2 => y0 - (by - hh)
-        case _ => (by + hh) - y0
-      if p == 0 then { if q < 0 then ok = false }
-      else
-        val r = q / p
-        if p < 0 then { if r > t1 then ok = false else if r > t0 then t0 = r }
-        else if r < t0 then ok = false
-        else if r < t1 then t1 = r
-      side += 1
-    ok
-
-  /** Give each dot a label position. A label must not cover a dot or a
-    * different label. It also stays off the lines of the shape, outside the
-    * shape, and near its dot, in this order of importance.
-    *
-    * The first pass places the labels one after the other. The subsequent
-    * passes move each label again with all other labels known, which repairs
-    * a bad early choice. */
-  private def withLabels(pts: Vector[(Double, Double)]): Vector[Dot] =
-    val n = pts.length
-    val lx = new Array[Double](n)
-    val ly = new Array[Double](n)
-    val placed = new Array[Boolean](n)
-    val xs = Array.tabulate(n)(i => pts(i)._1)
-    val ys = Array.tabulate(n)(i => pts(i)._2)
-    val halfW = Array.tabulate(n)(i => labelHalfW(i + 1))
-    // The candidate positions: (cos, sin, radius, step from the dot).
-    val candidates =
-      for
-        (r, step) <- LabelRadii.zipWithIndex
-        a         <- 0 until LabelAngles
-      yield
-        val ang = a * 2 * math.Pi / LabelAngles
-        (math.cos(ang), math.sin(ang), r, step)
-    def dotR(j: Int): Double = if j == 0 then StartRingR + LabelMargin else DotClearR
-
-    // The outward direction of the corner at dot i: the bisector, pointed
-    // away from the two adjacent dots.
-    val axis = Vector.tabulate(n) { i =>
-      val (x, y) = pts(i)
-      val (px, py) = pts((i - 1 + n) % n)
-      val (nx, ny) = pts((i + 1) % n)
-      val ul = math.hypot(px - x, py - y).max(1e-9)
-      val vl = math.hypot(nx - x, ny - y).max(1e-9)
-      var dx = -((px - x) / ul + (nx - x) / vl)
-      var dy = -((py - y) / ul + (ny - y) / vl)
-      if math.hypot(dx, dy) < 1e-6 then
-        // The adjacent dots are in one line with this dot: use the perpendicular.
-        dx = -(ny - py)
-        dy = nx - px
-      val l = math.hypot(dx, dy).max(1e-9)
-      val (ax, ay) = (dx / l, dy / l)
-      if inside(pts, x + ax * LabelRadii.head, y + ay * LabelRadii.head) then (-ax, -ay) else (ax, ay)
-    }
-
-    /** The cost of a label position. Costs only increase, thus the loop
-      * stops when the cost reaches `limit` (the best cost found): such a
-      * position cannot win. */
-    def cost(i: Int, cx: Double, cy: Double, step: Int, dirX: Double, dirY: Double, limit: Double): Double =
-      val hw = halfW(i)
-      var c = step * CostFarther + (1 - (dirX * axis(i)._1 + dirY * axis(i)._2)) * CostOffAxis
-      if cx - hw < 1 || cx + hw > View - 1 || cy - LabelHalfH < 1 || cy + LabelHalfH > View - 1 then c += CostOffBoard
-      var j = 0
-      while j < n && c < limit do
-        if circleHitsBox(xs(j), ys(j), dotR(j), cx, cy, hw, LabelHalfH) then c += CostCollision
-        if j != i && placed(j) then
-          val ow = hw + halfW(j) + 0.3
-          val oh = 2 * LabelHalfH + 0.2
-          if math.abs(cx - lx(j)) < ow && math.abs(cy - ly(j)) < oh then c += CostCollision
-        val k = (j + 1) % n
-        if segmentHitsBox(xs(j), ys(j), xs(k), ys(k), cx, cy, hw, LabelHalfH) then c += CostOnLine
-        j += 1
-      if c < limit && inside(pts, cx, cy) then c += CostInside
-      c
-
-    def place(i: Int): Unit =
-      val extra = if i == 0 then StartRingR - DotR else 0.0
-      var best = Double.MaxValue
-      for (dirX, dirY, r, step) <- candidates do
-        val cx = xs(i) + dirX * (r + extra)
-        val cy = ys(i) + dirY * (r + extra)
-        val c = cost(i, cx, cy, step, dirX, dirY, best)
-        if c < best then
-          best = c
-          lx(i) = cx
-          ly(i) = cy
-      placed(i) = true
-
-    for _ <- 0 until 3; i <- 0 until n do place(i)
-    Vector.tabulate(n)(i => Dot(xs(i), ys(i), lx(i), ly(i)))
-
-  /** Scale raster-space dots into the padded view square (aspect preserved,
-    * centred), start numbering at the topmost dot, and map the raster square
-    * through the same transform so the image layers land exactly under the
-    * outline. */
-  private def assemble(
-      emoji: String,
-      raster: Vector[(Double, Double)],
-      imageUrl: String,
-      detailUrl: String
-  ): Puzzle =
-    val minX = raster.map(_._1).min
-    val maxX = raster.map(_._1).max
-    val minY = raster.map(_._2).min
-    val maxY = raster.map(_._2).max
-    val k = (View - 2 * Pad) / math.max(maxX - minX, maxY - minY).max(1e-9)
-    val offX = (View - (maxX - minX) * k) / 2
-    val offY = (View - (maxY - minY) * k) / 2
-    val view = raster.map((x, y) => ((x - minX) * k + offX, (y - minY) * k + offY))
-    // Dot 1 gets a ring on paper. Start at the topmost dot that has no other
-    // dot in or near that ring. If there is none, start at the topmost dot.
-    val ringClear = view.indices.filter { i =>
-      view.indices.forall { j =>
-        j == i || math.hypot(view(i)._1 - view(j)._1, view(i)._2 - view(j)._2) >= StartRingR + DotR + 0.2
-      }
-    }
-    val topIdx = (if ringClear.nonEmpty then ringClear else view.indices).minBy(i => view(i)._2)
-    val rotated = view.drop(topIdx) ++ view.take(topIdx)
-    Puzzle(
-      emoji,
-      withLabels(rotated),
-      imageUrl,
-      detailUrl,
-      imgX = (0 - minX) * k + offX,
-      imgY = (0 - minY) * k + offY,
-      imgSize = Raster * k
-    )
-
-  /** Trace one emoji into a puzzle, or explain why it was rejected (the /lab
-    * page surfaces the reason; play just draws another emoji). Also returns
-    * the achieved IoU for the lab's stats line. */
-  private def tracePuzzleInfo(emoji: String): Either[String, (Puzzle, Double)] =
+  private def prepare(emoji: String, withImage: Boolean = true): Either[String, Prepared] =
     val r = rasterize(emoji)
     val mask = alphaMask(r.data)
     // The removal of thin parts can cut the shape in two, thus take the
@@ -711,49 +410,102 @@ object DotToDot extends Activity:
     else
       val contour = traceBoundary(comp)
       if contour.size < 80 then Left("contour too short")
-      else
-        val pts = contour.map((x, y) => (x.toDouble, y.toDouble))
-        chooseDots(pts, comp) match
+      else Right(Prepared(emoji, if withImage then r.url else "", Bits(comp), contour.map((x, y) => (x.toDouble, y.toDouble))))
+
+  /** The prepared pictures of printed sheets (no reveal image). A new
+    * recipe or board then does not trace the picture again. Kept only when
+    * the state of the picture font is final. */
+  private val preparedCache = mutable.Map.empty[String, Either[String, Prepared]]
+
+  private def preparedForSheet(emoji: String): Either[String, Prepared] =
+    preparedCache.getOrElse(emoji, {
+      val result = prepare(emoji, withImage = false)
+      if Pictures.colorFontFinal then preparedCache(emoji) = result
+      result
+    })
+
+  /** A puzzle and how it was made: the IoU of its outline and the gap
+    * factor that gave clear labels (for the /lab page). */
+  final case class Traced(puzzle: Puzzle, iou: Double, gapFactor: Double)
+
+  /** The dots in the view, numbered from the start dot, with their labels. */
+  private def laidOut(raster: Vector[Pt], board: Board, labels: Vector[String]): (Vector[Dot], DotGeometry.ViewFit) =
+    val fit = DotGeometry.toView(raster, Raster)
+    val start = DotGeometry.startIndex(fit.pts, board)
+    val rotated = fit.pts.drop(start) ++ fit.pts.take(start)
+    (DotGeometry.placeLabels(rotated, labels.take(rotated.size), board), fit)
+
+  /** The puzzle of a prepared picture for a recipe, a board and labels
+    * (`labels.size >= recipe.maxDots`). The gap between dots grows when a
+    * label is not clear (see [[DotGeometry.GapFactors]]); Left when no gap
+    * gives a faithful outline with clear labels. */
+  private def build(p: Prepared, recipe: DotRecipe, board: Board, labels: Vector[String]): Either[String, Traced] =
+    val gapPx = DotGeometry.gapMm(board, labels.take(recipe.maxDots)) / board.mm / DotGeometry.viewScale(p.contour)
+    def attempt(factors: List[Double]): Either[String, Traced] = factors match
+      case Nil => Left("labels not clear")
+      case f :: rest =>
+        chooseDots(p.contour, recipe, gapPx * f, polygonIoU(p.comp, _)) match
           case None => Left("can't stay faithful within dot budget")
-          case Some(dots) =>
-            val iou = polygonIoU(comp, dots)
-            // The removal of thin parts also takes a rim of single pixels off
-            // corners and bumps. Those pixels are not a detached part: drawn
-            // as detail, they would show pieces of the outline, which is the
-            // puzzle. Thus the detail layer gets the shape grown back past
-            // that rim, and only real thin parts stay outside it.
-            val body = morph(comp, ThinPartPx + 2, grow = true)
-            Right((assemble(emoji, dots, r.url, detailLayer(r.data, mask, body)), iou))
+          case Some(raster) =>
+            val (dots, fit) = laidOut(raster, board, labels)
+            if DotGeometry.unclear(dots, board).nonEmpty then attempt(rest)
+            else Right(Traced(Puzzle(p.emoji, dots, p.imageUrl, p.detailUrl, fit.imgX, fit.imgY, fit.imgSize), polygonIoU(p.comp, raster), f))
+    attempt(DotGeometry.GapFactors)
+
+  /** Trace one picture into a puzzle, or the reason why not (the /lab page
+    * shows the reason). */
+  private def traceInfo(emoji: String, recipe: DotRecipe, board: Board, labels: Vector[String]): Either[String, Traced] =
+    prepare(emoji).flatMap(build(_, recipe, board, labels))
+
+  /** The numbers 1, 2, 3, … */
+  private def numbers(n: Int): Vector[String] = Vector.tabulate(n)(i => (i + 1).toString)
+
+  /** The puzzles of printed sheets, per (picture, recipe, board, labels).
+    * The trace of a picture is the same each time with the same font, thus
+    * this only saves work. A result is kept only when the state of the
+    * picture font is final. */
+  private val sheetCache = mutable.Map.empty[(String, DotRecipe, Board, Vector[String]), Either[String, Puzzle]]
+
+  /** The printed puzzle of a picture, or the reason why the picture cannot
+    * make one for this recipe, board and labels. It has no reveal image. */
+  def sheetPuzzle(emoji: String, recipe: DotRecipe, board: Board, labels: Vector[String]): Either[String, Puzzle] =
+    val key = (emoji, recipe, board, labels)
+    sheetCache.getOrElse(key, {
+      val result = preparedForSheet(emoji).flatMap(build(_, recipe, board, labels)).map(_.puzzle)
+      if Pictures.colorFontFinal then sheetCache(key) = result
+      result
+    })
 
   /** Whether an emoji traces well is a fixed property of this platform's
     * font, so rejections are remembered and never re-traced. */
   private val knownBad = mutable.Set.empty[String]
 
   /** `avoid` keeps a new draw from repeating the picture the caller already
-    * has (the current board, or the other puzzle on a print sheet). */
+    * has (the current board). */
   def makePuzzle(rng: Random, avoid: String = ""): Puzzle =
     var attempts = 0
     var result: Option[Puzzle] = None
     while result.isEmpty && attempts < 30 do
-      val e = emojis(rng.nextInt(emojis.size))
+      val e = pool(rng.nextInt(pool.size))
       if e != avoid && !knownBad(e) then
-        result = tracePuzzleInfo(e).toOption.map(_._1)
+        result = traceInfo(e, InAppRecipe, Board.InApp, numbers(InAppRecipe.maxDots)).toOption.map(_.puzzle)
         // A late font: the trace used the emoji of the device. Do not
         // remember that rejection, the picture font can give a good trace.
         if result.isEmpty && Pictures.colorFontFinal then knownBad += e
       attempts += 1
-    result.getOrElse(starPuzzle())
+    result.getOrElse(starPuzzle(Board.InApp, numbers(10)))
 
   /** Last-resort puzzle if every traced emoji is rejected (e.g. a platform
     * with no colour-emoji font at all): a five-point star from pure maths. */
-  private def starPuzzle(): Puzzle =
+  def starPuzzle(board: Board, labels: Vector[String]): Puzzle =
     val c = Raster / 2.0
     val pts = Vector.tabulate(10) { i =>
       val a = -math.Pi / 2 + i * math.Pi / 5
       val r = if i % 2 == 0 then Raster * 0.42 else Raster * 0.18
       (c + r * math.cos(a), c + r * math.sin(a))
     }
-    assemble("⭐", pts, "", "")
+    val (dots, fit) = laidOut(pts, board, labels)
+    Puzzle("⭐", dots, "", "", fit.imgX, fit.imgY, fit.imgSize)
 
   // ---------- UI ----------
 
@@ -763,14 +515,14 @@ object DotToDot extends Activity:
   private def renderReady(): HtmlElement =
     // The dev lab lives outside the mode chooser; resolve it reactively so
     // URL edits within the activity (chooser ↔ /lab) re-render correctly.
-    val labPage: Signal[Option[Int]] = Routing.router.currentPageSignal.map {
-      case Page.Activity(`id`, "lab" :: rest) =>
-        Some(rest.headOption.flatMap(_.toIntOption).getOrElse(0))
+    val labPage: Signal[Option[String]] = Routing.router.currentPageSignal.map {
+      case Page.Activity(`id`, "lab" :: rest) => Some(rest.headOption.getOrElse("0"))
       case _ => None
     }.distinct
     div(
       child <-- labPage.map {
-        case Some(page) => renderLab(page)
+        case Some("levels") => renderLevels()
+        case Some(page) => renderLab(page.toIntOption.getOrElse(0))
         case None =>
           ModeChooser.render(id, List(
             Mode(
@@ -783,7 +535,8 @@ object DotToDot extends Activity:
               label = _.mode.offline,
               materials = List(_.offline.materials.printer, _.offline.materials.paperPen),
               hint = Some(_.offline.dotToDot.sheetHint),
-              render = () => renderOffline()
+              render = () => SheetBuilder.printPage(DotToDotSheet.sheetSpec, id,
+                RulesCard.render(List(RulesCard.fromRules(_.offline.dotToDot.rules))))
             )
           ))
       }
@@ -852,14 +605,14 @@ object DotToDot extends Activity:
           svg.cls <-- progress.signal.map(k => if i < k then "dots-dot is-linked" else "dots-dot"),
           onPointerDown --> (_ => tap(i)),
           svg.circle(svg.cls := "dots-hit", svg.cx := fmt(d.x), svg.cy := fmt(d.y), svg.r := "4.5"),
-          svg.circle(svg.cls := "dots-mark", svg.cx := fmt(d.x), svg.cy := fmt(d.y), svg.r := fmt(DotR)),
+          svg.circle(svg.cls := "dots-mark", svg.cx := fmt(d.x), svg.cy := fmt(d.y), svg.r := fmt(Board.InApp.dotR)),
           svg.text(
             svg.cls := "dots-num",
             svg.x := fmt(d.lx),
             svg.y := fmt(d.ly),
             svg.textAnchor := "middle",
             svg.dominantBaseline := "central",
-            (i + 1).toString
+            d.text
           )
         )
       }
@@ -876,17 +629,6 @@ object DotToDot extends Activity:
         child.text <-- s(_.dotToDot.newGame),
         onClick --> (_ => newPicture())
       )
-    )
-
-  // ---------- print ----------
-
-  /** One printed page of two puzzles (the offline mode's usual sheet), as a
-    * bare body for composed documents like workbooks. */
-  def printSheetBody(rng: Random = new Random()): HtmlElement =
-    val first = makePuzzle(rng)
-    div(
-      cls := "dots-print-sheet",
-      List(first, makePuzzle(rng, avoid = first.emoji)).map(printablePuzzle)
     )
 
   // ---------- coloring pages ----------
@@ -941,11 +683,11 @@ object DotToDot extends Activity:
     var attempts = 0
     var result: Option[Coloring] = None
     while result.isEmpty && attempts < 30 do
-      val e = emojis(rng.nextInt(emojis.size))
+      val e = pool(rng.nextInt(pool.size))
       if e != avoid then result = traceColoring(e)
       attempts += 1
     result.getOrElse {
-      val star = starPuzzle()
+      val star = starPuzzle(Board.InApp, numbers(10))
       Coloring("⭐", star.dots.map(d => (d.x, d.y)), "", 0, 0, 0)
     }
 
@@ -976,125 +718,95 @@ object DotToDot extends Activity:
       )
     )
 
-  private def renderOffline(): HtmlElement =
-    val sheets: Var[List[Puzzle]] = Var(Nil)
-    val rng = new Random()
-
-    div(
-      cls := "stack-lg",
-      div(
-        cls := "no-print",
-        RulesCard.render(List(RulesCard.fromRules(_.offline.dotToDot.rules)))
-      ),
-      div(
-        cls := "no-print stack-lg dots-print-actions",
-        button(
-          cls := "btn btn--lg btn--block",
-          child.text <-- AppState.strings.map(_.printable.print),
-          onClick --> { _ =>
-            val first = makePuzzle(rng)
-            sheets.set(List(first, makePuzzle(rng, avoid = first.emoji)))
-            val _ = js.timers.setTimeout(50)(Printable.print())
-          }
-        )
-      ),
-      div(
-        cls := "print-only",
-        Printable.render(
-          title = _.offline.dotToDot.printTitle,
-          body = div(
-            cls := "dots-print-sheet",
-            children <-- sheets.signal.map(_.map(printablePuzzle))
-          )
-        )
-      )
-    )
-
-  /** A dashed arrow from the last dot to dot 1. On paper, nothing closes the
-    * shape automatically. The arrow shows the child that the picture is
-    * complete only after one more line, from the last number back to the
-    * start. The arrow stops at the start ring. */
-  private def closingHint(p: Puzzle): SvgElement =
-    val last = p.dots.last
-    val first = p.dots.head
-    val len = math.hypot(first.x - last.x, first.y - last.y)
-    if p.dots.size < 3 || len < 1e-6 then svg.g()
-    else
-      val ux = (first.x - last.x) / len
-      val uy = (first.y - last.y) / len
-      val head = 1.5 // length of the arrowhead
-      // The tip touches the start ring. The tail starts clear of the last dot.
-      val tipD = (len - StartRingR - 0.2).max(head)
-      val tailD = 1.5
-      def at(d: Double, side: Double = 0): String =
-        s"${fmt(last.x + ux * d - uy * side)},${fmt(last.y + uy * d + ux * side)}"
-      svg.g(
-        svg.cls := "dots-print-close",
-        if tipD - head > tailD + 0.5 then
-          svg.polyline(svg.cls := "dots-print-close__line", svg.points := s"${at(tailD)} ${at(tipD - head)}")
-        else emptyNode,
-        svg.polygon(
-          svg.cls := "dots-print-close__head",
-          svg.points := s"${at(tipD)} ${at(tipD - head, 0.75)} ${at(tipD - head, -0.75)}"
-        )
-      )
-
-  private def printablePuzzle(p: Puzzle): HtmlElement =
-    div(
-      cls := "dots-print-board",
-      dataAttr("emoji") := p.emoji, // e2e/debug: identify the generated puzzle
-      svg.svg(
-        svg.cls := "dots-print-svg",
-        svg.viewBox := s"0 0 ${View.toInt} ${View.toInt}",
-        if p.detailUrl.nonEmpty then imageLayer(p, p.detailUrl, "dots-detail") else emptyNode,
-        closingHint(p),
-        p.dots.zipWithIndex.map { (d, i) =>
-          svg.g(
-            // A ring around dot 1 so the start is findable on paper.
-            if i == 0 then
-              svg.circle(svg.cls := "dots-print-start", svg.cx := fmt(d.x), svg.cy := fmt(d.y), svg.r := fmt(StartRingR))
-            else emptyNode,
-            svg.circle(svg.cls := "dots-print-mark", svg.cx := fmt(d.x), svg.cy := fmt(d.y), svg.r := "0.9"),
-            svg.text(
-              svg.cls := "dots-print-num",
-              svg.x := fmt(d.lx),
-              svg.y := fmt(d.ly),
-              svg.textAnchor := "middle",
-              svg.dominantBaseline := "central",
-              (i + 1).toString
-            )
-          )
-        }
-      )
-    )
-
   // ---------- lab: generator eyeball page (dev only, not in any menu) ----------
 
-  /** One card per pool emoji showing the *finished* puzzle as a kid would see
-    * it on paper — straight-line outline plus the detail layer — next to the
-    * stats and the real emoji, so the generator can be judged at a glance.
-    * Paged (/lab/0, /lab/1, …) so screenshots stay readable. */
-  private val LabPageSize = 12
+  /** One card per pool emoji with the *finished* puzzle of each dot level
+    * (2 per page board, numbers) as a kid would see it on paper —
+    * straight-line outline plus the detail layer — next to the stats, so
+    * the generator can be judged at a glance. Paged (/lab/0, /lab/1, …) so
+    * screenshots stay readable. */
+  private val LabPageSize = 8
 
   private def renderLab(pageIdx: Int): HtmlElement =
+    import DotToDotSheet.{Labels, Level, PerPage, SheetConfig}
     div(
       cls := "dots-lab",
-      emojis.slice(pageIdx * LabPageSize, (pageIdx + 1) * LabPageSize).map { e =>
-        tracePuzzleInfo(e) match
-          case Right((p, iou)) =>
-            div(
-              cls := "dots-lab-card",
-              div(cls := "dots-lab-meta", s"$e  ${p.dots.size} dots  ${math.round(iou * 100)}%"),
-              labBoard(p)
-            )
+      pool.slice(pageIdx * LabPageSize, (pageIdx + 1) * LabPageSize).map { e =>
+        prepare(e) match
           case Left(reason) =>
+            div(cls := "dots-lab-card dots-lab-card--rejected", div(cls := "dots-lab-meta", s"$e  rejected: $reason"))
+          case Right(prep) =>
             div(
-              cls := "dots-lab-card dots-lab-card--rejected",
-              div(cls := "dots-lab-meta", s"$e  rejected: $reason")
+              cls := "dots-lab-card dots-lab-card--levels",
+              Level.values.toList.map { level =>
+                val c = SheetConfig(level, Labels.N1, PerPage.X2, hint = false)
+                val r = DotToDotSheet.recipe(c, AppState.lang.now())
+                build(prep, r, c.perPage.board, numbers(r.maxDots)) match
+                  case Right(t) =>
+                    div(
+                      cls := "dots-lab-level",
+                      div(cls := "dots-lab-meta", s"$e $level  ${t.puzzle.dots.size} dots  ${math.round(t.iou * 100)}%  gap ×${t.gapFactor}"),
+                      labBoard(t.puzzle)
+                    )
+                  case Left(reason) =>
+                    div(cls := "dots-lab-level dots-lab-card--rejected", div(cls := "dots-lab-meta", s"$e $level  rejected: $reason"))
+              }
             )
       }
     )
 
+  /** /lab/levels: for each dot level, how many pictures make a puzzle on
+    * each board size (numbers) and with each label kind (4 per page), and
+    * which pictures pass. The pictures are traced one by one with a pause
+    * between them, so the page stays responsive. */
+  private def renderLevels(): HtmlElement =
+    import DotToDotSheet.{Labels, Level, PerPage, SheetConfig}
+    val lang = AppState.lang.now()
+    val combos: Vector[SheetConfig] =
+      (for l <- Level.values.toVector; p <- PerPage.values.toVector yield SheetConfig(l, Labels.N1, p, hint = false)) ++
+        (for l <- Level.values.toVector; k <- Vector(Labels.By2, Labels.By5, Labels.By10, Labels.Abc)
+          yield SheetConfig(l, k, PerPage.X4, hint = false))
+    def comboId(c: SheetConfig): String =
+      val board = c.perPage match
+        case PerPage.X1 => "one"
+        case PerPage.X2 => "two"
+        case PerPage.X4 => "four"
+      s"${c.level}-$board-${c.labels}".toLowerCase
+    val rows = Var(Vector.empty[(String, Vector[Either[String, Traced]])])
+    val done = Var(false)
+    def step(i: Int): Unit =
+      if i >= pool.size then done.set(true)
+      else
+        val e = pool(i)
+        val results = prepare(e) match
+          case Left(reason) => combos.map(_ => Left(reason))
+          case Right(prep) =>
+            combos.map { c =>
+              val r = DotToDotSheet.recipe(c, lang)
+              build(prep, r, c.perPage.board, DotToDotSheet.labelTexts(c.labels, lang, r.maxDots))
+            }
+        rows.update(_ :+ (e, results))
+        val _ = js.timers.setTimeout(0)(step(i + 1))
+    def cell(r: Either[String, Traced]): HtmlElement = r match
+      case Right(t) => td(cls := "dots-lab-pass", s"${t.puzzle.dots.size}${if t.gapFactor > 1 then "+" else ""}")
+      case Left(reason) => td(cls := "dots-lab-fail", title := reason, "✗")
+    div(
+      cls := "dots-lab-levels",
+      onMountCallback(_ => step(0)),
+      child.maybe <-- done.signal.map(d => Option.when(d)(div(dataAttr("testid") := "dtd-lab-done", "done"))),
+      table(
+        thead(tr(th("picture"), combos.map(c => th(comboId(c))))),
+        tbody(
+          tr(
+            td("passing"),
+            combos.indices.map(k =>
+              td(dataAttr("testid") := s"dtd-lab-count-${comboId(combos(k))}",
+                child.text <-- rows.signal.map(_.count(_._2(k).isRight).toString)))
+          ),
+          children <-- rows.signal.map(_.map((e, rs) => tr(td(e), rs.map(cell))))
+        )
+      )
+    )
   private def labBoard(p: Puzzle): SvgElement =
     svg.svg(
       svg.cls := "dots-lab-svg",

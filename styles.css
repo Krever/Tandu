@@ -37,6 +37,7 @@
 .mem-card, .mem-print-card,
 .mp-group, .mp-choice-pic, .mps-pics,
 .snf-emoji, .snf-chip__emoji,
+.dts-hint,
 .sudoku-board--4, .sudoku-board--6, .sudoku-pad--emoji,
 .maze-marker,
 .robot-cell,
@@ -2473,31 +2474,36 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
 .dots-svg.is-done .dots-num { opacity: 0; }
 .dots-svg.is-done .dots-mark { fill: var(--color-primary); }
 
-.dots-print-actions { max-width: 360px; margin-left: auto; margin-right: auto; }
-.dots-print-sheet {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 8mm;
-  justify-items: center;
-  align-content: start;
-}
-/* Dashed cut-line around each puzzle. */
-.dots-print-board {
+/* Dot to Dot sheet (DotToDotSheet): a page body of 245 mm (186–190 mm wide) holds one
+   board, two boards in a column or four in a 2 × 2 grid. A board is a cell
+   with a dashed cut line; the dot square (DotGeometry.Board.squareMm) and,
+   when on, the hint picture in the free strip of the cell. */
+.dts-page { display: grid; gap: 4mm; width: 100%; height: 245mm; }
+.dts-page--x1 { grid-template: 245mm / 1fr; }
+.dts-page--x2 { grid-template: repeat(2, 120.5mm) / 1fr; }
+.dts-page--x4 { grid-template: repeat(2, 120.5mm) / repeat(2, 1fr); }
+.dts-board {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 105mm;
-  height: 105mm;
   border: 0.3mm dashed #999;
-  padding: 3mm;
+  padding: 2mm;
+  overflow: hidden;
 }
-.dots-print-svg { width: 100%; height: auto; overflow: visible; }
-.dots-print-mark { fill: black; }
-.dots-print-start { fill: none; stroke: black; stroke-width: 0.35; }
-.dots-print-num { font-size: 3px; font-weight: 600; fill: black; }
-/* The dashed arrow from the last dot back to dot 1. */
-.dots-print-close__line { fill: none; stroke: #555; stroke-width: 0.3; stroke-dasharray: 0.9 0.7; }
-.dots-print-close__head { fill: #555; }
+/* The free strip is under the square (1 and 4 per page) or at its side (2
+   per page). With a hint, the square goes to the top on 1 and 4 per page,
+   so the strip is one piece for the picture. */
+.dts-page--x1.dts-page--hint .dts-board, .dts-page--x4.dts-page--hint .dts-board { align-items: flex-start; }
+.dts-svg { display: block; flex: none; overflow: visible; }
+/* The detail lines are a faint help; the dots and labels lead. */
+.dts-svg .dots-detail { opacity: 0.55; }
+.dts-mark { fill: black; }
+.dts-start { fill: none; stroke: black; }
+.dts-num { font-weight: 600; fill: black; }
+.dts-close__line { fill: none; stroke: #555; }
+.dts-close__head { fill: #555; }
+.dts-hint { position: absolute; right: 2mm; bottom: 2mm; line-height: 1; }
 
 /* Lab: generator eyeball page (/activity/dot-to-dot/lab), dev only. */
 .dots-lab {
@@ -2516,6 +2522,12 @@ label.field select { padding: var(--space-2) var(--space-3); border-radius: var(
 .dots-lab-outline { fill: none; stroke: #c33; stroke-width: 0.8; stroke-linejoin: round; }
 .dots-lab-reveal { opacity: 0.45; }
 .dots-lab-mark { fill: #333; }
+.dots-lab-card--levels { width: 100%; max-width: 1100px; display: flex; gap: 8px; }
+.dots-lab-level { flex: 1; }
+.dots-lab-levels { width: 100vw; margin-left: calc(50% - 50vw); overflow-x: auto; font-size: 12px; }
+.dots-lab-levels td, .dots-lab-levels th { padding: 1px 4px; text-align: center; border-bottom: 1px solid #ddd; }
+.dots-lab-pass { background: #e6f4e6; }
+.dots-lab-fail { background: #fbe3e3; }
 
 /* ---- Word search ---- */
 .word-search-grid {

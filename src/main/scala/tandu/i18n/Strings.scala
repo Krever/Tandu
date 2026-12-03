@@ -294,8 +294,10 @@ object Strings:
       shapeHex: String
   )
 
+  /** `printTitle` can name the first label with `{}`. */
   final case class DotToDotOff(
       printTitle: String,
+      printTitleLetters: String,
       sheetHint: String,
       rules: Rules
   )
@@ -781,7 +783,23 @@ object Strings:
       description: String,
       instruction: String,
       won: String,
-      newGame: String
+      newGame: String,
+      form: DotForm
+  )
+
+  /** The labels of the Dot-to-Dot sheet form. */
+  final case class DotForm(
+      dots: String,
+      upTo15: String,
+      upTo30: String,
+      upTo45: String,
+      labels: String,
+      perPage: String,
+      hint: String,
+      presetEasy: String,
+      presetMedium: String,
+      presetHard: String,
+      newSheet: String
   )
 
   final case class LetterTracing(
@@ -1368,6 +1386,7 @@ object Strings:
       ),
       dotToDot = DotToDotOff(
         printTitle = "Dot to Dot — connect the numbers",
+        printTitleLetters = "Dot to Dot — connect the letters",
         sheetHint = "Print the sheet and connect the dots with a pencil, starting at 1. Join the last dot back to 1 to finish the picture.",
         rules = Rules("How to play", List(
           "Find dot number 1 and draw a line to dot 2, then 3, and so on.",
@@ -1643,7 +1662,20 @@ object Strings:
       description = "Connect the numbered dots to reveal a picture.",
       instruction = "Tap the dots in order, starting at 1 — watch the picture appear.",
       won = "You revealed the picture! ✨",
-      newGame = "New picture"
+      newGame = "New picture",
+      form = DotForm(
+        dots = "Dots",
+        upTo15 = "Up to 15",
+        upTo30 = "Up to 30",
+        upTo45 = "Up to 45",
+        labels = "Labels",
+        perPage = "Puzzles per page",
+        hint = "Hint picture",
+        presetEasy = "Easy",
+        presetMedium = "Medium",
+        presetHard = "Hard",
+        newSheet = "New sheet"
+      )
     ),
     letterTracing = LetterTracing(
       name = "Handwriting",
@@ -2280,7 +2312,8 @@ object Strings:
         ))
       ),
       dotToDot = DotToDotOff(
-        printTitle = "Połącz kropki — od 1 do końca",
+        printTitle = "Połącz kropki — od {} do końca",
+        printTitleLetters = "Połącz kropki — od A do końca",
         sheetHint = "Wydrukuj kartkę i łącz kropki ołówkiem, zaczynając od 1. Na końcu połącz ostatnią kropkę z pierwszą, by dokończyć obrazek.",
         rules = Rules("Jak grać", List(
           "Znajdź kropkę z numerem 1 i poprowadź linię do kropki 2, potem 3 i tak dalej.",
@@ -2556,7 +2589,20 @@ object Strings:
       description = "Łącz ponumerowane kropki, by odkryć obrazek.",
       instruction = "Dotykaj kropek po kolei, zaczynając od 1 — obrazek sam się pojawi.",
       won = "Obrazek odkryty! ✨",
-      newGame = "Nowy obrazek"
+      newGame = "Nowy obrazek",
+      form = DotForm(
+        dots = "Kropki",
+        upTo15 = "Do 15",
+        upTo30 = "Do 30",
+        upTo45 = "Do 45",
+        labels = "Etykiety",
+        perPage = "Zagadek na stronie",
+        hint = "Obrazek-podpowiedź",
+        presetEasy = "Łatwy",
+        presetMedium = "Średni",
+        presetHard = "Trudny",
+        newSheet = "Nowa karta"
+      )
     ),
     letterTracing = LetterTracing(
       name = "Pisanie po śladzie",
@@ -3193,7 +3239,8 @@ object Strings:
         ))
       ),
       dotToDot = DotToDotOff(
-        printTitle = "Une los puntos — del 1 hasta el final",
+        printTitle = "Une los puntos — del {} hasta el final",
+        printTitleLetters = "Une los puntos — de la A hasta el final",
         sheetHint = "Imprime la hoja y une los puntos con un lápiz, empezando por el 1. Al final, une el último punto con el 1 para terminar el dibujo.",
         rules = Rules("Cómo jugar", List(
           "Busca el punto número 1 y traza una línea hasta el 2, luego el 3, y así sucesivamente.",
@@ -3469,7 +3516,20 @@ object Strings:
       description = "Une los puntos numerados para descubrir un dibujo.",
       instruction = "Toca los puntos en orden, empezando por el 1 — verás aparecer el dibujo.",
       won = "¡Has descubierto el dibujo! ✨",
-      newGame = "Nuevo dibujo"
+      newGame = "Nuevo dibujo",
+      form = DotForm(
+        dots = "Puntos",
+        upTo15 = "Hasta 15",
+        upTo30 = "Hasta 30",
+        upTo45 = "Hasta 45",
+        labels = "Etiquetas",
+        perPage = "Dibujos por página",
+        hint = "Dibujo de pista",
+        presetEasy = "Fácil",
+        presetMedium = "Medio",
+        presetHard = "Difícil",
+        newSheet = "Hoja nueva"
+      )
     ),
     letterTracing = LetterTracing(
       name = "Caligrafía",
@@ -4106,7 +4166,8 @@ object Strings:
         ))
       ),
       dotToDot = DotToDotOff(
-        printTitle = "Points à relier — du 1 jusqu'au bout",
+        printTitle = "Points à relier — du {} jusqu'au bout",
+        printTitleLetters = "Points à relier — du A jusqu'au bout",
         sheetHint = "Imprimez la feuille et reliez les points au crayon, en partant du 1. À la fin, reliez le dernier point au 1 pour terminer le dessin.",
         rules = Rules("Comment jouer", List(
           "Trouve le point numéro 1 et trace une ligne jusqu'au 2, puis au 3, et ainsi de suite.",
@@ -4382,7 +4443,20 @@ object Strings:
       description = "Relie les points numérotés pour découvrir un dessin.",
       instruction = "Touche les points dans l'ordre, en commençant par le 1 — le dessin va apparaître.",
       won = "Tu as découvert le dessin ! ✨",
-      newGame = "Nouveau dessin"
+      newGame = "Nouveau dessin",
+      form = DotForm(
+        dots = "Points",
+        upTo15 = "Jusqu'à 15",
+        upTo30 = "Jusqu'à 30",
+        upTo45 = "Jusqu'à 45",
+        labels = "Étiquettes",
+        perPage = "Dessins par page",
+        hint = "Image indice",
+        presetEasy = "Facile",
+        presetMedium = "Moyen",
+        presetHard = "Difficile",
+        newSheet = "Nouvelle fiche"
+      )
     ),
     letterTracing = LetterTracing(
       name = "Écriture",
@@ -5019,7 +5093,8 @@ object Strings:
         ))
       ),
       dotToDot = DotToDotOff(
-        printTitle = "Punkte verbinden — von 1 bis zum Ende",
+        printTitle = "Punkte verbinden — von {} bis zum Ende",
+        printTitleLetters = "Punkte verbinden — von A bis zum Ende",
         sheetHint = "Druckt das Blatt aus und verbindet die Punkte mit einem Stift, beginnend bei 1. Verbindet zum Schluss den letzten Punkt wieder mit der 1, um das Bild zu vollenden.",
         rules = Rules("So wird gespielt", List(
           "Finde den Punkt mit der Nummer 1 und ziehe eine Linie zur 2, dann zur 3 und so weiter.",
@@ -5295,7 +5370,20 @@ object Strings:
       description = "Verbinde die nummerierten Punkte und entdecke ein Bild.",
       instruction = "Tippe die Punkte der Reihe nach an, beginnend bei 1 — ein Bild erscheint.",
       won = "Du hast das Bild entdeckt! ✨",
-      newGame = "Neues Bild"
+      newGame = "Neues Bild",
+      form = DotForm(
+        dots = "Punkte",
+        upTo15 = "Bis 15",
+        upTo30 = "Bis 30",
+        upTo45 = "Bis 45",
+        labels = "Beschriftung",
+        perPage = "Bilder pro Seite",
+        hint = "Hinweisbild",
+        presetEasy = "Leicht",
+        presetMedium = "Mittel",
+        presetHard = "Schwer",
+        newSheet = "Neues Blatt"
+      )
     ),
     letterTracing = LetterTracing(
       name = "Schreiben üben",

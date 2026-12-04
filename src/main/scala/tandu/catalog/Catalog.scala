@@ -2,7 +2,7 @@ package tandu.catalog
 
 import com.raquo.laminar.api.L.*
 import tandu.Page
-import tandu.activities.{Categories, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, Memory, Registry, SeekAndFind, SudokuSheet, WordSearchSheet, WordSheet}
+import tandu.activities.{Categories, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, MemorySheet, Registry, SeekAndFind, SudokuSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.ui.{Pictures, Printable, SheetBuilder}
 import tandu.workbook.Workbook
@@ -31,8 +31,10 @@ object Catalog:
     def row: Option[Workbook.Row]
 
   /** A page of a sheet builder: a recipe token of `spec`. Open goes to the
-    * print page with the token; the workbook row has the token too. */
-  final case class Sheet[C, P](activityId: String, sourceId: String, spec: SheetBuilder.Spec[C, P], token: String, waitFont: Boolean = false) extends Source:
+    * print page with the token; the workbook row (of the workbook source
+    * `sourceId`; None when the workbook has no source for the activity)
+    * has the token too. */
+  final case class Sheet[C, P](activityId: String, sourceId: Option[String], spec: SheetBuilder.Spec[C, P], token: String, waitFont: Boolean = false) extends Source:
     def recipe: C = spec.decode(token)
     /** The token of the decoded recipe; equal to `token` for a good token. */
     def canonical: String = spec.encode(recipe)
@@ -45,7 +47,7 @@ object Catalog:
       if waitFont then Pictures.whenDrawable(spec.body(recipe, model(lang, seed)))
       else spec.body(recipe, model(lang, seed))
     def open: Option[Page] = Some(Page.Activity(activityId, List("print", token)))
-    def row: Option[Workbook.Row] = Some(Workbook.Row(sourceId, 1, Some(token)))
+    def row: Option[Workbook.Row] = sourceId.map(Workbook.Row(_, 1, Some(token)))
 
   /** A page that is not on the sheet builder (it has no recipe). */
   final case class Fixed(
@@ -56,9 +58,31 @@ object Catalog:
   ) extends Source:
     def body(lang: Lang, seed: Long): HtmlElement = draw(lang, new Random(seed))
 
+  /** What a page is for: a worksheet to do on paper (paper to write on
+    * included), or material to cut out or to play a game with. */
+  enum Kind:
+    case Worksheet, ToPlay
+
+  /** The filter chips of the catalog. `key` is the stored value and the
+    * test id suffix. */
+  enum Filter(val key: String):
+    case All extends Filter("all")
+    case Worksheets extends Filter("worksheets")
+    case ToPlay extends Filter("play")
+
+    def shows(k: Kind): Boolean = this match
+      case All        => true
+      case Worksheets => k == Kind.Worksheet
+      case ToPlay     => k == Kind.ToPlay
+
+  object Filter:
+    /** The filter of a stored key; an unknown key gives All. */
+    def decode(key: String): Filter = values.find(_.key == key).getOrElse(All)
+
   /** One example. `groupId` is the activity id (or "paper" for the Paper
     * tool); `level` is a small tag such as "Medium". */
-  final case class Entry(key: String, groupId: String, name: Strings => String, level: Option[Strings => String], source: Source):
+  final case class Entry(key: String, groupId: String, name: Strings => String, level: Option[Strings => String], source: Source,
+      kind: Kind = Kind.Worksheet):
     /** From the key, not from the number: a new entry does not change the
       * pages of the other entries. */
     def seed: Long = key.hashCode.toLong
@@ -71,7 +95,7 @@ object Catalog:
   // ---------- helpers ----------
 
   /** The entries of one sheet builder activity. */
-  private final case class Builder[C, P](activityId: String, sourceId: String, spec: SheetBuilder.Spec[C, P], waitFont: Boolean = false):
+  private final case class Builder[C, P](activityId: String, sourceId: Option[String], spec: SheetBuilder.Spec[C, P], waitFont: Boolean = false):
     def preset(presetId: String): SheetBuilder.Preset[C] = spec.presets.find(_.presetId == presetId).get
 
     /** An entry from a preset, changed by `tweak`. With `tag`, the preset
@@ -85,28 +109,31 @@ object Catalog:
       Entry(key, activityId, name, None, Sheet(activityId, sourceId, spec, token, waitFont))
 
   /** A page of a workbook source that has no settings. */
-  private def workbookPage(key: String, groupId: String, name: Strings => String, sourceId: String, open: Option[Page]): Entry =
+  private def workbookPage(key: String, groupId: String, name: Strings => String, sourceId: String, open: Option[Page],
+      kind: Kind = Kind.Worksheet): Entry =
     val src = Workbook.byId(sourceId).get._2
     Entry(key, groupId, name, None,
-      Fixed(src.printTitle, (lang, rng) => src.render(Workbook.Ctx(lang, rng)), open, Some(Workbook.Row(sourceId, 1))))
+      Fixed(src.printTitle, (lang, rng) => src.render(Workbook.Ctx(lang, rng)), open, Some(Workbook.Row(sourceId, 1))), kind)
 
   private def printPage(activityId: String): Option[Page] = Some(Page.Activity(activityId, List("print")))
 
   // ---------- the entries ----------
 
-  private val letters = Builder("letter-tracing", "letter-tracing", LetterTracingSheet.sheetSpec)
-  private val seek = Builder("seek-and-find", "seek-and-find", SeekAndFind.sheetSpec)
-  private val sudoku = Builder("sudoku", "sudoku", SudokuSheet.sheetSpec)
-  private val maze = Builder("maze", "maze", Maze.sheetSpec)
-  private val robot = Builder("guide-robot", "guide-robot", GuideRobotSheet.sheetSpec)
-  private val math = Builder("math-practice", "math", MathSheet.sheetSpec)
-  private val word = Builder("word-builder", "word-builder", WordSheet.sheetSpec)
-  private val wordSearch = Builder("word-search", "word-search", WordSearchSheet.sheetSpec)
+  private val letters = Builder("letter-tracing", Some("letter-tracing"), LetterTracingSheet.sheetSpec)
+  private val seek = Builder("seek-and-find", Some("seek-and-find"), SeekAndFind.sheetSpec)
+  private val sudoku = Builder("sudoku", Some("sudoku"), SudokuSheet.sheetSpec)
+  private val maze = Builder("maze", Some("maze"), Maze.sheetSpec)
+  private val robot = Builder("guide-robot", Some("guide-robot"), GuideRobotSheet.sheetSpec)
+  private val math = Builder("math-practice", Some("math"), MathSheet.sheetSpec)
+  private val word = Builder("word-builder", Some("word-builder"), WordSheet.sheetSpec)
+  /** Memory is not in the workbook: its catalog card has no workbook row. */
+  private val memory = Builder("memory", None, MemorySheet.sheetSpec)
+  private val wordSearch = Builder("word-search", Some("word-search"), WordSearchSheet.sheetSpec)
 
   /** Dot-to-Dot pages are traced from the picture font on a canvas: wait
     * until it can draw, or the first trace uses another font and gives
     * other dots. */
-  private val dots = Builder("dot-to-dot", "dot-to-dot", DotToDotSheet.sheetSpec, waitFont = true)
+  private val dots = Builder("dot-to-dot", Some("dot-to-dot"), DotToDotSheet.sheetSpec, waitFont = true)
 
   val entries: Vector[Entry] =
     import MathSheet.PageType as M
@@ -145,16 +172,16 @@ object Catalog:
       word.entry("word-cross", _.wordBuilder.form.cross.name, "medium")(_.copy(types = Set(W.Cross), mix = false)),
       wordSearch.entry("word-search", _.wordSearch.name, "medium")(identity),
       wordSearch.entry("word-search-big", _.wordSearch.name, "hard")(identity),
-      Entry("memory", "memory", _.memory.name, None,
-        Fixed(_.offline.memory.printTitle, (_, _) => Memory.printSheetBody(), printPage("memory"), None)),
-      workbookPage("tic-tac-toe", "tic-tac-toe", _.ticTacToe.name, "tic-tac-toe-grids", None),
-      workbookPage("gomoku", "tic-tac-toe", _.ticTacToe.gomoku.name, "gomoku-grids", None),
-      workbookPage("battleships", "battleships", _.battleships.name, "battleships", printPage("battleships")),
-      Entry("categories", "categories", _.categoriesGame.name, None,
-        Fixed(_.offline.categories.printTitle, (lang, _) => Categories.printSheetBody(lang), printPage("categories"), None)),
       workbookPage("paper-blank", "paper", _.workbook.paperBlank, "paper-blank", Some(Page.Tool("paper"))),
       workbookPage("paper-lined", "paper", _.workbook.paperLined, "paper-lined", Some(Page.Tool("paper"))),
-      workbookPage("paper-squared", "paper", _.workbook.paperSquared, "paper-squared", Some(Page.Tool("paper")))
+      workbookPage("paper-squared", "paper", _.workbook.paperSquared, "paper-squared", Some(Page.Tool("paper"))),
+      // To play with: material for games, after all worksheets.
+      memory.entry("memory", _.memory.name, "medium")(identity).copy(kind = Kind.ToPlay),
+      workbookPage("tic-tac-toe", "tic-tac-toe", _.ticTacToe.name, "tic-tac-toe-grids", None, Kind.ToPlay),
+      workbookPage("gomoku", "tic-tac-toe", _.ticTacToe.gomoku.name, "gomoku-grids", None, Kind.ToPlay),
+      workbookPage("battleships", "battleships", _.battleships.name, "battleships", printPage("battleships"), Kind.ToPlay),
+      Entry("categories", "categories", _.categoriesGame.name, None,
+        Fixed(_.offline.categories.printTitle, (lang, _) => Categories.printSheetBody(lang), printPage("categories"), None), Kind.ToPlay)
     )
 
   /** The entries with their numbers, from 1. */
@@ -166,7 +193,53 @@ object Catalog:
       val a = Registry.byId(id).get
       Group(id, a.glyph, a.tint, a.name)
 
-  /** The groups in the order of their first entry, each with its numbered
-    * entries. */
-  val groups: Vector[(Group, Vector[(Int, Entry)])] =
-    numbered.map(_._2.groupId).distinct.map(id => (groupOf(id), numbered.filter(_._2.groupId == id)))
+  /** The groups that filter `f` shows, in the order of their first entry,
+    * each with its numbered entries. The numbers do not change. */
+  def groupsOf(f: Filter): Vector[(Group, Vector[(Int, Entry)])] =
+    val shown = numbered.filter((_, e) => f.shows(e.kind))
+    shown.map(_._2.groupId).distinct.map(id => (groupOf(id), shown.filter(_._2.groupId == id)))
+
+  /** All groups (the filter All). */
+  val groups: Vector[(Group, Vector[(Int, Entry)])] = groupsOf(Filter.All)
+
+  // ---------- the printed catalog ----------
+
+  /** The cells in a row of the printed catalog, and the rows on a page. */
+  val RowCells = 3
+  val PageRows = 3
+
+  /** One row of the printed catalog. With `heading`, the heading of the
+    * pages to play with comes above the row, so that it is never alone at
+    * the bottom of a page. */
+  final case class Block(heading: Boolean, cells: Vector[(Int, Entry)])
+
+  /** One printed A4 page; the first page has the title. */
+  final case class PrintPage(title: Boolean, blocks: Vector[Block])
+
+  /** The printed catalog with filter `f`: the entries that the filter
+    * shows, in rows of [[RowCells]]. Under All, the pages to play with
+    * start a new row under their heading. */
+  def printPages(f: Filter): Vector[PrintPage] =
+    def rows(es: Vector[(Int, Entry)]): Vector[Vector[(Int, Entry)]] = es.grouped(RowCells).toVector
+    val shown = numbered.filter((_, e) => f.shows(e.kind))
+    val blocks =
+      if f != Filter.All then rows(shown).map(Block(heading = false, _))
+      else
+        val (worksheets, play) = shown.partition(_._2.kind == Kind.Worksheet)
+        rows(worksheets).map(Block(heading = false, _)) ++
+          rows(play).zipWithIndex.map((r, i) => Block(heading = i == 0, r))
+    paginate(blocks)
+
+  /** The rows on pages: [[PageRows]] rows on a page, but only
+    * `PageRows − 1` on a page that has both the title and the heading (the
+    * two together take the place of about one row). */
+  def paginate(blocks: Vector[Block]): Vector[PrintPage] =
+    blocks.foldLeft(Vector.empty[PrintPage]) { (pages, b) =>
+      pages.lastOption match
+        case Some(p) =>
+          val headed = b.heading || p.blocks.exists(_.heading)
+          val room = if p.title && headed then PageRows - 1 else PageRows
+          if p.blocks.size < room then pages.init :+ p.copy(blocks = p.blocks :+ b)
+          else pages :+ PrintPage(title = false, Vector(b))
+        case None => Vector(PrintPage(title = true, Vector(b)))
+    }

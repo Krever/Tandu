@@ -40,7 +40,12 @@ object SheetBuilder:
     *   - `form`: the form rows; they read and write only the given Var.
     *   - `newLabel`: the label of the button that makes new pages.
     *   - `pageTitle`: the title of one page when the pages of a sheet have
-    *     different titles; None uses `title` on all pages. */
+    *     different titles; None uses `title` on all pages.
+    *   - `applyPreset`: the recipe after a tap on a preset, from the
+    *     current recipe and the preset's recipe. The default is the
+    *     preset's recipe. A builder keeps a field that is not a level (for
+    *     example a printer choice) with it; the preset then shows as active
+    *     for each value of that field. */
   final case class Spec[C, P](
       testIdPrefix: String,
       presets: List[Preset[C]],
@@ -51,7 +56,8 @@ object SheetBuilder:
       body: (C, P) => HtmlElement,
       form: Var[C] => HtmlElement,
       newLabel: Strings => String,
-      pageTitle: Option[(C, P) => Strings => String] = None
+      pageTitle: Option[(C, P) => Strings => String] = None,
+      applyPreset: (C, C) => C = (_: C, preset: C) => preset
   ):
     /** The title of page `p`. */
     def pageTitleOf(c: C, p: P): Strings => String = pageTitle.fold(title(c))(_(c, p))
@@ -371,12 +377,18 @@ object SheetBuilder:
     Components.ghost(s(spec.newLabel), seed.set(Random.nextLong())).amend(dataAttr("testid") := spec.testId("new"))
 
   /** The presets row. A preset is active only while the recipe is equal to
-    * it; after a change in the form, no preset is active. */
+    * it (after `applyPreset`); after a change in the form, no preset is
+    * active. */
   private def presetPills[C](spec: Spec[C, ?], config: Var[C]): HtmlElement =
     div(
       cls := "sb-presets",
       span(cls := "sb-form__label", child.text <-- s(_.printable.startFrom)),
-      pills(spec.testId("preset"), config.signal, spec.presets.map(pr => (pr.config, pr.presetId, s(pr.name))), config.set)
+      pills[Option[String]](
+        spec.testId("preset"),
+        config.signal.map(c => spec.presets.find(pr => spec.applyPreset(c, pr.config) == c).map(_.presetId)),
+        spec.presets.map(pr => (Some(pr.presetId), pr.presetId, s(pr.name))),
+        id => spec.presets.find(pr => id.contains(pr.presetId)).foreach(pr => config.update(c => spec.applyPreset(c, pr.config)))
+      )
     )
 
   // ---------- form blocks ----------

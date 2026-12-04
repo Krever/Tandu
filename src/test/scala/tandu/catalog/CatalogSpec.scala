@@ -48,7 +48,7 @@ class CatalogSpec extends AnyFunSuite:
   }
 
   test("every sheet token decodes to a recipe that encodes back to the same token") {
-    val _ = assert(sheets.size == 31)
+    val _ = assert(sheets.size == 32)
     for (e, s) <- sheets do
       val _ = assert(s.canonical == s.token, e.key)
   }
@@ -67,6 +67,7 @@ class CatalogSpec extends AnyFunSuite:
     val _ = assert(token("letters") == "t~a-.fade.small.cols2")
     val _ = assert(token("dtd-numbers") == "d15.x1")
     val _ = assert(token("dtd-scene") == "d45.scene")
+    val _ = assert(token("memory") == "n12")
     assert(token("maze-hex") == "s13.balanced.off.pp4.hex")
   }
 
@@ -75,7 +76,7 @@ class CatalogSpec extends AnyFunSuite:
     val _ = assert(entry("tic-tac-toe").source.open.isEmpty && entry("gomoku").source.open.isEmpty)
     val _ = assert(entry("math-pyramids").source.open.contains(tandu.Page.Activity("math-practice", List("print", "pyramids.n20"))))
     val _ = assert(entry("paper-lined").source.open.contains(tandu.Page.Tool("paper")))
-    assert(entry("memory").source.open.contains(tandu.Page.Activity("memory", List("print"))))
+    assert(entry("memory").source.open.contains(tandu.Page.Activity("memory", List("print", "n12"))))
   }
 
   test("level tags come from the preset names") {
@@ -84,6 +85,7 @@ class CatalogSpec extends AnyFunSuite:
     val _ = assert(entry("letters").level.isEmpty)
     val _ = assert(entry("dtd-numbers").level.map(_(en)).contains("Easy"))
     val _ = assert(entry("dtd-scene").level.map(_(en)).contains("Hard"))
+    val _ = assert(entry("memory").level.map(_(en)).contains("Medium"))
     assert(entry("snf-count").level.isEmpty)
   }
 
@@ -92,5 +94,80 @@ class CatalogSpec extends AnyFunSuite:
     val _ = assert(groups.map(_._1.id).distinct.size == groups.size)
     for (g, es) <- groups do
       val _ = assert(es.forall(_._2.groupId == g.id), g.id)
-    assert(groups.head._1.id == "letter-tracing" && groups.last._1.id == "paper")
+    val _ = assert(groups.head._1.id == "letter-tracing" && groups.last._1.id == "categories")
+    val ids = groups.map(_._1.id)
+    assert(ids(ids.indexOf("memory") - 1) == "paper")
+  }
+
+  // ---------- kinds and the filter ----------
+
+  test("to play with entries are last, after all worksheets") {
+    val _ = assert(entries.size == 39)
+    val _ = assert(numbered.filter(_._2.kind == Kind.ToPlay).map((n, e) => (n, e.key)) ==
+      Vector(35 -> "memory", 36 -> "tic-tac-toe", 37 -> "gomoku", 38 -> "battleships", 39 -> "categories"))
+    val _ = assert(numbered.take(34).forall(_._2.kind == Kind.Worksheet))
+    assert(numbered(33)._2.key == "paper-squared")
+  }
+
+  test("each group holds one kind") {
+    for (g, es) <- groups do
+      val _ = assert(es.map(_._2.kind).distinct.size == 1, g.id)
+  }
+
+  test("filters keep the numbers") {
+    val _ = assert(groupsOf(Filter.ToPlay).flatMap(_._2).map(_._1) == (35 to 39).toVector)
+    val _ = assert(groupsOf(Filter.Worksheets).flatMap(_._2).map(_._1) == (1 to 34).toVector)
+    val _ = assert(groupsOf(Filter.All).flatMap(_._2) == numbered)
+    // Group names are functions: compare the ids.
+    assert(groupsOf(Filter.All).map((g, es) => (g.id, es)) == groups.map((g, es) => (g.id, es)))
+  }
+
+  test("filter keys; an unknown key gives All") {
+    val _ = assert(Filter.values.map(_.key).toList == List("all", "worksheets", "play"))
+    val _ = assert(Filter.decode("play") == Filter.ToPlay)
+    val _ = assert(Filter.decode("zz") == Filter.All)
+    val _ = assert(Filter.values.toList.map(f => Filter.decode(f.key)) == Filter.values.toList)
+    val _ = assert(Filter.All.shows(Kind.ToPlay) && Filter.All.shows(Kind.Worksheet))
+    assert(!Filter.Worksheets.shows(Kind.ToPlay) && !Filter.ToPlay.shows(Kind.Worksheet))
+  }
+
+  // ---------- the printed catalog ----------
+
+  private def cellsPerPage(ps: Vector[PrintPage]): Vector[Int] = ps.map(_.blocks.map(_.cells.size).sum)
+  private def numbersOf(ps: Vector[PrintPage]): Vector[Int] = ps.flatMap(_.blocks.flatMap(_.cells.map(_._1)))
+
+  test("printed pages under All: the games last, under the heading") {
+    val ps = printPages(Filter.All)
+    val _ = assert(cellsPerPage(ps) == Vector(9, 9, 9, 7, 5))
+    val _ = assert(ps.map(_.title) == Vector(true, false, false, false, false))
+    val _ = assert(numbersOf(ps) == (1 to 39).toVector)
+    val _ = assert(ps.forall(_.blocks.forall(b => b.cells.nonEmpty && b.cells.size <= RowCells)))
+    val headed = ps.flatMap(_.blocks).filter(_.heading)
+    val _ = assert(headed.size == 1)
+    val _ = assert(ps(4).blocks.head.heading)
+    assert(ps(4).blocks.flatMap(_.cells.map(_._1)) == (35 to 39).toVector)
+  }
+
+  test("printed pages under Worksheets and To play with") {
+    val ws = printPages(Filter.Worksheets)
+    val _ = assert(cellsPerPage(ws) == Vector(9, 9, 9, 7))
+    val _ = assert(numbersOf(ws) == (1 to 34).toVector)
+    val _ = assert(!ws.exists(_.blocks.exists(_.heading)))
+    val play = printPages(Filter.ToPlay)
+    val _ = assert(play.size == 1 && play.head.title)
+    val _ = assert(numbersOf(play) == (35 to 39).toVector)
+    assert(!play.head.blocks.exists(_.heading))
+  }
+
+  test("a page holds 3 rows; 2 when it has both the title and the heading") {
+    val row = numbered.take(3)
+    val plain = Vector.fill(4)(Block(heading = false, row))
+    val _ = assert(paginate(plain).map(_.blocks.size) == Vector(3, 1))
+    val headed = Vector(Block(heading = false, row), Block(heading = true, row), Block(heading = false, row), Block(heading = false, row))
+    val ps = paginate(headed)
+    val _ = assert(ps.map(_.blocks.size) == Vector(2, 2))
+    val _ = assert(ps.map(_.title) == Vector(true, false))
+    // On a page without the title, the heading and 2 more rows fit.
+    val later = Vector.fill(3)(Block(heading = false, row)) ++ Vector(Block(heading = true, row)) ++ Vector.fill(2)(Block(heading = false, row))
+    assert(paginate(later).map(_.blocks.size) == Vector(3, 3))
   }

@@ -8,6 +8,10 @@ import { guardConsole, printA4, startPrinting } from "./helpers"
 guardConsole(test, expect)
 
 const N = 39
+// The last worksheet (squared paper); the games ("to play with") come after it.
+const PAPER = 34
+const MEMORY = 35
+const TTT = 36
 const mm = (px: number) => px / (96 / 25.4)
 const english = (page) => page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
 const card = (page, n: number) => page.getByTestId(`cat-card-${n}`)
@@ -34,6 +38,60 @@ test("thumbnails are drawn when they come near the screen", async ({ page }) => 
   await expect(card(page, N).locator(".printable")).toHaveCount(0)
   await card(page, N).scrollIntoViewIfNeeded()
   await expect(card(page, N).locator(".printable")).toHaveCount(1)
+})
+
+// A drawn page gets a mark (a JS property); the same node keeps it.
+const markPage = (page, n: number) => card(page, n).locator(".printable").evaluate((el, v) => { (el as any).__mark = v }, n)
+const hasMark = (page, n: number) => card(page, n).locator(".printable").evaluate((el) => (el as any).__mark ?? null)
+
+test("a filter change keeps the drawn pages: they are not made again", async ({ page }) => {
+  await english(page)
+  await page.goto("/print")
+  await expect(card(page, 1).locator(".printable")).toHaveCount(1)
+  await markPage(page, 1)
+  await page.getByTestId("cat-filter-play").click()
+  await expect(card(page, 1)).toBeHidden()
+  await page.getByTestId("cat-filter-worksheets").click()
+  await expect(card(page, 1).locator(".printable")).toBeVisible()
+  expect(await hasMark(page, 1)).toBe(1)
+})
+
+test("back on the print hub, the pages drawn before are used again", async ({ page }) => {
+  await english(page)
+  await page.goto("/print")
+  await expect(card(page, 1).locator(".printable")).toHaveCount(1)
+  await markPage(page, 1)
+  await page.getByTestId("switch-play").click()
+  await expect(page).toHaveURL(/\/play$/)
+  await page.getByTestId("switch-print").click()
+  await expect(card(page, 1).locator(".printable")).toHaveCount(1)
+  expect(await hasMark(page, 1)).toBe(1)
+})
+
+test("thumbnails that come into view together are drawn one at a time, not in one block", async ({ page }) => {
+  await english(page)
+  await page.addInitScript(() => localStorage.setItem("tandu.catalogFilter", "play"))
+  await page.goto("/print")
+  await expect(card(page, MEMORY).locator(".printable")).toHaveCount(1)
+  // For each new page, note the animation frame it came in. Pages that
+  // come in the same frame block the screen together.
+  await page.evaluate(() => {
+    const w = window as any
+    w.__frame = 0
+    const tick = () => { w.__frame++; requestAnimationFrame(tick) }
+    requestAnimationFrame(tick)
+    w.__perFrame = {} as Record<number, number>
+    new MutationObserver((records) => {
+      for (const r of records) for (const nd of Array.from(r.addedNodes))
+        if (nd instanceof Element && nd.matches(".printable")) w.__perFrame[w.__frame] = (w.__perFrame[w.__frame] ?? 0) + 1
+    }).observe(document.querySelector(".cat-body")!, { childList: true, subtree: true })
+  })
+  await page.getByTestId("cat-filter-worksheets").click()
+  await expect(card(page, 3).locator(".printable")).toHaveCount(1, { timeout: 20_000 })
+  const perFrame: Record<string, number> = await page.evaluate(() => (window as any).__perFrame)
+  const counts = Object.values(perFrame)
+  expect(counts.reduce((x, y) => x + y, 0)).toBeGreaterThanOrEqual(3)
+  expect(Math.max(...counts)).toBe(1)
 })
 
 test("a change of the language draws the pages again", async ({ page }) => {
@@ -63,6 +121,66 @@ test("phone width: two cards in a row, no side scroll", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
 })
 
+// ---------- the filter chips ----------
+
+// Hidden groups stay in the page (their pages stay drawn): count the
+// cards that show.
+const shownCards = (page) => page.locator("[data-testid^=cat-card-]:visible")
+const shownNumbers = (page) => shownCards(page).evaluateAll((cs) =>
+  cs.map((c) => Number(c.getAttribute("data-testid")!.replace("cat-card-", ""))))
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
+
+test("three filter chips: To play with shows the 5 games with their own numbers", async ({ page }) => {
+  await english(page)
+  await page.goto("/print")
+  await expect(page.getByTestId("cat-filter-all")).toHaveClass(/is-active/)
+  await expect(page.getByTestId("cat-filter-all")).toHaveText("All")
+  await expect(page.getByTestId("cat-filter-worksheets")).toHaveText("✏️ Worksheets")
+  await expect(page.getByTestId("cat-filter-play")).toHaveText("✂️ To play with")
+  // All: the games are last, under their own heading.
+  expect(await shownNumbers(page)).toEqual(range(1, N))
+  const head = page.getByTestId("cat-play-head")
+  await expect(head).toHaveText("✂️ To play with")
+  const headY = (await head.boundingBox())!.y
+  expect(headY).toBeGreaterThan((await card(page, PAPER).boundingBox())!.y)
+  expect(headY).toBeLessThan((await card(page, MEMORY).boundingBox())!.y)
+
+  await page.getByTestId("cat-filter-play").click()
+  await expect(page.getByTestId("cat-filter-play")).toHaveClass(/is-active/)
+  await expect(page.getByTestId("cat-filter-all")).not.toHaveClass(/is-active/)
+  await expect(shownCards(page)).toHaveCount(5)
+  expect(await shownNumbers(page)).toEqual(range(MEMORY, N))
+  await expect(head).toBeHidden()
+  // The cards keep their Open links.
+  await expect(page.getByTestId(`cat-open-${MEMORY}`)).toHaveAttribute("href", "/activity/memory/print/n12")
+
+  await page.getByTestId("cat-filter-worksheets").click()
+  await expect(shownCards(page)).toHaveCount(PAPER)
+  expect(await shownNumbers(page)).toEqual(range(1, PAPER))
+  await expect(head).toBeHidden()
+
+  await page.getByTestId("cat-filter-all").click()
+  await expect(shownCards(page)).toHaveCount(N)
+  await expect(head).toBeVisible()
+})
+
+test("the filter choice survives a reload", async ({ page }) => {
+  await english(page)
+  await page.goto("/print")
+  await page.getByTestId("cat-filter-play").click()
+  await page.reload()
+  await expect(page.getByTestId("cat-filter-play")).toHaveClass(/is-active/)
+  await expect(shownCards(page)).toHaveCount(5)
+})
+
+test("an unknown stored filter opens All", async ({ page }) => {
+  await english(page)
+  await page.addInitScript(() => localStorage.setItem("tandu.catalogFilter", "zz"))
+  await page.goto("/print")
+  await expect(page.getByTestId("cat-filter-all")).toHaveClass(/is-active/)
+  await expect(page.locator("[data-testid^=cat-card-]")).toHaveCount(N)
+})
+
 // ---------- a tap opens the print page ----------
 
 const books = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("tandu.workbook.books") ?? "[]"))
@@ -80,8 +198,8 @@ test("each card is a link to its print page, with an Open sign", async ({ page }
   await page.goto("/print")
   await expect(page.getByTestId("cat-open-21")).toHaveAttribute("href", "/activity/math-practice/print/pyramids.n20")
   await expect(page.getByTestId("cat-open-21")).toContainText("Open")
-  await expect(page.getByTestId("cat-open-32")).toHaveAttribute("href", "/activity/memory/print")
-  await expect(page.getByTestId(`cat-open-${N}`)).toHaveAttribute("href", "/tool/paper")
+  await expect(page.getByTestId(`cat-open-${MEMORY}`)).toHaveAttribute("href", "/activity/memory/print/n12")
+  await expect(page.getByTestId(`cat-open-${PAPER}`)).toHaveAttribute("href", "/tool/paper")
   await expect(card(page, 21).locator(".cat-thumb")).toHaveCSS("cursor", "pointer")
   // The keyboard: Enter on the focused link opens the page.
   await page.getByTestId("cat-open-21").focus()
@@ -92,12 +210,12 @@ test("each card is a link to its print page, with an Open sign", async ({ page }
 test("Tic-tac-toe has no print page: no link, only Add to workbook", async ({ page }) => {
   await english(page)
   await page.goto("/print")
-  await expect(page.getByTestId("cat-open-33")).toHaveCount(0)
-  await expect(card(page, 33).locator("a")).toHaveCount(0)
-  await expect(page.getByTestId("cat-add-33")).toBeVisible()
+  await expect(page.getByTestId(`cat-open-${TTT}`)).toHaveCount(0)
+  await expect(card(page, TTT).locator("a")).toHaveCount(0)
+  await expect(page.getByTestId(`cat-add-${TTT}`)).toBeVisible()
   // Memory has a print page but no workbook row.
-  await expect(page.getByTestId("cat-open-32")).toBeVisible()
-  await expect(page.getByTestId("cat-add-32")).toHaveCount(0)
+  await expect(page.getByTestId(`cat-open-${MEMORY}`)).toBeVisible()
+  await expect(page.getByTestId(`cat-add-${MEMORY}`)).toHaveCount(0)
 })
 
 test("Add to workbook: a saved book gets the row, and the note links to it", async ({ page }) => {
@@ -169,35 +287,76 @@ test("a printed cell names the activity and the kind of page", async ({ page }) 
   const all = await Promise.all(Array.from({ length: await cells.count() }, (_, i) => label(i)))
   expect(all.some(([a, k]) => a.endsWith("Maze") && k.startsWith("Circle"))).toBe(true)
   // No repeat when the page has the activity's own name.
-  const memory = all.find(([a]) => a.endsWith("Memory"))!
-  expect(memory[1]).toBe("")
+  const battleships = all.find(([a]) => a.endsWith("Battleships"))!
+  expect(battleships[1]).toBe("")
 })
 
-test("printing gives 9 examples per A4 page, and every page fits", async ({ page }) => {
+/** The printed pages: the cell numbers on each page. */
+const printedNumbers = (page) => page.locator(".print-only .cat-print-page").evaluateAll((ps) =>
+  ps.map((p) => Array.from(p.querySelectorAll(".cat-cell .cat-num")).map((n) => Number(n.textContent))))
+
+/** Every printed page fits the A4 page inside the margins. */
+async function pagesFit(page, n: number) {
+  const pages = page.locator(".print-only .cat-print-page")
+  await expect(pages).toHaveCount(n)
+  await printA4(page)
+  for (let i = 0; i < n; i++) {
+    const box = (await pages.nth(i).boundingBox())!
+    expect(mm(box.height)).toBeLessThanOrEqual(277)
+    expect(mm(box.width)).toBeLessThanOrEqual(190.5)
+  }
+  // The real print: no empty page and no cell cut across pages.
+  const pdf = (await page.pdf({ format: "A4" })).toString("latin1")
+  expect(pdf.match(/\/Type\s*\/Page[^s]/g)?.length).toBe(n)
+}
+
+test("printing under All: 9 examples per page, the games last under their heading, every page fits", async ({ page }) => {
   await english(page)
   await page.goto("/print")
   await page.getByTestId("cat-print").click()
   const pages = page.locator(".print-only .cat-print-page")
   await expect(pages).toHaveCount(5)
-  await printA4(page)
-  const cells = []
-  for (let i = 0; i < 5; i++) cells.push(await pages.nth(i).locator(".cat-cell").count())
-  expect(cells).toEqual([9, 9, 9, 9, 3])
+  const printed = await printedNumbers(page)
+  expect(printed.map((p) => p.length)).toEqual([9, 9, 9, 7, 5])
+  expect(printed.flat()).toEqual(range(1, N))
   await expect(page.locator(".print-only .cat-cell .printable")).toHaveCount(N)
-  const numbers = await page.locator(".print-only .cat-cell .cat-num").allTextContents()
-  expect(numbers).toEqual(Array.from({ length: N }, (_, i) => `${i + 1}`))
   await expect(page.locator(".print-only .cat-print__title")).toHaveCount(1)
   await expect(pages.first().locator(".cat-print__title")).toHaveText("What would you like to print?")
   await expect(pages.first().locator(".cat-cell__name").first()).toContainText("Small letters")
-  for (let i = 0; i < 5; i++) {
-    const box = (await pages.nth(i).boundingBox())!
-    expect(mm(box.height)).toBeLessThanOrEqual(277)
-    expect(mm(box.width)).toBeLessThanOrEqual(190.5)
-  }
+  // The heading is on paper too, once, before the first game.
+  const head = page.getByTestId("cat-print-play-head")
+  await expect(head).toHaveCount(1)
+  await expect(pages.nth(4).getByTestId("cat-print-play-head")).toHaveText("✂️ To play with")
+  await printA4(page)
   for (const id of ["cat-print", "cat-card-1"]) await expect(page.getByTestId(id)).toBeHidden()
-  // The real print: five A4 pages, no empty page and no cell cut across pages.
-  const pdf = (await page.pdf({ format: "A4" })).toString("latin1")
-  expect(pdf.match(/\/Type\s*\/Page[^s]/g)?.length).toBe(5)
+  const headY = (await head.boundingBox())!.y
+  const firstGame = page.locator(".print-only .cat-cell").filter({ has: page.locator(".cat-num", { hasText: new RegExp(`^${MEMORY}$`) }) })
+  expect(headY).toBeLessThan((await firstGame.boundingBox())!.y)
+  // Last: the PDF print ends the print (afterprint) and removes the pages.
+  await pagesFit(page, 5)
+})
+
+test("printing under To play with: only the games, on one page", async ({ page }) => {
+  await english(page)
+  await page.goto("/print")
+  await page.getByTestId("cat-filter-play").click()
+  await page.getByTestId("cat-print").click()
+  expect(await printedNumbers(page)).toEqual([range(MEMORY, N)])
+  await expect(page.locator(".print-only .cat-print__title")).toHaveCount(1)
+  await expect(page.getByTestId("cat-print-play-head")).toHaveCount(0)
+  await pagesFit(page, 1)
+})
+
+test("printing under Worksheets: 34 examples on 4 pages", async ({ page }) => {
+  await english(page)
+  await page.goto("/print")
+  await page.getByTestId("cat-filter-worksheets").click()
+  await page.getByTestId("cat-print").click()
+  const printed = await printedNumbers(page)
+  expect(printed.map((p) => p.length)).toEqual([9, 9, 9, 7])
+  expect(printed.flat()).toEqual(range(1, PAPER))
+  await expect(page.getByTestId("cat-print-play-head")).toHaveCount(0)
+  await pagesFit(page, 4)
 })
 
 test("the catalog is the same after a reload", async ({ page }) => {
@@ -325,8 +484,8 @@ test("no thumbnail runs past its page, on the screen and on paper", async ({ pag
 test("paper fits a narrower frame and keeps 10 mm lines and 5 mm squares", async ({ page }) => {
   await english(page)
   await page.goto("/print")
-  await card(page, N).scrollIntoViewIfNeeded()
-  const squared = card(page, N).locator(".wbk-paper--squared")
+  await card(page, PAPER).scrollIntoViewIfNeeded()
+  const squared = card(page, PAPER).locator(".wbk-paper--squared")
   await expect(squared).toBeVisible()
   // A frame 120 mm wide.
   await squared.evaluate((el) => { (el.parentElement as HTMLElement).style.width = "120mm" })

@@ -3,7 +3,7 @@ package tandu.activities
 import com.raquo.laminar.api.L.*
 import tandu.{AppState, Page, Routing}
 import tandu.i18n.Strings
-import tandu.ui.{Components, Mode, ModeChooser, Pictures, Printable, RulesCard}
+import tandu.ui.{Components, Mode, ModeChooser, RulesCard, SheetBuilder}
 import tandu.ui.Components.s
 
 import scala.scalajs.js
@@ -18,7 +18,8 @@ object Memory extends Activity:
   val glyph: String = "◉"
   val tint: String = "teal"
 
-  private val Emojis: Vector[String] = Vector(
+  /** The pictures of the cards, in the app and on paper. */
+  val Emojis: Vector[String] = Vector(
     "🐶", "🐱", "🦊", "🐻", "🐼", "🐯", "🦁", "🐮",
     "🐷", "🐸", "🐵", "🐔", "🐧", "🐦", "🦉", "🦄",
     "🐝", "🐞", "🦋", "🐢", "🐠", "🐬", "🐳", "🦀",
@@ -94,30 +95,7 @@ object Memory extends Activity:
     ))
 
   private def renderOffline(): HtmlElement =
-    div(
-      cls := "stack-lg",
-      div(
-        cls := "no-print",
-        RulesCard.render(List(RulesCard.fromRules(_.offline.memory.rules)))
-      ),
-      Pictures.bwToggle(),
-      Printable.printButton(),
-      div(cls := "print-only", printableSheet())
-    )
-
-  private def printableSheet(): HtmlElement =
-    Printable.render(title = _.offline.memory.printTitle, body = printSheetBody())
-
-  /** The card sheet without the printable frame (the print catalog shows
-    * it too). */
-  def printSheetBody(): HtmlElement =
-    // Pairs sit next to each other on the sheet; the parent shuffles after cutting.
-    val pairs = 24
-    val deck  = Emojis.take(pairs).flatMap(e => List(e, e))
-    div(
-      cls := "mem-print-sheet",
-      deck.map(emoji => div(cls := "mem-print-card", emoji))
-    )
+    SheetBuilder.printPage(MemorySheet.sheetSpec, id, RulesCard.render(List(RulesCard.fromRules(_.offline.memory.rules))))
 
   private def renderPlay(): HtmlElement =
     ModeChooser.render(

@@ -4,16 +4,18 @@ import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import tandu.{AppState, Page, Routing, Storage}
 import tandu.catalog.Catalog
-import tandu.catalog.Catalog.{Entry, Group}
-import tandu.ui.{Components, Pictures, Printable}
+import tandu.catalog.Catalog.{Entry, Filter, Group, Kind}
+import tandu.ui.{Components, Pictures, Printable, SheetBuilder}
 import tandu.ui.Components.s
 import tandu.workbook.Workbook
+import tandu.i18n.Lang
 import tandu.workbook.Workbook.{Codec, Recipe, Row}
 
 
-/** The print catalog page: the examples in groups, each with its number.
-  * A tap on an example opens its print page; a small button under it adds
-  * it to a workbook. The numbers are the same on the screen and on paper. */
+/** The print catalog page: the filter chips, then the examples in groups,
+  * each with its number. A tap on an example opens its print page; a small
+  * button under it adds it to a workbook. The numbers are the same on the
+  * screen and on paper, with each filter. */
 object CatalogPage:
 
   /** A thumbnail is drawn when it comes this near the screen. */
@@ -27,6 +29,12 @@ object CatalogPage:
     // The print copies exist only while printing, so the screen page
     // stays light.
     val printing = Var(false)
+    // The filter chip; it is kept for the next visit.
+    val filter = Var(Storage.loadCatalogFilter().fold(Filter.All)(Filter.decode))
+    // The group sections are made once and stay in the page: a change of
+    // the filter only shows or hides them, so their drawn pages stay.
+    val sections = Catalog.groups.map((g, es) => (g, es.head._2.kind, group(g, es, e => adding.set(Some(e)))))
+    val playHead = kindHead(dataAttr("testid") := "cat-play-head", cls := "cat-kind-head no-print")
     sectionTag(
       cls := "stack-lg cat-body",
       // Ctrl+P and the browser menu print too, not only the button.
@@ -47,15 +55,39 @@ object CatalogPage:
         }).amend(dataAttr("testid") := "cat-print"),
         Pictures.bwToggle()
       ),
-      Catalog.groups.map((g, es) => group(g, es, e => adding.set(Some(e)))),
+      div(
+        cls := "cat-filter no-print",
+        SheetBuilder.pills(
+          "cat-filter",
+          filter.signal,
+          List(
+            (Filter.All, Filter.All.key, s(_.catalog.filterAll)),
+            (Filter.Worksheets, Filter.Worksheets.key, s(str => s"✏️ ${str.catalog.worksheets}")),
+            (Filter.ToPlay, Filter.ToPlay.key, s(str => s"✂️ ${str.catalog.toPlay}"))
+          ),
+          f => { filter.set(f); Storage.saveCatalogFilter(f.key) }
+        )
+      ),
+      // Under All, the pages to play with have their own heading above
+      // their groups (the games are the last groups).
+      sections.flatMap { (_, kind, el) =>
+        val shown = el.amend(display <-- filter.signal.map(f => if f.shows(kind) then "" else "none"))
+        if sections.find(_._2 == Kind.ToPlay).exists(_._3 eq el) then
+          Vector(playHead.amend(display <-- filter.signal.map(f => if f == Filter.All then "" else "none")), shown)
+        else Vector(shown)
+      },
       child <-- adding.signal.map(_.fold(emptyNode)(e => addSheet(e, () => adding.set(None)))),
       div(
         cls := "print-only",
         // Distinct: the beforeprint of the Print button's own dialog sets
         // true again, and must not build the pages again.
-        children <-- printing.signal.distinct.map(on => if on then printPages() else Nil)
+        children <-- printing.signal.distinct.map(on => if on then printPages(filter.now()) else Nil)
       )
     )
+
+  /** The heading of the pages to play with, on the screen and on paper. */
+  private def kindHead(mods: Modifier[HtmlElement]*): HtmlElement =
+    h2(mods, child.text <-- s(str => s"✂️ ${str.catalog.toPlay}"))
 
   private def group(g: Group, entries: Vector[(Int, Entry)], add: Entry => Unit): HtmlElement =
     sectionTag(
@@ -117,21 +149,51 @@ object CatalogPage:
       when(opens)(span(cls := "cat-card__go", child.text <-- s(str => s"${str.catalog.open} ›")))
     )
 
-  /** The scaled-down page. With `lazyDraw`, the page is
-    * made only when the thumbnail comes near the screen. The page is made
-    * again when the app language changes. */
+  /** The scaled-down page. With `lazyDraw`, the page is made only when
+    * the thumbnail comes near the screen, through [[DrawQueue]], and is
+    * kept in [[drawnPages]]. The page is made again when the app language
+    * changes. */
   private def thumb(e: Entry, lazyDraw: Boolean): HtmlElement =
-    val drawn = Var(!lazyDraw)
+    val drawn = Var(!lazyDraw || drawnPages.contains((e.key, AppState.lang.now())))
     div(
       cls := "cat-thumb",
       div(
         cls := "cat-thumb__page",
         child <-- drawn.signal.combineWith(AppState.lang.signal.distinct).map { (on, lang) =>
-          if on then e.page(lang) else emptyNode
+          if !on then emptyNode
+          else if lazyDraw then drawnPages.getOrElseUpdate((e.key, lang), e.page(lang))
+          else e.page(lang)
         }
       ),
-      if lazyDraw then whenNear(() => drawn.set(true)) else emptyMod
+      if lazyDraw then whenNear(() => DrawQueue.add(() => drawn.set(true))) else emptyMod
     )
+
+  /** The screen thumbnail pages that were made, by entry key and language.
+    * A page is made once in a visit of the app: a filter change or a
+    * return to the print hub shows the same element again. Only screen
+    * thumbnails use it; one element is in one place at a time. */
+  private val drawnPages = scala.collection.mutable.Map.empty[(String, Lang), HtmlElement]
+
+  /** Draws thumbnails one at a time, one in each animation frame, so that
+    * many thumbnails that come into view together (after a filter change
+    * or a fast scroll) do not stop the screen for the sum of their times. */
+  private object DrawQueue:
+    private val waiting = scala.collection.mutable.Queue.empty[() => Unit]
+    private var running = false
+
+    def add(draw: () => Unit): Unit =
+      waiting.enqueue(draw)
+      if !running then
+        running = true
+        next()
+
+    private def next(): Unit =
+      val _ = dom.window.requestAnimationFrame { _ =>
+        if waiting.isEmpty then running = false
+        else
+          waiting.dequeue()()
+          next()
+      }
 
   /** Run `draw` once, when the element comes within [[DrawMargin]] of the
     * screen. */
@@ -154,51 +216,54 @@ object CatalogPage:
 
   // ---------- print ----------
 
-  /** The examples on each printed page. */
-  private val PerPage = 9
-
   private val groupOf: Map[Int, Group] =
     Catalog.groups.flatMap((g, es) => es.map((n, _) => n -> g)).toMap
 
-  /** The printed catalog: A4 pages of 3 × 3 cells, the title on the first
-    * page. A cell reads on its own: number, page, glyph, name and level. */
-  private def printPages(): Vector[HtmlElement] =
-    Catalog.numbered.grouped(PerPage).zipWithIndex.map { (chunk, i) =>
+  /** The printed catalog with filter `f` (see [[Catalog.printPages]]): A4
+    * pages of rows of 3 cells, the title on the first page, and under All
+    * the heading of the pages to play with. A cell reads on its own:
+    * number, page, glyph, name and level. */
+  private def printPages(f: Filter): Vector[HtmlElement] =
+    Catalog.printPages(f).map { pg =>
       div(
         cls := "cat-print-page",
-        when(i == 0)(h1(cls := "cat-print__title", child.text <-- s(_.catalog.printTitle))),
+        when(pg.title)(h1(cls := "cat-print__title", child.text <-- s(_.catalog.printTitle))),
+        pg.blocks.map { b =>
+          div(
+            cls := "cat-print-block",
+            when(b.heading)(kindHead(cls := "cat-print__kind", dataAttr("testid") := "cat-print-play-head")),
+            div(cls := "cat-print-grid", b.cells.map(printCell))
+          )
+        }
+      )
+    }
+
+  private def printCell(n: Int, e: Entry): HtmlElement =
+    div(
+      cls := "cat-cell",
+      thumb(e, lazyDraw = false),
+      div(
+        cls := "cat-cell__name",
+        number(n),
+        // On paper there is no group header. Thus the cell gives the
+        // activity on line 1 and the kind of page and level on line 2.
+        // The kind is not repeated when it is the activity's own name
+        // ("Memory", not "Memory / Memory").
         div(
-          cls := "cat-print-grid",
-          chunk.map { (n, e) =>
-            div(
-              cls := "cat-cell",
-              thumb(e, lazyDraw = false),
-              div(
-                cls := "cat-cell__name",
-                number(n),
-                // On paper there is no group header. Thus the cell gives the
-                // activity on line 1 and the kind of page and level on line 2.
-                // The kind is not repeated when it is the activity's own name
-                // ("Memory", not "Memory / Memory").
-                div(
-                  cls := "cat-cell__text",
-                  div(
-                    cls := "cat-cell__activity",
-                    span(cls := "cat-cell__glyph", groupOf(n).glyph),
-                    span(child.text <-- s(groupOf(n).name))
-                  ),
-                  div(
-                    cls := "cat-cell__kind",
-                    span(child.text <-- s(st => if e.name(st) == groupOf(n).name(st) then "" else e.name(st))),
-                    e.level.map(l => span(cls := "cat-card__level", child.text <-- s(l)))
-                  )
-                )
-              )
-            )
-          }
+          cls := "cat-cell__text",
+          div(
+            cls := "cat-cell__activity",
+            span(cls := "cat-cell__glyph", groupOf(n).glyph),
+            span(child.text <-- s(groupOf(n).name))
+          ),
+          div(
+            cls := "cat-cell__kind",
+            span(child.text <-- s(st => if e.name(st) == groupOf(n).name(st) then "" else e.name(st))),
+            e.level.map(l => span(cls := "cat-card__level", child.text <-- s(l)))
+          )
         )
       )
-    }.toVector
+    )
 
   // ---------- add to workbook ----------
 

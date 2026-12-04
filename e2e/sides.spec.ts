@@ -290,7 +290,7 @@ test("suggest on the play hub opens an activity whose back goes to play", async 
 
 // ---------- the print hub ----------
 
-test("the print hub: the workbook card first, the catalog, paper at the bottom", async ({ page }) => {
+test("the print hub: the workbook card first, the catalog, paper last among the worksheets", async ({ page }) => {
   await english(page)
   await page.goto("/print")
   await expect(page.locator(".header h1")).toHaveText("Print")
@@ -299,8 +299,10 @@ test("the print hub: the workbook card first, the catalog, paper at the bottom",
   await expect(first).toHaveClass(/workbook-hero/)
   await expect(page.locator(".cat-group").first()).toBeVisible()
   await expect(page.getByTestId("cat-print")).toBeVisible()
-  // The last group is Paper (blank, lined, squared); a card opens the Paper page.
-  const paper = page.locator(".cat-group").last()
+  // Paper (blank, lined, squared) is the last worksheet group, right
+  // before the pages to play with; a card opens the Paper page.
+  const paper = page.locator(".cat-group:has(+ .cat-kind-head)")
+  await expect(page.locator(".cat-group").last().locator(".cat-group__title")).toHaveText("Categories")
   await expect(paper.locator(".cat-group__title")).toHaveText("Paper")
   await expect(paper.locator(".cat-card")).toHaveCount(3)
   await paper.locator(".cat-card__open").first().click()

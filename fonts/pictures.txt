@@ -1,5 +1,5 @@
-# pictures-color.woff2 sha256 0771c53c00ee12bfe58a8cb898800290fba20bf1e9091d177df329a19897b4d5
-# pictures-mono.woff2 sha256 ca4272d1cce3330ada2a50a367d0ec4b1d9a084b44fc28afd82a33930f466d1e
+# pictures-color.woff2 sha256 c1a0225a0787f647e2e609c8ca09b0120c9250968d2ec3e74c650951134a4b7f
+# pictures-mono.woff2 sha256 f07f92c37556dec0034d4df936d4eb42c9e42840115f08fd685da5510a773cd3
 ↔
 ⌚
 ⏰
@@ -25,6 +25,7 @@
 ⛵
 ⛸️
 ⛺
+✂️
 ✈️
 ✍️
 ✏️

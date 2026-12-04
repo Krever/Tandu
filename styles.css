@@ -34,7 +34,7 @@
    are only decoration in the UI (tile icons, button labels) are not in the
    list; they use the emoji font of the device. */
 .wb-picture, .wb-pic-choice, .wbs-pic, .lts-pic,
-.mem-card, .mem-print-card,
+.mem-card, .ms-card,
 .mp-group, .mp-choice-pic, .mps-pics,
 .snf-emoji, .snf-chip__emoji,
 .sudoku-board--4, .sudoku-board--6, .sudoku-pad--emoji,
@@ -1938,13 +1938,25 @@ a.side-switch__opt:focus-visible { outline: 2px solid var(--color-primary); outl
   padding: var(--space-2) 0;
 }
 
-/* Memory printable sheet */
-.mem-print-sheet {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 0;
-  border: 1px solid black;
+/* Memory printable sheet: a deck of square cards on a 245 mm sheet. The
+   card size (mm) and the picture size are set inline (MemorySheet). The
+   grid is centred, so the back page (the grid mirrored left to right) is
+   behind the card page when the sheet is printed on both sides. */
+.ms-page { display: flex; flex-direction: column; align-items: center; width: 100%; height: 245mm; }
+.ms-grid { position: relative; flex: none; }
+.ms-card {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
+.ms-lines, .ms-backs { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ms-lines { pointer-events: none; }
+.ms-lines line { fill: none; stroke-linecap: square; }
+.ms-cuts line { stroke: #888; stroke-width: 0.3; stroke-dasharray: 1.5 1; stroke-linecap: butt; }
+.ms-back-lines line { stroke: #c8c8c8; stroke-width: 0.2; }
+.ms-note { margin: auto 0 0; font-size: 9pt; color: #555; text-align: center; }
 /* Hangman keeper card */
 .hangman-keeper-word {
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
@@ -1973,16 +1985,6 @@ a.side-switch__opt:focus-visible { outline: 2px solid var(--color-primary); outl
 .cg-print-th { background: #eee; font-weight: 700; font-size: 13px; }
 .cg-print-th--cat, .cg-print-td--cat { text-align: left; width: 22%; }
 .cg-print-th--score, .cg-print-td--score { width: 12%; }
-
-.mem-print-card {
-  aspect-ratio: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 32px;
-  border: 1px dashed #888;
-  background: white;
-}
 
 /* Sudoku */
 .sudoku-board {
@@ -4832,10 +4834,17 @@ a.side-switch__opt:focus-visible { outline: 2px solid var(--color-primary); outl
 .cat-added { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; }
 .cat-added p { margin: 0; font-weight: 600; }
 .cat-toolbar { justify-content: center; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
-/* Print catalog on paper: 3 × 3 cells on each A4 page (190 mm × 277 mm
-   inside the margins). A cell is 47 mm × 67 mm of page, then its number
-   and name. */
+/* The filter chips: one is active at a time. */
+.cat-filter { display: flex; justify-content: center; }
+/* The heading of the pages to play with (under the filter All). */
+.cat-kind-head { margin: var(--space-3) 0 0; padding-top: var(--space-3); border-top: 1.5px dashed var(--color-border); font-size: 22px; }
+/* Print catalog on paper: up to 3 rows of 3 cells on each A4 page (190 mm
+   × 277 mm inside the margins). A cell is 47 mm × 67 mm of page, then its
+   number and name. Each row is a block; the heading of the pages to play
+   with sits in the block of their first row. */
 .cat-print-page { display: flex; flex-direction: column; gap: 4mm; max-width: 190mm; }
+.cat-print-block { display: flex; flex-direction: column; gap: 2mm; break-inside: avoid; page-break-inside: avoid; }
+.cat-print__kind { margin: 0; padding-top: 1.5mm; border-top: 0.4mm dashed #888; font-size: 16pt; line-height: 1.2; color: black; }
 .cat-print__title { margin: 0 0 2mm; text-align: center; font-size: 26pt; line-height: 1.1; color: black; }
 .cat-print-grid {
   display: grid;

@@ -12,6 +12,7 @@ object Storage:
   private val KeyClockFormat    = "tandu.clockFormat"
   private val KeyWorkbookBooks  = "tandu.workbook.books"
   private val KeyPrintBw        = "tandu.printBw"
+  private val KeyCatalogFilter  = "tandu.catalogFilter"
 
   def getString(key: String): Option[String] =
     Try(Option(dom.window.localStorage.getItem(key))).toOption.flatten
@@ -60,6 +61,10 @@ object Storage:
 
   def loadPrintBw(): Boolean            = getString(KeyPrintBw).contains("true")
   def savePrintBw(value: Boolean): Unit = setStringQuiet(KeyPrintBw, value.toString)
+
+  /** The filter chip of the print catalog (`Catalog.Filter.key`). */
+  def loadCatalogFilter(): Option[String]    = getString(KeyCatalogFilter)
+  def saveCatalogFilter(key: String): Unit   = setStringQuiet(KeyCatalogFilter, key)
 
   // The saved workbooks, as one JSON blob; the codec lives with the model
   // (workbook.Workbook.Codec), storage just moves an opaque string.

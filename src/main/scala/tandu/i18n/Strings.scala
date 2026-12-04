@@ -214,7 +214,19 @@ object Strings:
   final case class MemoryOff(
       printTitle: String,
       cutHint: String,
-      rules: Rules
+      rules: Rules,
+      form: MemoryForm
+  )
+
+  /** The labels of the Memory sheet form and of the back page. */
+  final case class MemoryForm(
+      pairs: String,
+      backSide: String,
+      newSet: String,
+      /** The title of a back page. */
+      backTitle: String,
+      /** The note at the bottom of a back page. */
+      backNote: String
   )
 
   final case class HangmanOff(
@@ -1048,7 +1060,12 @@ object Strings:
       countCircle: String,
       countWrite: String,
       /** The Dot-to-Dot kind: dots with numbers. */
-      numbers: String
+      numbers: String,
+      /** The filter chips: all pages, worksheets, pages to play with (game
+        * material, also the heading of those pages). */
+      filterAll: String,
+      worksheets: String,
+      toPlay: String
   )
 
   val en: Strings = Strings(
@@ -1308,7 +1325,8 @@ object Strings:
           "Shuffle the cards and lay them face-down in a grid.",
           "Take turns. Flip two cards: keep them if they match and go again; otherwise turn them back over.",
           "The player with the most pairs when the table is empty wins."
-        ))
+        )),
+        form = MemoryForm("Pairs", "Back side", "New set", "Memory — card backs", "Print on both sides, flip on the long edge.")
       ),
       hangman = HangmanOff(
         keeperTitle = "Word for the keeper",
@@ -2008,7 +2026,10 @@ object Strings:
       homeDesc = "Every sheet you can print, on one page — let your child pick.",
       countCircle = "Count and circle",
       countWrite = "Count and write",
-      numbers = "Numbers"
+      numbers = "Numbers",
+      filterAll = "All",
+      worksheets = "Worksheets",
+      toPlay = "To play with"
     )
   )
 
@@ -2269,7 +2290,8 @@ object Strings:
           "Potasujcie karty i ułóżcie zakryte w siatce.",
           "Na zmianę: odkryj dwie karty. Jeśli pasują — zatrzymujesz parę i grasz dalej; jeśli nie — odwracasz z powrotem.",
           "Wygrywa osoba z największą liczbą par, gdy plansza jest pusta."
-        ))
+        )),
+        form = MemoryForm("Pary", "Tył kart", "Nowy zestaw", "Memory — tył kart", "Drukujcie dwustronnie, obracając na dłuższej krawędzi.")
       ),
       hangman = HangmanOff(
         keeperTitle = "Słowo dla trzymającego telefon",
@@ -2969,7 +2991,10 @@ object Strings:
       homeDesc = "Wszystkie karty do druku na jednej stronie — niech dziecko wybierze.",
       countCircle = "Policz i zakreśl",
       countWrite = "Policz i wpisz",
-      numbers = "Liczby"
+      numbers = "Liczby",
+      filterAll = "Wszystko",
+      worksheets = "Karty pracy",
+      toPlay = "Do zabawy"
     )
   )
 
@@ -3230,7 +3255,8 @@ object Strings:
           "Baraja las cartas y colócalas boca abajo en cuadrícula.",
           "Por turnos. Da la vuelta a dos cartas: si son iguales, te las quedas y vuelves a jugar; si no, dales la vuelta.",
           "Gana quien tenga más parejas cuando la mesa quede vacía."
-        ))
+        )),
+        form = MemoryForm("Parejas", "Reverso", "Nuevas cartas", "Memoria — reverso de las cartas", "Imprime a doble cara, volteando por el borde largo.")
       ),
       hangman = HangmanOff(
         keeperTitle = "Palabra para quien tiene el teléfono",
@@ -3930,7 +3956,10 @@ object Strings:
       homeDesc = "Todas las hojas para imprimir en una página: deja que tu hijo elija.",
       countCircle = "Cuenta y rodea",
       countWrite = "Cuenta y escribe",
-      numbers = "Números"
+      numbers = "Números",
+      filterAll = "Todo",
+      worksheets = "Fichas",
+      toPlay = "Para jugar"
     )
   )
 
@@ -4191,7 +4220,8 @@ object Strings:
           "Mélangez les cartes et étalez-les face cachée en grille.",
           "Chacun son tour. Retournez deux cartes : si elles sont identiques, gardez-les et rejouez ; sinon, retournez-les.",
           "Celui qui a le plus de paires quand la table est vide gagne."
-        ))
+        )),
+        form = MemoryForm("Paires", "Dos des cartes", "Nouvelles cartes", "Memory — dos des cartes", "Imprimez en recto verso, retournement sur le bord long.")
       ),
       hangman = HangmanOff(
         keeperTitle = "Mot pour celui qui tient le téléphone",
@@ -4891,7 +4921,10 @@ object Strings:
       homeDesc = "Toutes les fiches à imprimer sur une page : laissez votre enfant choisir.",
       countCircle = "Compte et entoure",
       countWrite = "Compte et écris",
-      numbers = "Nombres"
+      numbers = "Nombres",
+      filterAll = "Tout",
+      worksheets = "Fiches",
+      toPlay = "Pour jouer"
     )
   )
 
@@ -5152,7 +5185,8 @@ object Strings:
           "Karten mischen und verdeckt in einem Raster auslegen.",
           "Reihum: zwei Karten aufdecken. Passen sie, behalten und noch einmal; sonst wieder umdrehen.",
           "Wer am Ende die meisten Paare hat, gewinnt."
-        ))
+        )),
+        form = MemoryForm("Paare", "Rückseite", "Neue Karten", "Memory — Kartenrückseiten", "Beidseitig drucken, an der langen Kante wenden.")
       ),
       hangman = HangmanOff(
         keeperTitle = "Wort für den, der das Handy hält",
@@ -5852,7 +5886,10 @@ object Strings:
       homeDesc = "Alle Blätter zum Drucken auf einer Seite – lass dein Kind wählen.",
       countCircle = "Zählen und einkreisen",
       countWrite = "Zählen und schreiben",
-      numbers = "Zahlen"
+      numbers = "Zahlen",
+      filterAll = "Alle",
+      worksheets = "Arbeitsblätter",
+      toPlay = "Zum Spielen"
     )
   )
 

@@ -6,7 +6,8 @@ import tandu.ui.Components
 import tandu.ui.Components.s
 
 /** The print hub: the workbook card on top, then the print catalog. The
-  * catalog's last group is Paper (blank, lined, squared). */
+  * catalog shows the worksheets first (Paper last among them), then the
+  * pages to play with. */
 object PrintPage:
 
   def render(): HtmlElement =

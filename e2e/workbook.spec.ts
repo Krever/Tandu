@@ -41,8 +41,8 @@ async function createBook(page) {
   await pickPreset(page, "4–5")
 }
 
-test("home banner leads to the books list, empty at first", async ({ page }) => {
-  await page.goto("/")
+test("the print hub's workbook card leads to the books list, empty at first", async ({ page }) => {
+  await page.goto("/print")
   const banner = page.locator(".workbook-hero")
   await expect(banner).toBeVisible()
   await banner.click()

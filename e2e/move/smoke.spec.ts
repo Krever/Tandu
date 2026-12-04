@@ -49,8 +49,8 @@ test("active games: hub lists games and opens a rules card", async ({ page }) =>
 // The kind filter is additive: every kind is shown by default, and tapping a
 // chip toggles it off. Isolating the movement category means deselecting the
 // other three; the movement games should then be the only ones left.
-test("home: narrowing to Move shows only the movement category", async ({ page }) => {
-  await page.goto("/")
+test("play hub: narrowing to Move shows only the movement category", async ({ page }) => {
+  await page.goto("/play")
 
   await page.getByRole("button", { name: /^Games$/ }).click()
   await page.getByRole("button", { name: /^On the go$/ }).click()

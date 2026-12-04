@@ -12,4 +12,6 @@ trait Tool:
 
 object Tools:
   val all: List[Tool] = List(Dice, Timer, Paint, Paper)
+  /** The tools on the play hub. Paper is on the print hub. */
+  val play: List[Tool] = List(Dice, Timer, Paint)
   def byId(id: String): Option[Tool] = all.find(_.id == id)

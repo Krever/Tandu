@@ -19,18 +19,24 @@ object CatalogPage:
   /** A thumbnail is drawn when it comes this near the screen. */
   private val DrawMargin = "400px"
 
-  def render(): HtmlElement =
+  /** The catalog without a page header: the print hub puts it under its
+    * own header and the workbook card. */
+  def body(): HtmlElement =
     // The example that the "Add to workbook" panel is open for.
     val adding: Var[Option[Entry]] = Var(None)
     // The print copies exist only while printing, so the screen page
     // stays light.
     val printing = Var(false)
-    div(
-      cls := "app stack-lg",
+    sectionTag(
+      cls := "stack-lg cat-body",
       // Ctrl+P and the browser menu print too, not only the button.
       windowEvents(_.onBeforePrint) --> (_ => printing.set(true)),
       windowEvents(_.onAfterPrint) --> (_ => printing.set(false)),
-      Components.header(s(_.catalog.title), subtitle = Some(s(_.catalog.intro)), glyph = Some("🗂️"), tint = Some("sky")),
+      div(
+        cls := "cat-head no-print",
+        h2(cls := "h2", child.text <-- s(_.catalog.title)),
+        p(cls := "muted", child.text <-- s(_.catalog.intro))
+      ),
       div(
         cls := "row cat-toolbar no-print",
         Components.primary(s(_.catalog.printCatalog), {

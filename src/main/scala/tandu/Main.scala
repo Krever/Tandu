@@ -2,7 +2,7 @@ package tandu
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
-import tandu.pages.{ActivityPage, CatalogPage, HomePage, ToolPage, WorkbookPage}
+import tandu.pages.{ActivityPage, HomePage, PlayPage, PrintPage, ToolPage, WorkbookPage}
 
 @main def main(): Unit =
   Pwa.init()
@@ -15,6 +15,12 @@ import tandu.pages.{ActivityPage, CatalogPage, HomePage, ToolPage, WorkbookPage}
     .map((p, s) => Routing.title(p, s))
     .foreach(t => dom.document.title = t)(using unsafeWindowOwner)
 
+  // The old catalog address opens the print hub; show its own address.
+  val _ = Routing.router.currentPageSignal.foreach {
+    case Page.Print if dom.window.location.pathname == Routing.LegacyCatalogPath => Routing.replace(Page.Print)
+    case _ => ()
+  }(using unsafeWindowOwner)
+
   val container = dom.document.getElementById("app")
   val app = div(
     // Drop the path before .distinct so navigating within an activity doesn't
@@ -22,6 +28,8 @@ import tandu.pages.{ActivityPage, CatalogPage, HomePage, ToolPage, WorkbookPage}
     child <-- Routing.router.currentPageSignal
       .map {
         case Page.Home            => Page.Home
+        case Page.Play            => Page.Play
+        case Page.Print           => Page.Print
         case Page.Activity(id, _) => Page.Activity(id, Nil)
         case t @ Page.Tool(_)     => t
         // List ↔ editor ↔ shared-import stay within one mount; the page
@@ -29,16 +37,16 @@ import tandu.pages.{ActivityPage, CatalogPage, HomePage, ToolPage, WorkbookPage}
         // sub-choosers).
         case Page.Workbook(_)       => Page.Workbook(None)
         case Page.WorkbookShared(_) => Page.Workbook(None)
-        case Page.Catalog           => Page.Catalog
       }
       .distinct
       .map {
         case Page.Home              => HomePage.render()
+        case Page.Play              => PlayPage.render()
+        case Page.Print             => PrintPage.render()
         case Page.Activity(id, _)   => ActivityPage.render(id)
         case Page.Tool(id)          => ToolPage.render(id)
         case Page.Workbook(_)       => WorkbookPage.render()
         case Page.WorkbookShared(_) => WorkbookPage.render()
-        case Page.Catalog           => CatalogPage.render()
       }
   )
   tandu.ui.Pictures.preload()

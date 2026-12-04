@@ -1,26 +1,32 @@
 package tandu.ui
 
 import com.raquo.laminar.api.L.*
-import tandu.{AppState, Page, Pwa, Routing, Version}
+import tandu.{AppState, Page, Pwa, Routing, Side, Version}
 import tandu.audio.Speech
 import tandu.i18n.{Lang, Strings}
 
 object Components:
 
+  /** The page header: Back, the title (on a hub: the side switch in its
+    * place) and the corner menu. `back` is a signal, because a page that is not
+    * mounted again on a path change (an activity) can change its side. */
   def header(
       title: Signal[String],
-      back: Option[Page] = Some(Page.Home),
+      back: Option[Signal[Page]],
       subtitle: Option[Signal[String]] = None,
       brand: Boolean = false,
       glyph: Option[String] = None,
-      tint: Option[String] = None
+      tint: Option[String] = None,
+      switch: Option[Side] = None
   ): HtmlElement =
     val titleNode: HtmlElement =
       if brand then
         // Home wordmark — fixed "Tandu" across all languages (appTitle is
         // never translated). Italic vermilion 'a' anchors the brand.
         h1(cls := "header__brand", "T", span(cls := "header__accent", "a"), "ndu")
-      else h1(child.text <-- title)
+      // On a hub the switch names the side, so the title is for screen
+      // readers only: a phone has no room for both in some languages.
+      else h1(cls("visually-hidden") := switch.isDefined, child.text <-- title)
     div(
       cls := "header no-print",
       cls("header--brand") := brand,
@@ -28,8 +34,10 @@ object Components:
         case Some(target) =>
           button(
             cls := "btn btn--ghost btn--icon",
+            dataAttr("testid") := "header-back",
+            aria.label <-- s(_.common.back),
             "←",
-            onClick --> (_ => Routing.go(target))
+            onClick(_.sample(target)) --> (Routing.go(_))
           )
         case None => emptyNode
       ,
@@ -40,6 +48,7 @@ object Components:
         glyph.map(g =>
           span(cls := s"header__glyph activity-card--${tint.getOrElse("teal")}", g)
         ),
+        switch.map(sideSwitch),
         div(
           cls := "header__titles",
           titleNode,
@@ -52,6 +61,46 @@ object Components:
       div(
         cls := "header__actions",
         cornerMenu()
+      )
+    )
+
+  /** The modifiers of a link to a page of the app: a real address (a new
+    * tab and the screen reader see it), and a plain click that stays in
+    * the app. A click with a modifier key is the browser's. */
+  def linkTo(page: Page): Modifier[HtmlElement] =
+    Seq(
+      href := Routing.router.relativeUrlForPage(page),
+      onClick.filter(ev => ev.button == 0 && !(ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey)) --> { ev =>
+        ev.preventDefault()
+        Routing.go(page)
+      }
+    )
+
+  /** "Play | Print": one tap to the other hub, for a wrong first tap on
+    * Home. The current side is marked and is not a link target. */
+  def sideSwitch(current: Side): HtmlElement =
+    navTag(
+      cls := "side-switch",
+      aria.label <-- s(_.sides.switchLabel),
+      List(Side.Play -> ((st: Strings) => st.sides.play), Side.Print -> ((st: Strings) => st.sides.print)).map { (side, label) =>
+        val testId = s"switch-${side.toString.toLowerCase}"
+        if side == current then
+          span(cls := "side-switch__opt is-active", aria.current := "page", dataAttr("testid") := testId, child.text <-- s(label))
+        else
+          a(cls := "side-switch__opt", dataAttr("testid") := testId, linkTo(tandu.Sides.hub(side)), child.text <-- s(label))
+      }
+    )
+
+  /** A quiet link to the other side of the same activity ("Also printable
+    * ›", "Also playable ›"), right under the header. */
+  def crossLink(label: Strings => String, target: Page, testId: String): HtmlElement =
+    div(
+      cls := "side-link-row no-print",
+      a(
+        cls := "side-link",
+        dataAttr("testid") := testId,
+        linkTo(target),
+        child.text <-- s(str => s"${label(str)} ›")
       )
     )
 

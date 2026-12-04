@@ -14,7 +14,7 @@ const card = (page, n: number) => page.getByTestId(`cat-card-${n}`)
 
 test("the page shows every entry with its number, and no number chips", async ({ page }) => {
   await english(page)
-  await page.goto("/catalog")
+  await page.goto("/print")
   await expect(page.locator("[data-testid^=cat-card-]")).toHaveCount(N)
   await expect(page.locator(".cat-chips, [data-testid^=cat-chip-]")).toHaveCount(0)
   // The intro tells what a tap does now: it opens the print page.
@@ -29,7 +29,7 @@ test("the page shows every entry with its number, and no number chips", async ({
 
 test("thumbnails are drawn when they come near the screen", async ({ page }) => {
   await english(page)
-  await page.goto("/catalog")
+  await page.goto("/print")
   await expect(card(page, 1).locator(".printable")).toHaveCount(1)
   await expect(card(page, N).locator(".printable")).toHaveCount(0)
   await card(page, N).scrollIntoViewIfNeeded()
@@ -38,7 +38,7 @@ test("thumbnails are drawn when they come near the screen", async ({ page }) => 
 
 test("a change of the language draws the pages again", async ({ page }) => {
   await english(page)
-  await page.goto("/catalog")
+  await page.goto("/print")
   const title = card(page, 1).locator(".printable__title")
   await expect(title).toHaveText("Handwriting — worksheet")
   await card(page, 24).scrollIntoViewIfNeeded()
@@ -54,7 +54,7 @@ test("a change of the language draws the pages again", async ({ page }) => {
 test("phone width: two cards in a row, no side scroll", async ({ page }) => {
   await english(page)
   await page.setViewportSize({ width: 375, height: 800 })
-  await page.goto("/catalog")
+  await page.goto("/print")
   const a = (await card(page, 1).boundingBox())!
   const b = (await card(page, 2).boundingBox())!
   expect(Math.abs(a.y - b.y)).toBeLessThan(2)
@@ -69,7 +69,7 @@ const books = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("tan
 
 test("a tap on a card opens its print page with the recipe", async ({ page }) => {
   await english(page)
-  await page.goto("/catalog")
+  await page.goto("/print")
   await card(page, 21).locator(".cat-thumb").click()
   await expect(page).toHaveURL(/\/activity\/math-practice\/print\/pyramids\.n20$/)
   await expect(page.locator(".sb-zoom")).toHaveCount(0)
@@ -77,7 +77,7 @@ test("a tap on a card opens its print page with the recipe", async ({ page }) =>
 
 test("each card is a link to its print page, with an Open sign", async ({ page }) => {
   await english(page)
-  await page.goto("/catalog")
+  await page.goto("/print")
   await expect(page.getByTestId("cat-open-21")).toHaveAttribute("href", "/activity/math-practice/print/pyramids.n20")
   await expect(page.getByTestId("cat-open-21")).toContainText("Open")
   await expect(page.getByTestId("cat-open-32")).toHaveAttribute("href", "/activity/memory/print")
@@ -91,7 +91,7 @@ test("each card is a link to its print page, with an Open sign", async ({ page }
 
 test("Tic-tac-toe has no print page: no link, only Add to workbook", async ({ page }) => {
   await english(page)
-  await page.goto("/catalog")
+  await page.goto("/print")
   await expect(page.getByTestId("cat-open-33")).toHaveCount(0)
   await expect(card(page, 33).locator("a")).toHaveCount(0)
   await expect(page.getByTestId("cat-add-33")).toBeVisible()
@@ -108,10 +108,10 @@ test("Add to workbook: a saved book gets the row, and the note links to it", asy
         { id: "b1", cover: true, name: "Ola", emoji: "🦊", rows: [{ s: "maze", c: 1, p: "s11.winding.few.pp4" }] },
       ]))
   })
-  await page.goto("/catalog")
+  await page.goto("/print")
   await page.getByTestId("cat-add-8").click()
   // The Add button does not open the print page.
-  await expect(page).toHaveURL(/\/catalog$/)
+  await expect(page).toHaveURL(/\/print$/)
   await expect(page.getByTestId("cat-new-book")).toBeVisible()
   await page.getByTestId("cat-book-b1").click()
   await expect(page.getByTestId("cat-added")).toContainText("Ola")
@@ -126,7 +126,7 @@ test("Add to workbook: a saved book gets the row, and the note links to it", asy
 
 test("Add to workbook: a new book with no saved books; Esc closes the panel", async ({ page }) => {
   await english(page)
-  await page.goto("/catalog")
+  await page.goto("/print")
   await page.getByTestId("cat-add-21").click()
   await expect(page.getByTestId("cat-sheet")).toContainText("Number pyramids")
   await page.keyboard.press("Escape")
@@ -149,7 +149,7 @@ test("Add to workbook: a new book with no saved books; Esc closes the panel", as
 test("black and white: the printed cell icons use the mono picture font", async ({ page }) => {
   await english(page)
   await page.addInitScript(() => localStorage.setItem("tandu.printBw", "true"))
-  await page.goto("/catalog")
+  await page.goto("/print")
   await page.getByTestId("cat-print").click()
   await printA4(page)
   const glyph = page.locator(".print-only .cat-cell__glyph").first()
@@ -158,7 +158,7 @@ test("black and white: the printed cell icons use the mono picture font", async 
 
 test("a printed cell names the activity and the kind of page", async ({ page }) => {
   await english(page)
-  await page.goto("/catalog")
+  await page.goto("/print")
   await page.getByTestId("cat-print").click()
   const cells = page.locator(".print-only .cat-cell")
   const label = async (i: number) => [
@@ -175,7 +175,7 @@ test("a printed cell names the activity and the kind of page", async ({ page }) 
 
 test("printing gives 9 examples per A4 page, and every page fits", async ({ page }) => {
   await english(page)
-  await page.goto("/catalog")
+  await page.goto("/print")
   await page.getByTestId("cat-print").click()
   const pages = page.locator(".print-only .cat-print-page")
   await expect(pages).toHaveCount(5)
@@ -202,7 +202,7 @@ test("printing gives 9 examples per A4 page, and every page fits", async ({ page
 
 test("the catalog is the same after a reload", async ({ page }) => {
   await english(page)
-  await page.goto("/catalog")
+  await page.goto("/print")
   await startPrinting(page)
   const printed = page.locator(".print-only")
   await expect(printed.locator(".cat-cell .printable")).toHaveCount(N)
@@ -215,21 +215,10 @@ test("the catalog is the same after a reload", async ({ page }) => {
 
 // ---------- links ----------
 
-test("the home page and the workbook list link to the catalog", async ({ page }) => {
-  await english(page)
-  await page.goto("/")
-  await page.getByTestId("home-catalog").click()
-  await expect(page).toHaveURL(/\/catalog$/)
-  await expect(page).toHaveTitle("Print catalog — Tandu")
-  await page.goto("/workbook")
-  await page.getByTestId("wbk-catalog").click()
-  await expect(page).toHaveURL(/\/catalog$/)
-})
-
 test("desktop width: three cards in a row", async ({ page }) => {
   await english(page)
   await page.setViewportSize({ width: 1280, height: 900 })
-  await page.goto("/catalog")
+  await page.goto("/print")
   const ys = []
   for (const n of [18, 19, 20, 21]) ys.push((await card(page, n).boundingBox())!.y)
   expect(ys[1]).toBeCloseTo(ys[0], 0)
@@ -241,7 +230,7 @@ test("desktop width: three cards in a row", async ({ page }) => {
 
 test("the print dialog does not build the print pages a second time", async ({ page }) => {
   await english(page)
-  await page.goto("/catalog")
+  await page.goto("/print")
   await page.getByTestId("cat-print").click()
   const first = page.locator(".print-only .cat-print-page").first()
   await expect(first).toBeAttached()
@@ -259,7 +248,7 @@ test("the Dot-to-Dot example is drawn after the picture font, so it is the same 
     await new Promise((r) => setTimeout(r, 1500))
     await route.continue()
   })
-  await page.goto("/catalog", { waitUntil: "commit" })
+  await page.goto("/print", { waitUntil: "commit" })
   const thumb = card(page, 3).locator(".dts-board")
   await expect(thumb).toHaveCount(1, { timeout: 20_000 })
   // The picture and the dot places (the image layer has a data URL that can differ in bytes).
@@ -275,7 +264,7 @@ test("the Dot-to-Dot example is drawn after the picture font, so it is the same 
 
 test("Dot-to-Dot has numbers and letters", async ({ page }) => {
   await english(page)
-  await page.goto("/catalog")
+  await page.goto("/print")
   await expect(card(page, 3).locator(".cat-card__name")).toHaveText("Numbers")
   await expect(card(page, 4).locator(".cat-card__name")).toHaveText("Letters")
   await expect(card(page, 4).locator(".dts-num").first()).toHaveText("A", { timeout: 20_000 })
@@ -285,7 +274,7 @@ test("Dot-to-Dot has numbers and letters", async ({ page }) => {
 
 test("the number circle does not cover the page, on the screen and on paper", async ({ page }) => {
   await english(page)
-  await page.goto("/catalog")
+  await page.goto("/print")
   const apart = (a, b) => a.x + a.width <= b.x + 0.5 || b.x + b.width <= a.x + 0.5 || a.y + a.height <= b.y + 0.5 || b.y + b.height <= a.y + 0.5
   for (const n of [1, 2]) {
     const num = (await card(page, n).locator(".cat-num").boundingBox())!
@@ -318,7 +307,7 @@ const overflowing = (pages) => pages.evaluateAll((els) =>
 
 test("no thumbnail runs past its page, on the screen and on paper", async ({ page }) => {
   await english(page)
-  await page.goto("/catalog")
+  await page.goto("/print")
   for (let n = 1; n <= N; n++) {
     await card(page, n).scrollIntoViewIfNeeded()
     await expect(card(page, n).locator(".printable")).toHaveCount(1, { timeout: 20_000 })
@@ -332,7 +321,7 @@ test("no thumbnail runs past its page, on the screen and on paper", async ({ pag
 
 test("paper fits a narrower frame and keeps 10 mm lines and 5 mm squares", async ({ page }) => {
   await english(page)
-  await page.goto("/catalog")
+  await page.goto("/print")
   await card(page, N).scrollIntoViewIfNeeded()
   const squared = card(page, N).locator(".wbk-paper--squared")
   await expect(squared).toBeVisible()

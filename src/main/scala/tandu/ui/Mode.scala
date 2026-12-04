@@ -1,7 +1,7 @@
 package tandu.ui
 
 import com.raquo.laminar.api.L.*
-import tandu.{AppState, Page, Routing}
+import tandu.{AppState, Page, Routing, Sides}
 import tandu.i18n.Strings
 
 /** A choice at one level of an activity's URL path. The top level is usually
@@ -38,6 +38,24 @@ object ModeChooser:
       heading
     )
 
+  /** The modes that the chooser shows as tiles: never a print mode (the
+    * print side opens a print page by its URL). When only print modes are
+    * there, they stay, so that the activity is not empty. */
+  def shown(modes: List[Mode]): List[Mode] =
+    modes.filterNot(m => Sides.isPrintMode(m.id)) match
+      case Nil  => modes
+      case play => play
+
+  /** The mode to open for the path segment at this level. A segment that
+    * names a mode opens it (also a print mode). With no segment, or with a
+    * segment that names no mode, the single shown mode opens; with several
+    * shown modes the result is None, and the chooser shows. */
+  def resolve(modes: List[Mode], segment: Option[String]): Option[Mode] =
+    segment.flatMap(id => modes.find(_.id == id)).orElse:
+      shown(modes) match
+        case single :: Nil => Some(single)
+        case _             => None
+
   /** Generic core. `pageOf` builds the page to push when a mode is selected;
     * `currentPath` reflects the URL's path segments for this activity. With a
     * single mode the chooser collapses to the body. */
@@ -52,12 +70,15 @@ object ModeChooser:
       case Nil           => div(cls := "card", "No options available.")
       case single :: Nil => bodyOnly(single)
       case _ =>
+        // Distinct by mode: the path with no mode and the path that names
+        // the single way to play show the same body, so a step deeper (a
+        // nested chooser) does not draw the body again.
         val current: Signal[Option[Mode]] =
-          currentPath.map(p => p.lift(prefix.length).flatMap(s => modes.find(_.id == s))).distinct
+          currentPath.map(p => resolve(modes, p.lift(prefix.length))).distinct
         div(
           cls := "stack-lg",
           child <-- current.map {
-            case None    => chooser(modes, pageOf, prefix, heading)
+            case None    => chooser(shown(modes), pageOf, prefix, heading)
             case Some(m) => bodyOnly(m)
           }
         )

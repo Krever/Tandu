@@ -5,6 +5,7 @@ final case class Strings(
     tagline: String,
     common: Strings.Common,
     home: Strings.Home,
+    sides: Strings.Sides,
     filters: Strings.Filters,
     about: Strings.About,
     installHelp: Strings.InstallHelp,
@@ -72,6 +73,23 @@ object Strings:
       tools: String,
       activities: String,
       installApp: String
+  )
+
+  /** The two sides of the app: Home's two cards, the hub titles, the
+    * switch between the hubs and the cross links on an activity page. */
+  final case class Sides(
+      play: String,
+      print: String,
+      /** The line under "Play" on Home. */
+      playDesc: String,
+      /** The line under "Print" on Home. */
+      printDesc: String,
+      /** The link from the play side of an activity to its print page. */
+      alsoPrintable: String,
+      /** The link from a print page to the play side of the activity. */
+      alsoPlayable: String,
+      /** The accessible name of the switch between the hubs. */
+      switchLabel: String
   )
 
   final case class Filters(
@@ -1170,6 +1188,15 @@ object Strings:
       activities = "Activities",
       installApp = "Install app"
     ),
+    sides = Sides(
+      play = "Play",
+      print = "Print",
+      playDesc = "Games and things to do together",
+      printDesc = "Worksheets and workbooks",
+      alsoPrintable = "Also printable",
+      alsoPlayable = "Also playable",
+      switchLabel = "Play or print"
+    ),
     filters = Filters(
       games = "Games",
       move = "Move",
@@ -2112,6 +2139,15 @@ object Strings:
       tools = "Narzędzia",
       activities = "Zabawy",
       installApp = "Zainstaluj aplikację"
+    ),
+    sides = Sides(
+      play = "Zabawa",
+      print = "Wydruki",
+      playDesc = "Gry i zabawy na wspólny czas",
+      printDesc = "Karty pracy i zeszyty ćwiczeń",
+      alsoPrintable = "Też do druku",
+      alsoPlayable = "Też do zabawy",
+      switchLabel = "Zabawa czy wydruki"
     ),
     filters = Filters(
       games = "Gry",
@@ -3056,6 +3092,15 @@ object Strings:
       activities = "Actividades",
       installApp = "Instalar app"
     ),
+    sides = Sides(
+      play = "Jugar",
+      print = "Imprimir",
+      playDesc = "Juegos y cosas para hacer juntos",
+      printDesc = "Fichas y cuadernos",
+      alsoPrintable = "También para imprimir",
+      alsoPlayable = "También para jugar",
+      switchLabel = "Jugar o imprimir"
+    ),
     filters = Filters(
       games = "Juegos",
       move = "Moverse",
@@ -3999,6 +4044,15 @@ object Strings:
       activities = "Activités",
       installApp = "Installer l'app"
     ),
+    sides = Sides(
+      play = "Jouer",
+      print = "Imprimer",
+      playDesc = "Des jeux et des idées à partager",
+      printDesc = "Fiches et cahiers d'activités",
+      alsoPrintable = "Aussi à imprimer",
+      alsoPlayable = "Aussi à jouer",
+      switchLabel = "Jouer ou imprimer"
+    ),
     filters = Filters(
       games = "Jeux",
       move = "Bouger",
@@ -4941,6 +4995,15 @@ object Strings:
       tools = "Werkzeuge",
       activities = "Aktivitäten",
       installApp = "App installieren"
+    ),
+    sides = Sides(
+      play = "Spielen",
+      print = "Drucken",
+      playDesc = "Spiele und Ideen für gemeinsame Zeit",
+      printDesc = "Arbeitsblätter und Hefte",
+      alsoPrintable = "Auch zum Ausdrucken",
+      alsoPlayable = "Auch zum Spielen",
+      switchLabel = "Spielen oder drucken"
     ),
     filters = Filters(
       games = "Spiele",

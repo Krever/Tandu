@@ -9,14 +9,16 @@ import tandu.tools.Tools
 
 enum Page:
   case Home
+  /** The play hub: every activity that has a way to play, and the play tools. */
+  case Play
+  /** The print hub: the workbook, the print catalog and paper. */
+  case Print
   case Activity(id: String, path: List[String] = Nil)
   case Tool(id: String)
   case Workbook(book: Option[String] = None)
   /** A shared workbook recipe arriving as a link; `payload` is the encoded
     * recipe, imported on visit (see WorkbookPage). */
   case WorkbookShared(payload: String)
-  /** The print catalog: every kind of printable page, numbered. */
-  case Catalog
 
 object Routing:
 
@@ -55,8 +57,20 @@ object Routing:
       pattern = root / "workbook" / "shared" / segment[String] / endOfSegments
     )
 
-  private val routeCatalog: Route[Page.Catalog.type, Unit] =
-    Route.staticPartial(Page.Catalog, root / "catalog" / endOfSegments)
+  private val routePlay: Route[Page.Play.type, Unit] =
+    Route.staticPartial(Page.Play, root / "play" / endOfSegments)
+
+  private val routePrint: Route[Page.Print.type, Unit] =
+    Route.staticPartial(Page.Print, root / "print" / endOfSegments)
+
+  /** The old address of the print catalog: it opens the print hub. It comes
+    * after [[routePrint]] in the route list, so the print hub encodes as
+    * /print. Main then replaces /catalog in the address bar. */
+  private val routeCatalogLegacy: Route[Page.Print.type, Unit] =
+    Route.staticPartial(Page.Print, root / "catalog" / endOfSegments)
+
+  /** The path of the old catalog address. */
+  val LegacyCatalogPath: String = "/catalog"
 
   private val routeTool: Route[Page.Tool, String] =
     Route[Page.Tool, String](
@@ -67,18 +81,21 @@ object Routing:
 
   private def serialize(page: Page): String = page match
     case Page.Home               => "h"
+    case Page.Play               => "p"
+    case Page.Print              => "pr"
     case Page.Activity(i, Nil)   => s"a:$i"
     case Page.Activity(i, path)  => s"a:$i/${path.mkString("/")}"
     case Page.Tool(i)            => s"t:$i"
     case Page.Workbook(None)     => "w"
     case Page.Workbook(Some(i))  => s"w:$i"
     case Page.WorkbookShared(p)  => s"ws:$p"
-    case Page.Catalog            => "c"
 
   private def deserialize(s: String): Page =
     if s == "h" then Page.Home
+    else if s == "p" then Page.Play
     else if s == "w" then Page.Workbook(None)
-    else if s == "c" then Page.Catalog
+    // "c" is the history state of the old catalog page.
+    else if s == "pr" || s == "c" then Page.Print
     else if s.startsWith("ws:") then Page.WorkbookShared(s.drop(3))
     else if s.startsWith("w:") then Page.Workbook(Option.when(s.drop(2).nonEmpty)(s.drop(2)))
     else if s.startsWith("a:") then
@@ -90,7 +107,7 @@ object Routing:
     else Page.Home
 
   val router: Router[Page] = new Router[Page](
-    routes = List(routeHome, routeCatalog, routeWorkbookList, routeWorkbookShared, routeWorkbookEditor, routeActivity, routeTool),
+    routes = List(routeHome, routePlay, routePrint, routeCatalogLegacy, routeWorkbookList, routeWorkbookShared, routeWorkbookEditor, routeActivity, routeTool),
     serializePage = serialize,
     deserializePage = deserialize,
     getPageTitle = _ => "Tandu",
@@ -107,10 +124,11 @@ object Routing:
     * reflect the activity/tool the user is on. */
   def title(page: Page, s: Strings): String = page match
     case Page.Home            => s.appTitle
+    case Page.Play            => s"${s.sides.play} — ${s.appTitle}"
+    case Page.Print           => s"${s.sides.print} — ${s.appTitle}"
     case Page.Activity(id, _) =>
       Registry.byId(id).map(a => s"${a.name(s)} — ${s.appTitle}").getOrElse(s.appTitle)
     case Page.Tool(id)        =>
       Tools.byId(id).map(t => s"${t.name(s)} — ${s.appTitle}").getOrElse(s.appTitle)
     case Page.Workbook(_)        => s"${s.workbook.name} — ${s.appTitle}"
     case Page.WorkbookShared(_)  => s"${s.workbook.name} — ${s.appTitle}"
-    case Page.Catalog            => s"${s.catalog.title} — ${s.appTitle}"

@@ -111,7 +111,7 @@ object WorkbookPage:
 
     div(
       cls := "stack-lg",
-      Components.header(s(_.workbook.name), glyph = Some("📖"), tint = Some("sky")),
+      Components.header(s(_.workbook.name), back = Some(Val(Page.Print)), glyph = Some("📖"), tint = Some("sky")),
       sectionTag(
         cls := "stack",
         children <-- books.signal.map { bs =>
@@ -127,7 +127,7 @@ object WorkbookPage:
         Components.primaryBig(s(_.workbook.createBook), createBook()),
         libraryActions(books, importError),
         // Ideas for a book: every kind of page, as examples.
-        Components.tile(s(_.catalog.title), s(_.catalog.homeDesc), Routing.go(Page.Catalog), glyph = "🗂️")
+        Components.tile(s(_.catalog.title), s(_.catalog.homeDesc), Routing.go(Page.Print), glyph = "🗂️")
           .amend(cls := "no-print", dataAttr("testid") := "wbk-catalog")
       ),
       confirmDeleteModal(
@@ -412,7 +412,7 @@ object WorkbookPage:
             recipe.signal.combineWith(AppState.strings).map { (r, str) =>
               if r.name.trim.nonEmpty then r.name.trim else str.workbook.name
             },
-            back = Some(Page.Workbook(None)),
+            back = Some(Val(Page.Workbook(None))),
             glyph = Some("📖"),
             tint = Some("sky")
           ),

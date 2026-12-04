@@ -1,5 +1,5 @@
-# pictures-color.woff2 sha256 7c9b09549489f01138340cc9e581fa5416dbe721b43373cb82773ce87c04f828
-# pictures-mono.woff2 sha256 cfb15c66c4478246ab01c37e1396cf7f90e62e47c55f10d104da804a2f49f01e
+# pictures-color.woff2 sha256 0771c53c00ee12bfe58a8cb898800290fba20bf1e9091d177df329a19897b4d5
+# pictures-mono.woff2 sha256 ca4272d1cce3330ada2a50a367d0ec4b1d9a084b44fc28afd82a33930f466d1e
 ↔
 ⌚
 ⏰
@@ -112,6 +112,7 @@
 🎨
 🎩
 🎯
+🎲
 🎸
 🎺
 🎻

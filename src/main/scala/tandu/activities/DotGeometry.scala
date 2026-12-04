@@ -187,6 +187,8 @@ object DotGeometry:
     case Two   extends Board(112, 3.8, 0.9, 2.4, 5.5)
     case Four  extends Board(86, 3.6, 0.8, 2.2, 5.0)
     case InApp extends Board(100, 3.2, 1.4, 2.6, 4.3)
+    /** The scene board: view units are mm (see [[DotScene]]). */
+    case Scene extends Board(100, 3.8, 0.9, 2.4, 5.0)
 
     /** mm on paper for one view unit. */
     def mm: Double = squareMm / View
@@ -208,15 +210,10 @@ object DotGeometry:
     * gives for SVG text), in em. */
   private val BoxEm = 1.27
 
-  /** Advance widths of Outfit 600, in em (measured in the browser). A
-    * character that is not in the table counts as wide. */
+  /** Advance widths of the digits in Outfit 600, in em (measured in the
+    * browser). A character that is not in the table counts as wide. */
   private val advance: Map[Char, Double] =
-    val digits = "0123456789".zip(List(0.66, 0.37, 0.56, 0.55, 0.61, 0.56, 0.57, 0.53, 0.56, 0.57))
-    val upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".zip(List(
-      0.72, 0.64, 0.69, 0.75, 0.61, 0.58, 0.78, 0.73, 0.28, 0.52, 0.69, 0.56, 0.85,
-      0.73, 0.80, 0.62, 0.82, 0.64, 0.57, 0.63, 0.70, 0.71, 1.00, 0.71, 0.68, 0.60))
-    val accented = "ĄĆĘŁŃÓŚŹŻÄÖÜÑ".zip(List(0.72, 0.70, 0.61, 0.56, 0.73, 0.80, 0.62, 0.63, 0.63, 0.72, 0.80, 0.70, 0.73))
-    (digits ++ upper ++ accented).toMap
+    "0123456789".zip(List(0.66, 0.37, 0.56, 0.55, 0.61, 0.56, 0.57, 0.53, 0.56, 0.57)).toMap
 
   /** Half width and half height of the text box of a label, in view units.
     * The width has 3% extra for small font differences. */
@@ -261,37 +258,55 @@ object DotGeometry:
 
   def isClear(c: Clarity): Boolean = c.other >= ClearRatio * c.own - 1e-9 && c.other - c.own >= ClearGapMm - 1e-9
 
-  def clarity(dots: Vector[Dot], i: Int, board: Board): Clarity =
-    val d = dots(i)
+  def clarity(dots: Vector[Dot], i: Int, board: Board): Clarity = clarityOf(dots, i, board)
+
+  /** The clarity of label `i` of a flat list of dots (the dots of all
+    * pictures). */
+  private def clarityOf(all: IndexedSeq[Dot], i: Int, board: Board): Clarity =
+    val d = all(i)
     val own = boxDist(d.x, d.y, d.lx, d.ly, d.hw, d.hh)
     var other = Double.MaxValue
     var j = 0
-    while j < dots.length do
-      if j != i then other = math.min(other, boxDist(dots(j).x, dots(j).y, d.lx, d.ly, d.hw, d.hh))
+    while j < all.length do
+      if j != i then other = math.min(other, boxDist(all(j).x, all(j).y, d.lx, d.ly, d.hw, d.hh))
       j += 1
     Clarity(own * board.mm, other * board.mm)
 
-  /** The space that a label keeps clear around dot `j`: the dot mark, or
-    * the start ring for dot 0, plus the margin. */
-  private def clearR(j: Int, board: Board): Double = (if j == 0 then board.ringR else board.dotR) + board.margin
+  /** The space that a label keeps clear around a dot: the dot mark, or the
+    * start ring for the first dot of a picture, plus the margin. */
+  private def clearR(first: Boolean, board: Board): Double = (if first then board.ringR else board.dotR) + board.margin
 
   /** The space between two label boxes. */
   private def labelsMeet(a: Dot, b: Dot, board: Board): Boolean =
     math.abs(a.lx - b.lx) < a.hw + b.hw + board.margin && math.abs(a.ly - b.ly) < a.hh + b.hh + board.margin
 
+  /** The board area in view units: a square of [[View]] units for one
+    * puzzle, or the scene board. */
+  final case class Bounds(w: Double, h: Double)
+  val Square: Bounds = Bounds(View, View)
+
   /** The indices of the labels that break the rule: not clear, on a dot
     * mark or the start ring, on another label, or out of the board. */
   def unclear(dots: Vector[Dot], board: Board): Vector[Int] =
-    dots.indices.filter { i =>
-      val d = dots(i)
-      !isClear(clarity(dots, i, board)) ||
-      offBoard(d.lx, d.ly, d.hw, d.hh) ||
-      dots.indices.exists(j => boxDist(dots(j).x, dots(j).y, d.lx, d.ly, d.hw, d.hh) < clearR(j, board) - 1e-6) ||
-      dots.indices.exists(j => j != i && labelsMeet(d, dots(j), board))
-    }.toVector
+    unclearAll(Vector(dots), board, Square).map(_._2)
 
-  private def offBoard(cx: Double, cy: Double, hw: Double, hh: Double): Boolean =
-    cx - hw < 0.5 || cx + hw > View - 0.5 || cy - hh < 0.5 || cy + hh > View - 0.5
+  /** [[unclear]] for several pictures on one board: (picture, dot) of
+    * each label that breaks the rule. A label must be clear against the
+    * dots of all pictures. */
+  def unclearAll(pics: Vector[Vector[Dot]], board: Board, bounds: Bounds): Vector[(Int, Int)] =
+    val all = pics.flatten
+    val first = pics.flatMap(p => p.indices.map(_ == 0))
+    val where = pics.zipWithIndex.flatMap((p, k) => p.indices.map(i => (k, i)))
+    all.indices.filter { i =>
+      val d = all(i)
+      !isClear(clarityOf(all, i, board)) ||
+      offBoard(d.lx, d.ly, d.hw, d.hh, bounds) ||
+      all.indices.exists(j => boxDist(all(j).x, all(j).y, d.lx, d.ly, d.hw, d.hh) < clearR(first(j), board) - 1e-6) ||
+      all.indices.exists(j => j != i && labelsMeet(d, all(j), board))
+    }.map(where).toVector
+
+  private def offBoard(cx: Double, cy: Double, hw: Double, hh: Double, bounds: Bounds): Boolean =
+    cx - hw < 0.5 || cx + hw > bounds.w - 0.5 || cy - hh < 0.5 || cy + hh > bounds.h - 0.5
 
   // ---------- label placement ----------
 
@@ -302,7 +317,7 @@ object DotGeometry:
   private val CostCollision = 1000.0 // unclear, on a dot or on another label
   private val CostOffBoard  = 10 * CostCollision
   private val CostOnLine    = 40.0   // on a line that the child draws
-  private val CostInside    = 30.0   // inside the shape, where the detail lines are
+  private val CostInside    = 30.0   // inside a shape, where the detail lines are
   private val CostFarther   = 3.0    // for each step away from the dot
   private val CostOffAxis   = 3.0    // turned away from the outward direction
 
@@ -337,19 +352,32 @@ object DotGeometry:
       side += 1
     ok
 
-  /** Give each dot of the closed outline `pts` its label `texts(i)`. A
-    * label must be clear (see [[unclear]]); it also stays off the lines of
-    * the shape, outside the shape and near its dot, in this order.
+  /** Give each dot of the closed outline `pts` its label `texts(i)`, on a
+    * board of one puzzle. See [[placeAll]]. */
+  def placeLabels(pts: Vector[Pt], texts: Vector[String], board: Board): Vector[Dot] =
+    placeAll(Vector(pts), Vector(texts), board, Square).head
+
+  /** Give each dot of each closed outline its label (`texts(k)(i)` for dot
+    * i of outline k). A label must be clear against all dots of all
+    * outlines (see [[unclearAll]]); it also stays off the lines of the
+    * shapes, outside the shapes and near its dot, in this order.
     *
     * The first pass places the labels one after the other. The next passes
     * move each label again with all other labels known, which repairs a bad
     * early choice. The result can still have unclear labels: the caller
-    * checks it with [[unclear]]. */
-  def placeLabels(pts: Vector[Pt], texts: Vector[String], board: Board): Vector[Dot] =
-    val n = pts.length
-    val xs = Array.tabulate(n)(i => pts(i)._1)
-    val ys = Array.tabulate(n)(i => pts(i)._2)
-    val boxes = Array.tabulate(n)(i => labelBox(texts(i), board))
+    * checks it with [[unclearAll]]. */
+  def placeAll(outlines: Vector[Vector[Pt]], texts: Vector[Vector[String]], board: Board, bounds: Bounds): Vector[Vector[Dot]] =
+    val starts = outlines.scanLeft(0)(_ + _.size)
+    val n = starts.last
+    val pic = Array.tabulate(n)(g => starts.lastIndexWhere(_ <= g).min(outlines.size - 1))
+    val local = Array.tabulate(n)(g => g - starts(pic(g)))
+    val pts = outlines.flatten
+    val xs = Array.tabulate(n)(g => pts(g)._1)
+    val ys = Array.tabulate(n)(g => pts(g)._2)
+    val first = Array.tabulate(n)(g => local(g) == 0)
+    // The next dot of the same outline: the outline is closed.
+    val next = Array.tabulate(n)(g => starts(pic(g)) + (local(g) + 1) % outlines(pic(g)).size)
+    val boxes = Array.tabulate(n)(g => labelBox(texts(pic(g))(local(g)), board))
     val lx = new Array[Double](n)
     val ly = new Array[Double](n)
     val placed = new Array[Boolean](n)
@@ -357,12 +385,15 @@ object DotGeometry:
     val stepLen = 0.18 * board.font
     val margin = board.margin
 
-    // The outward direction of the corner at dot i: the bisector, pointed
-    // away from the two adjacent dots.
-    val axis = Vector.tabulate(n) { i =>
-      val (x, y) = pts(i)
-      val (px, py) = pts((i - 1 + n) % n)
-      val (nx, ny) = pts((i + 1) % n)
+    // The outward direction of the corner at dot g: the bisector, pointed
+    // away from the two adjacent dots of its outline.
+    val axis = Vector.tabulate(n) { g =>
+      val poly = outlines(pic(g))
+      val m = poly.size
+      val i = local(g)
+      val (x, y) = poly(i)
+      val (px, py) = poly((i - 1 + m) % m)
+      val (nx, ny) = poly((i + 1) % m)
       val ul = math.hypot(px - x, py - y).max(1e-9)
       val vl = math.hypot(nx - x, ny - y).max(1e-9)
       var dx = -((px - x) / ul + (nx - x) / vl)
@@ -373,7 +404,7 @@ object DotGeometry:
         dy = nx - px
       val l = math.hypot(dx, dy).max(1e-9)
       val (ax, ay) = (dx / l, dy / l)
-      if inside(pts, x + ax * board.font, y + ay * board.font) then (-ax, -ay) else (ax, ay)
+      if inside(poly, x + ax * board.font, y + ay * board.font) then (-ax, -ay) else (ax, ay)
     }
 
     /** The cost of a label position. Costs only increase, thus the loop
@@ -381,29 +412,29 @@ object DotGeometry:
     def cost(i: Int, cx: Double, cy: Double, step: Int, dirX: Double, dirY: Double, limit: Double): Double =
       val (hw, hh) = boxes(i)
       var c = step * CostFarther + (1 - (dirX * axis(i)._1 + dirY * axis(i)._2)) * CostOffAxis
-      if offBoard(cx, cy, hw, hh) then c += CostOffBoard
+      if offBoard(cx, cy, hw, hh, bounds) then c += CostOffBoard
       var other = Double.MaxValue
       var j = 0
       while j < n && c < limit do
         val dj = boxDist(xs(j), ys(j), cx, cy, hw, hh)
-        if dj < clearR(j, board) - 1e-6 then c += CostCollision
+        if dj < clearR(first(j), board) - 1e-6 then c += CostCollision
         if j != i then
           other = math.min(other, dj)
           if placed(j) then
             val (ow, oh) = boxes(j)
             if math.abs(cx - lx(j)) < hw + ow + margin && math.abs(cy - ly(j)) < hh + oh + margin then c += CostCollision
-        val k = (j + 1) % n
+        val k = next(j)
         if segmentHitsBox(xs(j), ys(j), xs(k), ys(k), cx, cy, hw, hh) then c += CostOnLine
         j += 1
       if c < limit then
         val own = boxDist(xs(i), ys(i), cx, cy, hw, hh)
         if !isClear(Clarity(own * board.mm, other * board.mm)) then c += CostCollision
-        if inside(pts, cx, cy) then c += CostInside
+        if outlines.exists(inside(_, cx, cy)) then c += CostInside
       c
 
     def place(i: Int): Unit =
       val (hw, hh) = boxes(i)
-      val base = clearR(i, board)
+      val base = clearR(first(i), board)
       var best = Double.MaxValue
       for step <- 0 until Steps; (dirX, dirY) <- dirs do
         val g = base + step * stepLen
@@ -418,7 +449,12 @@ object DotGeometry:
       placed(i) = true
 
     for _ <- 0 until 3; i <- 0 until n do place(i)
-    Vector.tabulate(n)(i => Dot(xs(i), ys(i), texts(i), lx(i), ly(i), boxes(i)._1, boxes(i)._2))
+    outlines.indices.toVector.map { k =>
+      Vector.tabulate(outlines(k).size) { i =>
+        val g = starts(k) + i
+        Dot(xs(g), ys(g), texts(k)(i), lx(g), ly(g), boxes(g)._1, boxes(g)._2)
+      }
+    }
 
   /** The first dot: the topmost dot with no other dot in or near its start
     * ring; the topmost dot when there is none. */

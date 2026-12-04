@@ -65,8 +65,8 @@ class CatalogSpec extends AnyFunSuite:
     val _ = assert(token("math-pyramids") == "pyramids.n20")
     val _ = assert(token("sudoku-shapes-4") == "g4.shapes.easy.pp6")
     val _ = assert(token("letters") == "t~a-.fade.small.cols2")
-    val _ = assert(token("dtd-numbers") == "d15.n1.x1.hint")
-    val _ = assert(token("dtd-letters") == "d30.abc.x2.hint")
+    val _ = assert(token("dtd-numbers") == "d15.x1")
+    val _ = assert(token("dtd-scene") == "d45.scene")
     assert(token("maze-hex") == "s13.balanced.off.pp4.hex")
   }
 
@@ -83,6 +83,7 @@ class CatalogSpec extends AnyFunSuite:
     val _ = assert(entry("math-pyramids").level.map(_(en)).contains("Medium"))
     val _ = assert(entry("letters").level.isEmpty)
     val _ = assert(entry("dtd-numbers").level.map(_(en)).contains("Easy"))
+    val _ = assert(entry("dtd-scene").level.map(_(en)).contains("Hard"))
     assert(entry("snf-count").level.isEmpty)
   }
 

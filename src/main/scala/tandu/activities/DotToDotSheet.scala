@@ -1,7 +1,7 @@
 package tandu.activities
 
 import com.raquo.laminar.api.L.*
-import tandu.i18n.{Lang, Strings}
+import tandu.i18n.Strings
 import tandu.ui.SheetBuilder
 import tandu.ui.Components.s
 
@@ -10,9 +10,10 @@ import scala.util.Random
 
 import DotGeometry.{Board, DotRecipe}
 
-/** The printed Dot-to-Dot sheet: one, two or four puzzles on a page. The
-  * recipe sets the dot level (the most dots of a puzzle), the label
-  * sequence, the puzzles per page and a small hint picture. */
+/** The printed Dot-to-Dot sheet: one, two or four puzzles on a page, or
+  * one scene of several pictures. The recipe sets the dot level (the most
+  * dots of a puzzle) and the layout (puzzles per page, or Scene). The
+  * labels are always the numbers from 1. */
 object DotToDotSheet:
 
   /** The dot level: the most and the fewest dots of a puzzle, and the IoU
@@ -25,75 +26,67 @@ object DotToDotSheet:
     case D30 extends Level(30, 16, 0.91)
     case D45 extends Level(45, 22, 0.94)
 
-  /** The label sequence: 1, 2, 3; count by 2, 5 or 10; the letters. */
-  enum Labels:
-    case N1, By2, By5, By10, Abc
-
-  /** The puzzles on one page and the board size that they get. */
+  /** The layout: the puzzles on one page and the board size that they get,
+    * or a themed scene of 3 to 5 pictures on one board. */
   enum PerPage(val n: Int, val board: Board):
     case X1 extends PerPage(1, Board.One)
     case X2 extends PerPage(2, Board.Two)
     case X4 extends PerPage(4, Board.Four)
+    /** One scene a page. The dot level sets the dots of each picture (see
+      * [[DotScene.sceneRecipe]]). */
+    case Scene extends PerPage(1, Board.Scene)
 
-  final case class SheetConfig(level: Level, labels: Labels, perPage: PerPage, hint: Boolean)
+  /** The recipe: the dot level and the layout. Every level works with
+    * every layout. */
+  final case class SheetConfig(level: Level, perPage: PerPage)
 
   // ---------- presets ----------
 
   val sheetPresets: List[SheetBuilder.Preset[SheetConfig]] = List(
-    SheetBuilder.Preset("easy", form(_.presetEasy), SheetConfig(Level.D15, Labels.N1, PerPage.X1, hint = true)),
-    SheetBuilder.Preset("medium", form(_.presetMedium), SheetConfig(Level.D30, Labels.N1, PerPage.X2, hint = true)),
-    SheetBuilder.Preset("hard", form(_.presetHard), SheetConfig(Level.D45, Labels.N1, PerPage.X2, hint = false))
+    SheetBuilder.Preset("easy", form(_.presetEasy), SheetConfig(Level.D15, PerPage.X1)),
+    SheetBuilder.Preset("medium", form(_.presetMedium), SheetConfig(Level.D30, PerPage.X2)),
+    SheetBuilder.Preset("hard", form(_.presetHard), SheetConfig(Level.D45, PerPage.Scene))
   )
 
   /** The recipe of a workbook row without settings (a row saved before
     * the sheet had a form): the sheet of that time, two puzzles of up to
-    * 45 dots, which is the Hard preset. */
-  val legacyConfig: SheetConfig = sheetPresets.find(_.presetId == "hard").get.config
+    * 45 dots. */
+  val legacyConfig: SheetConfig = SheetConfig(Level.D45, PerPage.X2)
 
   // ---------- codec ----------
 
-  /** The recipe as one URL path segment, for example `d30.by5.x4.hint`:
-    * level, labels, puzzles per page, then `hint` when on. */
-  def encodeConfig(c: SheetConfig): String =
-    List(c.level, c.labels, c.perPage).map(_.toString.toLowerCase).mkString(".") + (if c.hint then ".hint" else "")
+  /** The recipe as one URL path segment, for example `d30.x4` or
+    * `d15.scene`: level, then layout. */
+  def encodeConfig(c: SheetConfig): String = s"${c.level.toString.toLowerCase}.${c.perPage.toString.toLowerCase}"
 
   /** The recipe from a URL path segment. The order of tokens does not
-    * matter. An empty segment gives the first preset. Otherwise a bad or
-    * missing part keeps the value of the first preset, and the hint is off
-    * when missing. */
+    * matter. An empty segment gives the first preset; a bad or missing part
+    * keeps the value of the first preset. The tokens of label kinds and of
+    * the hint picture of older sheets (`n1`, `by2`, `abc`, `hint`, …) are
+    * ignored: the labels are numbers and there is no hint.
+    *
+    * `scene` wins over a count per page. In older tokens Scene was a dot
+    * level (`scene.x1`): with no level token, a scene gets the Hard dots
+    * (up to 45), as those scenes had. */
   def decodeConfig(token: String): SheetConfig =
-    val first = sheetPresets.head.config
-    if token.isEmpty then first
-    else
-      token.split('.').foldLeft(first.copy(hint = false)) { (c, t) =>
-        if t == "hint" then c.copy(hint = true)
-        else
-          SheetBuilder.named(Level.values, t).map(l => c.copy(level = l))
-            .orElse(SheetBuilder.named(Labels.values, t).map(k => c.copy(labels = k)))
-            .orElse(SheetBuilder.named(PerPage.values, t).map(p => c.copy(perPage = p)))
-            .getOrElse(c)
-      }
+    val tokens = token.split('.').toVector
+    val c = tokens.foldLeft(sheetPresets.head.config) { (c, t) =>
+      SheetBuilder.named(Level.values, t).map(l => c.copy(level = l))
+        .orElse(SheetBuilder.named(PerPage.values, t).map(p => c.copy(perPage = p)))
+        .getOrElse(c)
+    }
+    if !tokens.exists(t => SheetBuilder.named(PerPage.values, t).contains(PerPage.Scene)) then c
+    else if tokens.exists(t => SheetBuilder.named(Level.values, t).isDefined) then c.copy(perPage = PerPage.Scene)
+    else SheetConfig(Level.D45, PerPage.Scene)
 
   // ---------- labels and recipe ----------
 
-  /** The first `n` labels of a sequence. Letters: the capitals of the
-    * language, in the order of its alphabet (at most its length). */
-  def labelTexts(labels: Labels, lang: Lang, n: Int): Vector[String] =
-    def by(k: Int) = Vector.tabulate(n)(i => (k * (i + 1)).toString)
-    labels match
-      case Labels.N1   => by(1)
-      case Labels.By2  => by(2)
-      case Labels.By5  => by(5)
-      case Labels.By10 => by(10)
-      case Labels.Abc  => LetterTracingSheet.alphabet(lang).take(n).map(_.toString).toVector
+  /** The labels of `n` dots: 1, 2, 3, … */
+  def numbers(n: Int): Vector[String] = Vector.tabulate(n)(i => (i + 1).toString)
 
-  /** The limits of a puzzle: those of the level; with letters, the most
-    * dots is also at most the length of the alphabet. */
-  def recipe(c: SheetConfig, lang: Lang): DotRecipe =
-    val most = c.labels match
-      case Labels.Abc => math.min(c.level.most, LetterTracingSheet.alphabet(lang).length)
-      case _          => c.level.most
-    DotRecipe(c.level.fewest, most, c.level.iou)
+  /** The limits of a puzzle of the dot level (on Scene: of the large
+    * picture). */
+  def recipe(c: SheetConfig): DotRecipe = DotRecipe(c.level.fewest, c.level.most, c.level.iou)
 
   // ---------- deck ----------
 
@@ -137,20 +130,50 @@ object DotToDotSheet:
 
   // ---------- pages ----------
 
-  /** One printed page: its puzzles, in reading order. */
-  final case class DotPage(puzzles: Vector[DotToDot.Puzzle])
+  /** One printed page: its puzzles in reading order, or a scene. */
+  final case class DotPage(puzzles: Vector[DotToDot.Puzzle], scene: Option[DotToDot.Scene] = None)
 
-  /** `n` pages from one seed. The pictures come from one deck in page
-    * order; a page is made when it is read (the preview reads one page). */
-  def sheetPages(c: SheetConfig, n: Int, seed: Long, lang: Lang): IndexedSeq[DotPage] =
-    val rc = recipe(c, lang)
-    val labels = labelTexts(c.labels, lang, rc.maxDots)
-    val board = c.perPage.board
-    val pages = LazyList.from(dealPages(DotToDot.pool, c.perPage.n, new Random(seed),
-      e => DotToDot.sheetPuzzle(e, rc, board, labels).toOption,
-      () => DotToDot.starPuzzle(board, labels)))
+  /** `n` pages from one seed; a page is made when it is read (the preview
+    * reads one page). The pictures come from one deck in page order; on
+    * the Scene layout, the themes come as a deck (each theme once before one comes
+    * back) and each theme keeps its own deck of pictures, so pages of one
+    * theme show other pictures. */
+  def sheetPages(c: SheetConfig, n: Int, seed: Long): IndexedSeq[DotPage] =
+    val pages: LazyList[DotPage] =
+      if c.perPage == PerPage.Scene then LazyList.from(scenePages(recipe(c), seed))
+      else
+        val rc = recipe(c)
+        val labels = numbers(rc.maxDots)
+        val board = c.perPage.board
+        LazyList.from(dealPages(DotToDot.pool, c.perPage.n, new Random(seed),
+          e => DotToDot.sheetPuzzle(e, rc, board, labels).toOption,
+          () => DotToDot.starPuzzle(board, labels))).map(DotPage(_))
     warmUp(n, i => { val _ = pages(i) })
-    SheetBuilder.lazyPages(n)(i => DotPage(pages(i)))
+    SheetBuilder.lazyPages(n)(i => pages(i))
+
+  /** The scene pages of a seed, in order. Separate random generators for
+    * the theme order, the picture decks and each page keep page k the same
+    * when pages are added. When a theme gives no scene, the next theme is
+    * tried; with no scene at all (no picture font), a star puzzle fills the
+    * page. */
+  private def scenePages(level: DotRecipe, seed: Long): Iterator[DotPage] =
+    val themes = DotThemes.themes
+    // A fixed length, so that the order does not depend on the page count.
+    val themeOrder = SheetBuilder.rounds(themes, 4 * themes.size, new Random(seed))
+    val decks = themes.map { t =>
+      val rng = new Random(seed ^ t.id.hashCode.toLong)
+      t.id -> Iterator.continually(rng.shuffle(t.pictures)).flatten
+    }.toMap
+    Iterator.from(0).map { k =>
+      val rng = new Random(seed + 1_000_003L * (k + 1))
+      (0 until themes.size).iterator
+        .flatMap { j =>
+          val theme = themeOrder((k + j) % themeOrder.size)
+          DotToDot.makeScene(theme, level, () => decks(theme.id).next(), rng)
+        }
+        .nextOption()
+        .fold(DotPage(Vector(DotToDot.starPuzzle(Board.One, numbers(10)))))(sc => DotPage(Vector.empty, Some(sc)))
+    }
 
   /** The number of the newest sheet: a newer sheet stops the warm-up of an
     * older one. */
@@ -175,18 +198,15 @@ object DotToDotSheet:
 
   private def num(d: Double): String = f"$d%.2f"
 
-  /** Part of the dot square width that the hint picture takes. */
-  private val HintPart = 0.17
-
   /** A dashed arrow from the last dot to dot 1. On paper, nothing closes the
     * shape. The arrow shows the child that the picture is complete only
     * after one more line, from the last label back to the start. The arrow
     * stops at the start ring. */
-  private def closingHint(p: DotToDot.Puzzle, board: Board): SvgElement =
-    val last = p.dots.last
-    val first = p.dots.head
+  private def closingHint(dots: Vector[DotGeometry.Dot], board: Board): SvgElement =
+    val last = dots.last
+    val first = dots.head
     val len = math.hypot(first.x - last.x, first.y - last.y)
-    if p.dots.size < 3 || len < 1e-6 then svg.g()
+    if dots.size < 3 || len < 1e-6 then svg.g()
     else
       val ux = (first.x - last.x) / len
       val uy = (first.y - last.y) / len
@@ -206,6 +226,81 @@ object DotToDotSheet:
           svg.points := s"${at(tipD)} ${at(tipD - head, 0.5 * head)} ${at(tipD - head, -0.5 * head)}")
       )
 
+  /** The dots, the start ring and the labels of one picture. `marker`:
+    * the dot shape of a scene picture; None draws circles. */
+  private def dotsLayer(dots: Vector[DotGeometry.Dot], board: Board, marker: Option[DotScene.Marker]): Seq[SvgElement] =
+    dots.zipWithIndex.map { (d, i) =>
+      svg.g(
+        svg.cls := "dts-dot",
+        // A ring around dot 1 so the start is findable on paper.
+        if i == 0 then
+          svg.circle(svg.cls := "dts-start", svg.cx := num(d.x), svg.cy := num(d.y), svg.r := num(board.ringR),
+            svg.strokeWidth := num(0.35 / board.mm))
+        else emptyNode,
+        marker match
+          case None => svg.circle(svg.cls := "dts-mark", svg.cx := num(d.x), svg.cy := num(d.y), svg.r := num(board.dotR))
+          case Some(m) => svg.path(svg.cls := s"dts-mark dts-mark--${m.toString.toLowerCase}", svg.d := DotScene.markerPath(m, d.x, d.y, board.dotR)),
+        svg.text(
+          svg.cls := "dts-num",
+          svg.x := num(d.lx), svg.y := num(d.ly),
+          svg.fontSize := num(board.font),
+          svg.textAnchor := "middle",
+          svg.dominantBaseline := "central",
+          d.text
+        )
+      )
+    }
+
+  /** The colours of the pictures of a scene in colour print: dark colours
+    * that are easy to tell apart. Black-and-white print draws all in black. */
+  val SceneColors: Vector[String] = Vector("#1f4e9c", "#b3261e", "#1b6e3a", "#6a3d9a", "#8a5200")
+
+  /** A scene board: the pictures (detail lines inside each outline, arrow,
+    * markers and labels in the colour of the picture), then the legend:
+    * the theme name and, for each picture, its marker and first label. */
+  def sceneView(scene: DotToDot.Scene): HtmlElement =
+    val board = Board.Scene
+    val area = DotScene.SceneArea
+    div(
+      cls := "dts-scene",
+      dataAttr("theme") := scene.theme.id,
+      svg.svg(
+        svg.cls := "dts-svg dts-scene__board",
+        svg.viewBox := s"0 0 ${num(area.w)} ${num(area.h)}",
+        svg.style := s"width: ${num(area.w)}mm; height: ${num(area.h)}mm;",
+        scene.pics.zipWithIndex.map { (p, i) =>
+          val clipId = nextClipId()
+          svg.g(
+            svg.cls := "dts-pic",
+            svg.style := s"--pc: ${SceneColors(i % SceneColors.size)};",
+            svg.svgAttr("data-emoji", com.raquo.laminar.codecs.StringAsIsCodec, None) := p.emoji,
+            svg.defs(svg.clipPathTag(svg.idAttr := clipId,
+              svg.polygon(svg.points := p.dots.map(d => s"${num(d.x)},${num(d.y)}").mkString(" ")))),
+            if p.detailUrl.nonEmpty then
+              svg.image(svg.cls := "dots-detail", svg.x := num(p.imgX), svg.y := num(p.imgY),
+                svg.width := num(p.imgSize), svg.height := num(p.imgSize), svg.href := p.detailUrl,
+                svg.clipPathAttr := s"url(#$clipId)")
+            else emptyNode,
+            closingHint(p.dots, board),
+            dotsLayer(p.dots, board, Some(p.marker))
+          )
+        }
+      ),
+      div(
+        cls := "dts-legend",
+        span(cls := "dts-legend__theme", child.text <-- s(str => scene.theme.name(str.dotToDot.form.themes))),
+        scene.pics.zipWithIndex.map { (p, i) =>
+          span(
+            cls := "dts-legend__item",
+            styleAttr := s"--pc: ${SceneColors(i % SceneColors.size)};",
+            svg.svg(svg.cls := "dts-legend__mark", svg.viewBox := "-3 -3 6 6",
+              svg.path(svg.d := DotScene.markerPath(p.marker, 0, 0, 1.6))),
+            span(cls := "dts-legend__label", p.dots.head.text)
+          )
+        }
+      )
+    )
+
   /** A new id for a clip path: each board in the document needs its own
     * (the preview and the print copies show the same puzzle). */
   private var clipCount = 0
@@ -213,12 +308,11 @@ object DotToDotSheet:
     clipCount += 1
     s"dts-clip-$clipCount"
 
-  /** One board: the dot square (detail lines, arrow, dots and labels) and,
-    * with `hint`, the small picture in the corner of the free strip. With
+  /** One board: the dot square (detail lines, arrow, dots and labels). With
     * `clip`, the detail lines show only inside the dot outline: a rough
     * outline (few dots) does not cover all parts of the picture, and
     * detail lines outside it would draw a picture that the dots do not. */
-  private def boardView(p: DotToDot.Puzzle, board: Board, hint: Boolean, clip: Boolean): HtmlElement =
+  private def boardView(p: DotToDot.Puzzle, board: Board, clip: Boolean): HtmlElement =
     val v = DotGeometry.View.toInt
     val clipId = if clip then nextClipId() else ""
     div(
@@ -237,38 +331,23 @@ object DotToDotSheet:
             svg.width := num(p.imgSize), svg.height := num(p.imgSize), svg.href := p.detailUrl,
             if clip then svg.clipPathAttr := s"url(#$clipId)" else emptyMod)
         else emptyNode,
-        closingHint(p, board),
-        p.dots.zipWithIndex.map { (d, i) =>
-          svg.g(
-            svg.cls := "dts-dot",
-            // A ring around dot 1 so the start is findable on paper.
-            if i == 0 then
-              svg.circle(svg.cls := "dts-start", svg.cx := num(d.x), svg.cy := num(d.y), svg.r := num(board.ringR),
-                svg.strokeWidth := num(0.35 / board.mm))
-            else emptyNode,
-            svg.circle(svg.cls := "dts-mark", svg.cx := num(d.x), svg.cy := num(d.y), svg.r := num(board.dotR)),
-            svg.text(
-              svg.cls := "dts-num",
-              svg.x := num(d.lx), svg.y := num(d.ly),
-              svg.fontSize := num(board.font),
-              svg.textAnchor := "middle",
-              svg.dominantBaseline := "central",
-              d.text
-            )
-          )
-        }
-      ),
-      if hint then div(cls := "dts-hint", styleAttr := s"font-size: ${num(board.squareMm * HintPart)}mm;", p.emoji)
-      else emptyNode
+        closingHint(p.dots, board),
+        dotsLayer(p.dots, board, None)
+      )
     )
 
-  /** One page: one board, two boards in a column, or four in a 2 × 2 grid. */
+  /** One page: one board, two boards in a column, four in a 2 × 2 grid,
+    * or a scene. A Scene page without a scene (no picture font) shows its
+    * one puzzle as on 1 per page. */
   def body(c: SheetConfig, page: DotPage): HtmlElement =
-    div(
-      cls := s"dts-page dts-page--${c.perPage.toString.toLowerCase}",
-      cls("dts-page--hint") := c.hint,
-      page.puzzles.map(boardView(_, c.perPage.board, c.hint, clip = c.level == Level.D15))
-    )
+    page.scene match
+      case Some(scene) => sceneView(scene)
+      case None =>
+        val perPage = if c.perPage == PerPage.Scene then PerPage.X1 else c.perPage
+        div(
+          cls := s"dts-page dts-page--${perPage.toString.toLowerCase}",
+          page.puzzles.map(boardView(_, perPage.board, clip = c.level == Level.D15))
+        )
 
   // ---------- form ----------
 
@@ -279,15 +358,10 @@ object DotToDotSheet:
         "dtd-level", c.map(_.level),
         Level.values.toList.map(l => (l, l.toString.toLowerCase, s(form(levelName(l))))),
         l => config.update(_.copy(level = l)))),
-      SheetBuilder.formRow(form(_.labels), SheetBuilder.pills(
-        "dtd-labels", c.map(_.labels),
-        Labels.values.toList.map(k => (k, k.toString.toLowerCase, Val(labelsName(k)))),
-        k => config.update(_.copy(labels = k)))),
       SheetBuilder.formRow(form(_.perPage), SheetBuilder.pills(
         "dtd-per", c.map(_.perPage),
-        PerPage.values.toList.map(p => (p, p.toString.toLowerCase, Val(p.n.toString))),
-        p => config.update(_.copy(perPage = p)))),
-      SheetBuilder.flag(config, "dtd-hint", form(_.hint), _.hint, k => k.copy(hint = !k.hint))
+        PerPage.values.toList.map(p => (p, p.toString.toLowerCase, perPageName(p))),
+        p => config.update(_.copy(perPage = p))))
     )
 
   // ---------- sheet builder ----------
@@ -297,11 +371,11 @@ object DotToDotSheet:
     presets = sheetPresets,
     encode = encodeConfig,
     decode = decodeConfig,
-    title = c => str =>
-      // A sheet of numbers names its first number ("from 5 to the end").
-      if c.labels == Labels.Abc then str.offline.dotToDot.printTitleLetters
-      else str.offline.dotToDot.printTitle.replace("{}", labelTexts(c.labels, Lang.En, 1).head),
-    pagesOf = sheetPages,
+    title = _ => _.offline.dotToDot.printTitle,
+    // A scene page names its theme: "Dot to Dot — Under the sea".
+    pageTitle = Some((_, page) => str =>
+      page.scene.fold(str.offline.dotToDot.printTitle)(sc => s"${str.dotToDot.name} — ${sc.theme.name(str.dotToDot.form.themes)}")),
+    pagesOf = (c, n, seed, _) => sheetPages(c, n, seed),
     body = body,
     form = sheetForm,
     newLabel = form(_.newSheet)
@@ -313,11 +387,15 @@ object DotToDotSheet:
     * for workbook rows. */
   def presetToken(presetId: String): String = SheetBuilder.presetToken(sheetSpec, presetId)
 
-  /** The workbook row label: the preset name, otherwise the level and the
-    * labels, for example "Up to 30 · 2, 4, 6". */
+  /** The workbook row label: the preset name, otherwise the level (and
+    * Scene on the Scene layout), for example "Up to 30" or
+    * "Up to 15 · Scene". */
   def tokenSummary(token: String): Strings => String =
     val c = decodeConfig(token)
-    SheetBuilder.presetName(sheetSpec, c).getOrElse(str => s"${levelName(c.level)(str.dotToDot.form)} · ${labelsName(c.labels)}")
+    SheetBuilder.presetName(sheetSpec, c).getOrElse { str =>
+      val f = str.dotToDot.form
+      if c.perPage == PerPage.Scene then s"${levelName(c.level)(f)} · ${f.scene}" else levelName(c.level)(f)
+    }
 
   /** A label of the sheet form. */
   private def form(f: Strings.DotForm => String): Strings => String = str => f(str.dotToDot.form)
@@ -327,7 +405,6 @@ object DotToDotSheet:
     case Level.D30 => f.upTo30
     case Level.D45 => f.upTo45
 
-  /** The name of a label sequence: its first three labels. */
-  private def labelsName(k: Labels): String = k match
-    case Labels.Abc => "A, B, C"
-    case _          => labelTexts(k, Lang.En, 3).mkString(", ")
+  /** The label of a layout pill: the count per page, or Scene. */
+  private def perPageName(p: PerPage): Signal[String] =
+    if p == PerPage.Scene then s(form(_.scene)) else Val(p.n.toString)

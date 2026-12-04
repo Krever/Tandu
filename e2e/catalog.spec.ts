@@ -262,14 +262,17 @@ test("the Dot-to-Dot example is drawn after the picture font, so it is the same 
   expect(await big.evaluateAll(look)).toEqual(shown)
 })
 
-test("Dot-to-Dot has numbers and letters", async ({ page }) => {
+test("Dot-to-Dot has numbers and a scene", async ({ page }) => {
+  test.setTimeout(120_000)
   await english(page)
   await page.goto("/print")
   await expect(card(page, 3).locator(".cat-card__name")).toHaveText("Numbers")
-  await expect(card(page, 4).locator(".cat-card__name")).toHaveText("Letters")
-  await expect(card(page, 4).locator(".dts-num").first()).toHaveText("A", { timeout: 20_000 })
+  await expect(card(page, 4).locator(".cat-card__name")).toHaveText("Scene")
+  await expect(card(page, 4).locator(".cat-card__level")).toHaveText("Hard")
+  await expect(card(page, 4).locator(".dts-scene")).toHaveCount(1, { timeout: 60_000 })
+  await expect(card(page, 4).locator(".dts-num").first()).toHaveText("1")
   await card(page, 4).locator(".cat-thumb").click()
-  await expect(page).toHaveURL(/\/activity\/dot-to-dot\/print\/d30\.abc\.x2\.hint$/)
+  await expect(page).toHaveURL(/\/activity\/dot-to-dot\/print\/d45\.scene$/)
 })
 
 test("the number circle does not cover the page, on the screen and on paper", async ({ page }) => {

@@ -38,7 +38,9 @@ object SheetBuilder:
     *     when they are read.
     *   - `body`: one page body, without the printable frame.
     *   - `form`: the form rows; they read and write only the given Var.
-    *   - `newLabel`: the label of the button that makes new pages. */
+    *   - `newLabel`: the label of the button that makes new pages.
+    *   - `pageTitle`: the title of one page when the pages of a sheet have
+    *     different titles; None uses `title` on all pages. */
   final case class Spec[C, P](
       testIdPrefix: String,
       presets: List[Preset[C]],
@@ -48,10 +50,14 @@ object SheetBuilder:
       pagesOf: (C, Int, Long, Lang) => IndexedSeq[P],
       body: (C, P) => HtmlElement,
       form: Var[C] => HtmlElement,
-      newLabel: Strings => String
+      newLabel: Strings => String,
+      pageTitle: Option[(C, P) => Strings => String] = None
   ):
+    /** The title of page `p`. */
+    def pageTitleOf(c: C, p: P): Strings => String = pageTitle.fold(title(c))(_(c, p))
+
     private[SheetBuilder] def page(c: C, p: P): HtmlElement =
-      Printable.render(title = title(c), body = body(c, p))
+      Printable.render(title = pageTitleOf(c, p), body = body(c, p))
 
     private[SheetBuilder] def testId(name: String): String = s"$testIdPrefix-$name"
 

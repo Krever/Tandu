@@ -9,6 +9,8 @@ class DotGeometrySpec extends AnyFunSuite:
   private def circle(n: Int, r: Double, cx: Double = 240, cy: Double = 240): Vector[Pt] =
     Vector.tabulate(n)(i => (cx + r * math.cos(i * 2 * math.Pi / n), cy + r * math.sin(i * 2 * math.Pi / n)))
 
+  private def numbersTo(n: Int): Vector[String] = (1 to n).map(_.toString).toVector
+
   private def dist(a: Pt, b: Pt): Double = math.hypot(a._1 - b._1, a._2 - b._2)
 
   test("spaceOut keeps every gap at least minGap, also the closing pair") {
@@ -100,9 +102,7 @@ class DotGeometrySpec extends AnyFunSuite:
   )
 
   private val labelSets: List[(String, Vector[String])] = List(
-    "1, 2, 3" -> (1 to 45).map(_.toString).toVector,
-    "10 … 450" -> (1 to 45).map(i => (10 * i).toString).toVector,
-    "Polish letters" -> "AĄBCĆDEĘFGHIJKLŁMNŃOÓPRSŚTUWYZŹŻ".map(_.toString).toVector
+    "1, 2, 3" -> (1 to 45).map(_.toString).toVector
   )
 
   for board <- List(Board.One, Board.Two, Board.Four); (shapeName, shape) <- shapes; (setName, texts) <- labelSets do
@@ -138,20 +138,57 @@ class DotGeometrySpec extends AnyFunSuite:
     assert(math.abs(one.other - 24 * Board.One.mm) < 1e-9)
   }
 
-  test("labelBox: three digits and W are wider than one digit") {
+  test("labelBox: two digits are wider than one; the height is the same") {
     val b = Board.Four
-    val _ = assert(labelBox("450", b)._1 > 2.5 * labelBox("4", b)._1)
-    val _ = assert(labelBox("W", b)._1 > labelBox("8", b)._1)
-    assert(labelBox("1", b)._2 == labelBox("Ż", b)._2)
+    val _ = assert(labelBox("45", b)._1 > 1.8 * labelBox("4", b)._1)
+    assert(labelBox("1", b)._2 == labelBox("45", b)._2)
   }
 
   test("the gap between dots grows with the widest label") {
     val _ = assert(gapMm(Board.Four, Vector("1", "7")) == Board.Four.gapMm)
-    val w450 = 2 * labelBox("450", Board.Four)._1 * Board.Four.mm
-    assert(math.abs(gapMm(Board.Four, Vector("10", "450")) - (0.75 * w450 + 1.0)) < 1e-9)
+    val w = 2 * labelBox("188", Board.Four)._1 * Board.Four.mm
+    assert(math.abs(gapMm(Board.Four, Vector("1", "188")) - math.max(Board.Four.gapMm, 0.75 * w + 1.0)) < 1e-9)
   }
 
   test("every board keeps the label text at least 2.5 mm high") {
     for b <- List(Board.One, Board.Two, Board.Four) do assert(b.fontMm * CapEm >= 2.45, b)
+  }
+
+  // ---------- several outlines (scenes) ----------
+
+  private val sceneBounds = Bounds(186, 225)
+
+  test("several outlines: labels clear against every picture, each from its first label") {
+    val b = Board.Scene
+    // Two circles of radius 30 mm, 9 mm apart. As the puzzle maker does:
+    // start at the start dot; a larger gap when a label is not clear.
+    def outline(cx: Double, f: Double) =
+      val o = spaceOut(densify(circle(60, 30, cx, 60), 0.5), gapMm(b, numbersTo(20)) * f)
+      val s = startIndex(o, b)
+      o.drop(s) ++ o.take(s)
+    val tries = GapFactors.map { f =>
+      val outlines = Vector(outline(50, f), outline(50 + 69, f))
+      placeAll(outlines, outlines.map(o => numbersTo(o.size)), b, sceneBounds)
+    }
+    val pics = tries.find(unclearAll(_, b, sceneBounds).isEmpty).getOrElse(tries.last)
+    val _ = assert(pics.map(_.head.text) == Vector("1", "1"))
+    val bad = unclearAll(pics, b, sceneBounds)
+    assert(bad.isEmpty, bad)
+  }
+
+  test("several outlines: a label nearer a dot of another picture is flagged") {
+    val b = Board.Scene
+    val (hw, hh) = labelBox("1", b)
+    val a = Vector(Dot(50, 50, "1", 50, 50 - 0.9 - 0.3 - hh - 0.2, hw, hh), Dot(50, 80, "2", 50, 86, hw, hh))
+    // A dot of the other picture sits just above the label of a's dot 1.
+    val other = Vector(Dot(50, 50 - 0.9 - 0.3 - 2 * hh - 1.0, "1", 70, 30, hw, hh), Dot(90, 30, "2", 96, 30, hw, hh))
+    assert(unclearAll(Vector(a, other), b, sceneBounds).contains((0, 0)))
+  }
+
+  test("several outlines: a label out of non-square bounds is flagged") {
+    val b = Board.Scene
+    val (hw, hh) = labelBox("1", b)
+    val a = Vector(Dot(180, 220, "1", 184, 224, hw, hh), Dot(150, 200, "2", 150, 194, hw, hh), Dot(160, 170, "3", 160, 164, hw, hh))
+    assert(unclearAll(Vector(a), b, sceneBounds).contains((0, 0)))
   }
 

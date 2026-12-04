@@ -131,7 +131,8 @@ object Workbook:
       sheetSource("letter-tracing", _.letterTracing.name, LetterTracingSheet.sheetSpec, LetterTracingSheet.tokenSummary)
     )),
     // A row without settings (saved before the form) keeps the sheet of
-    // that time: the Hard recipe.
+    // that time: up to 45 dots, 2 per page (an explicit config, because
+    // Hard is now the scene).
     Group("dot-to-dot", "✏️", "sky", _.dotToDot.name, List(
       sheetSource("dot-to-dot", _.dotToDot.name, DotToDotSheet.sheetSpec, DotToDotSheet.tokenSummary,
         default = Some(DotToDotSheet.legacyConfig))

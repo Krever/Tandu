@@ -313,10 +313,8 @@ object Strings:
       shapeHex: String
   )
 
-  /** `printTitle` can name the first label with `{}`. */
   final case class DotToDotOff(
       printTitle: String,
-      printTitleLetters: String,
       sheetHint: String,
       rules: Rules
   )
@@ -812,13 +810,27 @@ object Strings:
       upTo15: String,
       upTo30: String,
       upTo45: String,
-      labels: String,
+      scene: String,
+      themes: DotThemes,
       perPage: String,
-      hint: String,
       presetEasy: String,
       presetMedium: String,
       presetHard: String,
       newSheet: String
+  )
+
+  /** The names of the Dot-to-Dot scene themes. */
+  final case class DotThemes(
+      sea: String,
+      farm: String,
+      forest: String,
+      jungle: String,
+      space: String,
+      garden: String,
+      town: String,
+      sky: String,
+      winter: String,
+      dinosaurs: String
   )
 
   final case class LetterTracing(
@@ -1035,9 +1047,8 @@ object Strings:
       homeDesc: String,
       countCircle: String,
       countWrite: String,
-      /** The Dot-to-Dot kinds: dots with numbers, dots with letters. */
-      numbers: String,
-      letters: String
+      /** The Dot-to-Dot kind: dots with numbers. */
+      numbers: String
   )
 
   val en: Strings = Strings(
@@ -1436,7 +1447,6 @@ object Strings:
       ),
       dotToDot = DotToDotOff(
         printTitle = "Dot to Dot — connect the numbers",
-        printTitleLetters = "Dot to Dot — connect the letters",
         sheetHint = "Print the sheet and connect the dots with a pencil, starting at 1. Join the last dot back to 1 to finish the picture.",
         rules = Rules("How to play", List(
           "Find dot number 1 and draw a line to dot 2, then 3, and so on.",
@@ -1718,9 +1728,20 @@ object Strings:
         upTo15 = "Up to 15",
         upTo30 = "Up to 30",
         upTo45 = "Up to 45",
-        labels = "Labels",
+        scene = "Scene",
+        themes = DotThemes(
+          sea = "Under the sea",
+          farm = "On the farm",
+          forest = "In the forest",
+          jungle = "In the jungle",
+          space = "In space",
+          garden = "In the garden",
+          town = "In town",
+          sky = "In the sky",
+          winter = "Winter",
+          dinosaurs = "Dinosaurs"
+        ),
         perPage = "Puzzles per page",
-        hint = "Hint picture",
         presetEasy = "Easy",
         presetMedium = "Medium",
         presetHard = "Hard",
@@ -1987,8 +2008,7 @@ object Strings:
       homeDesc = "Every sheet you can print, on one page — let your child pick.",
       countCircle = "Count and circle",
       countWrite = "Count and write",
-      numbers = "Numbers",
-      letters = "Letters"
+      numbers = "Numbers"
     )
   )
 
@@ -2387,8 +2407,7 @@ object Strings:
         ))
       ),
       dotToDot = DotToDotOff(
-        printTitle = "Połącz kropki — od {} do końca",
-        printTitleLetters = "Połącz kropki — od A do końca",
+        printTitle = "Połącz kropki — od 1 do końca",
         sheetHint = "Wydrukuj kartkę i łącz kropki ołówkiem, zaczynając od 1. Na końcu połącz ostatnią kropkę z pierwszą, by dokończyć obrazek.",
         rules = Rules("Jak grać", List(
           "Znajdź kropkę z numerem 1 i poprowadź linię do kropki 2, potem 3 i tak dalej.",
@@ -2670,9 +2689,20 @@ object Strings:
         upTo15 = "Do 15",
         upTo30 = "Do 30",
         upTo45 = "Do 45",
-        labels = "Etykiety",
+        scene = "Scena",
+        themes = DotThemes(
+          sea = "Pod wodą",
+          farm = "Na wsi",
+          forest = "W lesie",
+          jungle = "W dżungli",
+          space = "W kosmosie",
+          garden = "W ogrodzie",
+          town = "W mieście",
+          sky = "Na niebie",
+          winter = "Zima",
+          dinosaurs = "Dinozaury"
+        ),
         perPage = "Zagadek na stronie",
-        hint = "Obrazek-podpowiedź",
         presetEasy = "Łatwy",
         presetMedium = "Średni",
         presetHard = "Trudny",
@@ -2939,8 +2969,7 @@ object Strings:
       homeDesc = "Wszystkie karty do druku na jednej stronie — niech dziecko wybierze.",
       countCircle = "Policz i zakreśl",
       countWrite = "Policz i wpisz",
-      numbers = "Liczby",
-      letters = "Litery"
+      numbers = "Liczby"
     )
   )
 
@@ -3339,8 +3368,7 @@ object Strings:
         ))
       ),
       dotToDot = DotToDotOff(
-        printTitle = "Une los puntos — del {} hasta el final",
-        printTitleLetters = "Une los puntos — de la A hasta el final",
+        printTitle = "Une los puntos — del 1 hasta el final",
         sheetHint = "Imprime la hoja y une los puntos con un lápiz, empezando por el 1. Al final, une el último punto con el 1 para terminar el dibujo.",
         rules = Rules("Cómo jugar", List(
           "Busca el punto número 1 y traza una línea hasta el 2, luego el 3, y así sucesivamente.",
@@ -3622,9 +3650,20 @@ object Strings:
         upTo15 = "Hasta 15",
         upTo30 = "Hasta 30",
         upTo45 = "Hasta 45",
-        labels = "Etiquetas",
+        scene = "Escena",
+        themes = DotThemes(
+          sea = "Bajo el mar",
+          farm = "En la granja",
+          forest = "En el bosque",
+          jungle = "En la selva",
+          space = "En el espacio",
+          garden = "En el jardín",
+          town = "En la ciudad",
+          sky = "En el cielo",
+          winter = "Invierno",
+          dinosaurs = "Dinosaurios"
+        ),
         perPage = "Dibujos por página",
-        hint = "Dibujo de pista",
         presetEasy = "Fácil",
         presetMedium = "Medio",
         presetHard = "Difícil",
@@ -3891,8 +3930,7 @@ object Strings:
       homeDesc = "Todas las hojas para imprimir en una página: deja que tu hijo elija.",
       countCircle = "Cuenta y rodea",
       countWrite = "Cuenta y escribe",
-      numbers = "Números",
-      letters = "Letras"
+      numbers = "Números"
     )
   )
 
@@ -4291,8 +4329,7 @@ object Strings:
         ))
       ),
       dotToDot = DotToDotOff(
-        printTitle = "Points à relier — du {} jusqu'au bout",
-        printTitleLetters = "Points à relier — du A jusqu'au bout",
+        printTitle = "Points à relier — du 1 jusqu'au bout",
         sheetHint = "Imprimez la feuille et reliez les points au crayon, en partant du 1. À la fin, reliez le dernier point au 1 pour terminer le dessin.",
         rules = Rules("Comment jouer", List(
           "Trouve le point numéro 1 et trace une ligne jusqu'au 2, puis au 3, et ainsi de suite.",
@@ -4574,9 +4611,20 @@ object Strings:
         upTo15 = "Jusqu'à 15",
         upTo30 = "Jusqu'à 30",
         upTo45 = "Jusqu'à 45",
-        labels = "Étiquettes",
+        scene = "Scène",
+        themes = DotThemes(
+          sea = "Sous la mer",
+          farm = "À la ferme",
+          forest = "Dans la forêt",
+          jungle = "Dans la jungle",
+          space = "Dans l'espace",
+          garden = "Au jardin",
+          town = "En ville",
+          sky = "Dans le ciel",
+          winter = "L'hiver",
+          dinosaurs = "Dinosaures"
+        ),
         perPage = "Dessins par page",
-        hint = "Image indice",
         presetEasy = "Facile",
         presetMedium = "Moyen",
         presetHard = "Difficile",
@@ -4843,8 +4891,7 @@ object Strings:
       homeDesc = "Toutes les fiches à imprimer sur une page : laissez votre enfant choisir.",
       countCircle = "Compte et entoure",
       countWrite = "Compte et écris",
-      numbers = "Nombres",
-      letters = "Lettres"
+      numbers = "Nombres"
     )
   )
 
@@ -5243,8 +5290,7 @@ object Strings:
         ))
       ),
       dotToDot = DotToDotOff(
-        printTitle = "Punkte verbinden — von {} bis zum Ende",
-        printTitleLetters = "Punkte verbinden — von A bis zum Ende",
+        printTitle = "Punkte verbinden — von 1 bis zum Ende",
         sheetHint = "Druckt das Blatt aus und verbindet die Punkte mit einem Stift, beginnend bei 1. Verbindet zum Schluss den letzten Punkt wieder mit der 1, um das Bild zu vollenden.",
         rules = Rules("So wird gespielt", List(
           "Finde den Punkt mit der Nummer 1 und ziehe eine Linie zur 2, dann zur 3 und so weiter.",
@@ -5526,9 +5572,20 @@ object Strings:
         upTo15 = "Bis 15",
         upTo30 = "Bis 30",
         upTo45 = "Bis 45",
-        labels = "Beschriftung",
+        scene = "Szene",
+        themes = DotThemes(
+          sea = "Unter Wasser",
+          farm = "Auf dem Bauernhof",
+          forest = "Im Wald",
+          jungle = "Im Dschungel",
+          space = "Im Weltall",
+          garden = "Im Garten",
+          town = "In der Stadt",
+          sky = "Am Himmel",
+          winter = "Winter",
+          dinosaurs = "Dinosaurier"
+        ),
         perPage = "Bilder pro Seite",
-        hint = "Hinweisbild",
         presetEasy = "Leicht",
         presetMedium = "Mittel",
         presetHard = "Schwer",
@@ -5795,8 +5852,7 @@ object Strings:
       homeDesc = "Alle Blätter zum Drucken auf einer Seite – lass dein Kind wählen.",
       countCircle = "Zählen und einkreisen",
       countWrite = "Zählen und schreiben",
-      numbers = "Zahlen",
-      letters = "Buchstaben"
+      numbers = "Zahlen"
     )
   )
 

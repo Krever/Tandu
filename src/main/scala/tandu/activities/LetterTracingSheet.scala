@@ -45,7 +45,7 @@ object LetterTracingSheet:
   /** The capitals of the alphabet of each language, in its order. Accented
     * letters that are not letters of the alphabet (French é, Spanish á)
     * are not in it; they can be typed as single characters. */
-  def alphabet(lang: Lang): String =
+  private def alphabet(lang: Lang): String =
     val az = ('A' to 'Z').mkString
     lang match
       case Lang.En | Lang.Fr => az

@@ -2,7 +2,7 @@ package tandu.activities
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
-import tandu.{AppState, Page, Routing}
+import tandu.{Page, Routing}
 import tandu.i18n.Strings
 import tandu.ui.{Components, Mode, ModeChooser, Pictures, RulesCard, SheetBuilder}
 import tandu.ui.Components.s
@@ -72,7 +72,7 @@ object DotToDot extends Activity:
     * puzzle there (see the /lab page). Pictures that show two objects (a pair
     * of socks, two gloves) are not in the pool, because only one object
     * gets dots and the other one stays as loose lines. */
-  val pool: Vector[String] = Vector(
+  private val basePool: Vector[String] = Vector(
     // animals
     "🐟", "🐠", "🦋", "🐢", "🐘", "🦆", "🐇", "🐳", "🦈", "🐦", "🐬", "🐧",
     "🐌", "🐈", "🐕", "🐖", "🐄", "🐑", "🦛", "🦏", "🐋", "🦭", "🦢",
@@ -93,6 +93,10 @@ object DotToDot extends Activity:
     "❤️", "☂️", "🎈", "🔔", "🧸", "🦴", "🎸", "🎁", "⚽", "🔑", "💡", "🔨",
     "🎃", "👻", "🧲", "🔦", "🪣", "🪓", "🦷", "🖐️"
   )
+
+  /** All pictures: the pictures above, the more pictures of
+    * [[DotThemes.extraPictures]] and the pictures of all scene themes. */
+  val pool: Vector[String] = (basePool ++ DotThemes.extraPictures ++ DotThemes.themes.flatMap(_.pictures)).distinct
 
   // ---------- model ----------
 
@@ -476,6 +480,117 @@ object DotToDot extends Activity:
       result
     })
 
+  // ---------- scenes ----------
+
+  /** One picture of a scene: its dots and labels, its marker, and the
+    * detail layer, all in scene mm. */
+  final case class ScenePic(
+      emoji: String,
+      dots: Vector[Dot],
+      marker: DotScene.Marker,
+      detailUrl: String,
+      imgX: Double,
+      imgY: Double,
+      imgSize: Double
+  )
+
+  /** A scene of one theme: 3 to 5 pictures on one board. */
+  final case class Scene(theme: DotThemes.Theme, pics: Vector[ScenePic])
+
+  /** A traced scene picture before placement: its outline around (0, 0)
+    * from the start dot, and the raster square, in mm. */
+  private final case class ScenePart(emoji: String, outline: Vector[Pt], imgX: Double, imgY: Double, imgSize: Double, detailUrl: String)
+
+  private val partCache = mutable.Map.empty[(String, DotScene.SizeClass, Double, Double, DotRecipe), Option[ScenePart]]
+
+  /** The outline of a picture at a scene size (`scale` times the size of
+    * the class), with dots at least `gapMm` apart, in the limits of
+    * `recipe`. Cached like [[sheetPuzzle]]. */
+  private def scenePart(emoji: String, size: DotScene.SizeClass, scale: Double, gapMm: Double, recipe: DotRecipe): Option[ScenePart] =
+    val key = (emoji, size, scale, gapMm, recipe)
+    partCache.getOrElse(key, {
+      val result = preparedForSheet(emoji).toOption.flatMap { p =>
+        val xs = p.contour.map(_._1)
+        val ys = p.contour.map(_._2)
+        val (cx, cy) = ((xs.min + xs.max) / 2, (ys.min + ys.max) / 2)
+        // mm for each raster px.
+        val k = size.mm * scale / math.max(xs.max - xs.min, ys.max - ys.min).max(1e-9)
+        chooseDots(p.contour, recipe, gapMm / k, polygonIoU(p.comp, _)).map { raster =>
+          val local = raster.map((x, y) => ((x - cx) * k, (y - cy) * k))
+          val start = DotGeometry.startIndex(local, Board.Scene)
+          ScenePart(emoji, local.drop(start) ++ local.take(start), -cx * k, -cy * k, Raster * k, p.detailUrl)
+        }
+      }
+      if Pictures.colorFontFinal then partCache(key) = result
+      result
+    })
+
+  /** A scene of `theme` for the dot level `level` (the dots of each
+    * picture come from [[DotScene.sceneRecipe]]). `next` gives the next
+    * picture of the theme deck. A theme with an anchor has a scene only
+    * with its anchor in it (tried first), so that the scene shows what the
+    * name says. Pictures that look alike ([[DotThemes.alike]]) are not in
+    * one scene. The pictures are placed at random (see
+    * [[DotScene.place]]); the scene is accepted only when every label is
+    * clear across all pictures. None when no scene was found. */
+  def makeScene(theme: DotThemes.Theme, level: DotRecipe, next: () => String, rng: Random): Option[Scene] =
+    import DotScene.*
+    val board = Board.Scene
+    val labels = numbers(level.maxDots)
+    val k = pictureCount(rng)
+    // The pictures in the order of the deck (the anchor of the theme
+    // first); more are drawn when needed.
+    val drawn = mutable.ArrayBuffer.from(theme.anchor)
+    val maxDraws = theme.pictures.size * 2
+    var draws = 0
+    /** The i-th picture of the deck order, drawn when needed. */
+    def candidate(i: Int): Option[String] =
+      while drawn.size <= i && draws < maxDraws do
+        draws += 1
+        val e = next()
+        if !drawn.contains(e) then drawn += e
+      drawn.lift(i)
+    // The anchor stays first; `skip` pictures after it are not used.
+    val fixed = theme.anchor.size
+    def candidates(skip: Int): Iterator[String] =
+      (Iterator.range(0, fixed) ++ Iterator.from(fixed + skip)).map(candidate).takeWhile(_.isDefined).flatten
+    def pick(plan: Vector[SizeClass], scale: Double, factor: Double, skip: Int): Option[Vector[ScenePart]] =
+      val gap = DotGeometry.gapMm(board, labels) * factor
+      val used = mutable.Set.empty[String]
+      val parts = plan.flatMap { size =>
+        candidates(skip).filterNot(e => used(e) || used.exists(DotThemes.alike(e, _)))
+          .map(e => scenePart(e, size, scale, gap, sceneRecipe(level, size))).collectFirst { case Some(part) =>
+            used += part.emoji
+            part
+          }
+      }
+      Option.when(parts.size == plan.size && theme.anchor.forall(a => parts.exists(_.emoji == a)))(parts)
+    // When no layout of the first pictures has clear labels, the scene is
+    // tried again without the first one, then the first two pictures.
+    def attempt(skip: Int): Option[Scene] = compose(k, (plan, scale) =>
+      DotGeometry.GapFactors.iterator.flatMap { factor =>
+        pick(plan, scale, factor, skip).flatMap { parts =>
+          place(parts.map(_.outline), SceneArea, MarginMm, GapMm, rng).flatMap { offsets =>
+            val outlines = parts.zip(offsets).map((part, o) => part.outline.map((x, y) => (x + o._1, y + o._2)))
+            val dots = DotGeometry.placeAll(outlines, outlines.map(o => labels.take(o.size)), board, SceneArea)
+            Option.when(DotGeometry.unclearAll(dots, board, SceneArea).isEmpty) {
+              Scene(theme, parts.indices.toVector.map { i =>
+                val (part, (ox, oy)) = (parts(i), offsets(i))
+                ScenePic(part.emoji, dots(i), markerOf(i), part.detailUrl, part.imgX + ox, part.imgY + oy, part.imgSize)
+              })
+            }
+          }
+        }
+      }.nextOption()
+    )
+    // An anchor that fits no size at full scale: no scene, at once (a dense
+    // picture such as 🦕 on a level with few dots).
+    val anchorFits = theme.anchor.forall { a =>
+      val gap = DotGeometry.gapMm(board, labels)
+      SizeClass.values.exists(size => scenePart(a, size, 1.0, gap, sceneRecipe(level, size)).isDefined)
+    }
+    if anchorFits then Iterator.range(0, 3).flatMap(attempt).nextOption() else None
+
   /** Whether an emoji traces well is a fixed property of this platform's
     * font, so rejections are remembered and never re-traced. */
   private val knownBad = mutable.Set.empty[String]
@@ -522,6 +637,7 @@ object DotToDot extends Activity:
     div(
       child <-- labPage.map {
         case Some("levels") => renderLevels()
+        case Some("scenes") => renderScenes()
         case Some(page) => renderLab(page.toIntOption.getOrElse(0))
         case None =>
           ModeChooser.render(id, List(
@@ -728,7 +844,7 @@ object DotToDot extends Activity:
   private val LabPageSize = 8
 
   private def renderLab(pageIdx: Int): HtmlElement =
-    import DotToDotSheet.{Labels, Level, PerPage, SheetConfig}
+    import DotToDotSheet.{Level, PerPage, SheetConfig}
     div(
       cls := "dots-lab",
       pool.slice(pageIdx * LabPageSize, (pageIdx + 1) * LabPageSize).map { e =>
@@ -739,8 +855,8 @@ object DotToDot extends Activity:
             div(
               cls := "dots-lab-card dots-lab-card--levels",
               Level.values.toList.map { level =>
-                val c = SheetConfig(level, Labels.N1, PerPage.X2, hint = false)
-                val r = DotToDotSheet.recipe(c, AppState.lang.now())
+                val c = SheetConfig(level, PerPage.X2)
+                val r = DotToDotSheet.recipe(c)
                 build(prep, r, c.perPage.board, numbers(r.maxDots)) match
                   case Right(t) =>
                     div(
@@ -756,57 +872,136 @@ object DotToDot extends Activity:
     )
 
   /** /lab/levels: for each dot level, how many pictures make a puzzle on
-    * each board size (numbers) and with each label kind (4 per page), and
-    * which pictures pass. The pictures are traced one by one with a pause
-    * between them, so the page stays responsive. */
+    * each board size, and which pictures pass. Then for each dot level and
+    * scene size, how many pictures make a scene picture (at full size,
+    * with the first gap), how many pictures of each theme do at each
+    * level, how many pictures of the pool pass anything, and the pictures
+    * that pass nothing. The pictures
+    * are traced one by one with a pause between them, so the page stays
+    * responsive. */
   private def renderLevels(): HtmlElement =
-    import DotToDotSheet.{Labels, Level, PerPage, SheetConfig}
-    val lang = AppState.lang.now()
+    import DotToDotSheet.{Level, PerPage, SheetConfig}
+    import DotScene.SizeClass
     val combos: Vector[SheetConfig] =
-      (for l <- Level.values.toVector; p <- PerPage.values.toVector yield SheetConfig(l, Labels.N1, p, hint = false)) ++
-        (for l <- Level.values.toVector; k <- Vector(Labels.By2, Labels.By5, Labels.By10, Labels.Abc)
-          yield SheetConfig(l, k, PerPage.X4, hint = false))
+      for l <- Level.values.toVector; p <- PerPage.values.toVector if p != PerPage.Scene yield SheetConfig(l, p)
     def comboId(c: SheetConfig): String =
       val board = c.perPage match
         case PerPage.X1 => "one"
         case PerPage.X2 => "two"
         case PerPage.X4 => "four"
-      s"${c.level}-$board-${c.labels}".toLowerCase
-    val rows = Var(Vector.empty[(String, Vector[Either[String, Traced]])])
+        case PerPage.Scene => "scene"
+      s"${c.level}-$board".toLowerCase
+    // The scene combos: each dot level with each size.
+    val sizes = for l <- Level.values.toVector; size <- SizeClass.values.toVector yield (l, size)
+    def sceneLevel(l: Level): DotRecipe = DotToDotSheet.recipe(SheetConfig(l, PerPage.Scene))
+    /** One picture: the puzzle of each combo, and the dot count of the
+      * scene picture of each level and size (None when it fails). */
+    final case class Row(emoji: String, puzzles: Vector[Either[String, Traced]], scene: Vector[Option[Int]]):
+      def inScene: Boolean = scene.exists(_.isDefined)
+      def passes: Boolean = inScene || puzzles.exists(_.isRight)
+    val rows = Var(Vector.empty[Row])
     val done = Var(false)
     def step(i: Int): Unit =
       if i >= pool.size then done.set(true)
       else
         val e = pool(i)
-        val results = prepare(e) match
-          case Left(reason) => combos.map(_ => Left(reason))
+        val row = prepare(e) match
+          case Left(reason) => Row(e, combos.map(_ => Left(reason)), sizes.map(_ => None))
           case Right(prep) =>
-            combos.map { c =>
-              val r = DotToDotSheet.recipe(c, lang)
-              build(prep, r, c.perPage.board, DotToDotSheet.labelTexts(c.labels, lang, r.maxDots))
-            }
-        rows.update(_ :+ (e, results))
+            Row(
+              e,
+              combos.map { c =>
+                val r = DotToDotSheet.recipe(c)
+                build(prep, r, c.perPage.board, numbers(r.maxDots))
+              },
+              sizes.map { (l, size) =>
+                val level = sceneLevel(l)
+                val gap = DotGeometry.gapMm(Board.Scene, numbers(level.maxDots))
+                scenePart(e, size, 1.0, gap, DotScene.sceneRecipe(level, size)).map(_.outline.size)
+              }
+            )
+        rows.update(_ :+ row)
         val _ = js.timers.setTimeout(0)(step(i + 1))
     def cell(r: Either[String, Traced]): HtmlElement = r match
       case Right(t) => td(cls := "dots-lab-pass", s"${t.puzzle.dots.size}${if t.gapFactor > 1 then "+" else ""}")
       case Left(reason) => td(cls := "dots-lab-fail", title := reason, "✗")
+    def sceneCell(r: Option[Int]): HtmlElement = r match
+      case Some(n) => td(cls := "dots-lab-pass", n.toString)
+      case None => td(cls := "dots-lab-fail", "✗")
+    def sizeId(ls: (Level, SizeClass)): String = s"scene-${ls._1}-${ls._2}".toLowerCase
     div(
       cls := "dots-lab-levels",
       onMountCallback(_ => step(0)),
       child.maybe <-- done.signal.map(d => Option.when(d)(div(dataAttr("testid") := "dtd-lab-done", "done"))),
+      div("pool passing: ", span(dataAttr("testid") := "dtd-lab-pool-pass", child.text <-- rows.signal.map(_.count(_.passes).toString))),
+      div("pool passing nothing: ",
+        span(dataAttr("testid") := "dtd-lab-pool-fail", child.text <-- rows.signal.map(_.filterNot(_.passes).map(_.emoji).mkString(" ")))),
       table(
-        thead(tr(th("picture"), combos.map(c => th(comboId(c))))),
+        thead(tr(th("theme"), Level.values.toList.map(l => th(s"scene pictures ${l.toString.toLowerCase}")))),
+        tbody(
+          DotThemes.themes.map { theme =>
+            tr(td(theme.id),
+              Level.values.toList.map { l =>
+                val ks = sizes.indices.filter(sizes(_)._1 == l)
+                td(dataAttr("testid") := s"dtd-lab-theme-${l.toString.toLowerCase}-${theme.id}",
+                  child.text <-- rows.signal.map(_.count(r => theme.pictures.contains(r.emoji) && ks.exists(r.scene(_).isDefined)).toString))
+              })
+          }
+        )
+      ),
+      table(
+        thead(tr(th("picture"), combos.map(c => th(comboId(c))), sizes.map(size => th(sizeId(size))))),
         tbody(
           tr(
             td("passing"),
             combos.indices.map(k =>
               td(dataAttr("testid") := s"dtd-lab-count-${comboId(combos(k))}",
-                child.text <-- rows.signal.map(_.count(_._2(k).isRight).toString)))
+                child.text <-- rows.signal.map(_.count(_.puzzles(k).isRight).toString))),
+            sizes.indices.map(k =>
+              td(dataAttr("testid") := s"dtd-lab-count-${sizeId(sizes(k))}",
+                child.text <-- rows.signal.map(_.count(_.scene(k).isDefined).toString)))
           ),
-          children <-- rows.signal.map(_.map((e, rs) => tr(td(e), rs.map(cell))))
+          children <-- rows.signal.map(_.map(r => tr(td(r.emoji), r.puzzles.map(cell), r.scene.map(sceneCell))))
         )
       )
     )
+  /** /lab/scenes: one scene for each dot level and theme, from a fixed
+    * seed, with the number of pictures, whether all labels are clear, and
+    * the time to make it (ms; a cold trace on the first visit). The scenes
+    * are made one by one with a pause between them, so the page stays
+    * responsive. */
+  private def renderScenes(): HtmlElement =
+    import DotToDotSheet.{Level, PerPage, SheetConfig}
+    val jobs = for l <- Level.values.toVector; t <- DotThemes.themes yield (l, t)
+    val cards = Var(Vector.empty[HtmlElement])
+    def card(l: Level, theme: DotThemes.Theme): HtmlElement =
+      val id = s"${l.toString.toLowerCase}-${theme.id}"
+      val rng = new Random(theme.id.hashCode.toLong)
+      val deck = Iterator.continually(rng.shuffle(theme.pictures)).flatten
+      val t0 = js.Date.now()
+      val made = makeScene(theme, DotToDotSheet.recipe(SheetConfig(l, PerPage.Scene)), () => deck.next(), rng)
+      val ms = math.round(js.Date.now() - t0).toString
+      made match
+        case None =>
+          div(cls := "dots-lab-card--rejected", dataAttr("testid") := s"dtd-lab-scene-$id",
+            dataAttr("pics") := "0", dataAttr("clear") := "false", dataAttr("ms") := ms, s"$id: no scene")
+        case Some(scene) =>
+          val clear = DotGeometry.unclearAll(scene.pics.map(_.dots), Board.Scene, DotScene.SceneArea).isEmpty
+          div(
+            cls := "dots-lab-scene",
+            dataAttr("testid") := s"dtd-lab-scene-$id",
+            dataAttr("pics") := scene.pics.size.toString,
+            dataAttr("clear") := clear.toString,
+            dataAttr("ms") := ms,
+            div(cls := "dots-lab-meta", s"$id (${ms} ms): ${scene.pics.map(p => s"${p.emoji} ${p.dots.size}").mkString("  ")}"),
+            DotToDotSheet.sceneView(scene)
+          )
+    def step(i: Int): Unit =
+      if i < jobs.size then
+        cards.update(_ :+ card(jobs(i)._1, jobs(i)._2))
+        val _ = js.timers.setTimeout(0)(step(i + 1))
+    div(cls := "dots-lab-scenes", onMountCallback(_ => step(0)), children <-- cards.signal)
+
   private def labBoard(p: Puzzle): SvgElement =
     svg.svg(
       svg.cls := "dots-lab-svg",

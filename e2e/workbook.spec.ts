@@ -722,35 +722,45 @@ test("a Dot to Dot row has its own settings form; they save and print", async ({
   await page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
   await bookWith(page, "Dots", [{ s: "dot-to-dot", c: 1, p: "d15.n1.x1.hint" } as any])
   const row = dotRows(page)
+  // An old token with a label kind and a hint is the Easy preset now.
   await expect(row.getByTestId("wbk-row-summary")).toHaveText("Easy")
 
   // The summary unfolds the form; a change shows in the summary.
   await row.getByTestId("wbk-row-summary").click()
   await expect(row.getByTestId("dtd-preview").locator(".dts-board")).toHaveCount(1, { timeout: 30_000 })
-  await row.getByTestId("dtd-labels-by2").click()
   await row.getByTestId("dtd-level-d30").click()
-  await expect(row.getByTestId("wbk-row-summary")).toHaveText("Up to 30 · 2, 4, 6")
+  await row.getByTestId("dtd-per-x4").click()
+  await expect(row.getByTestId("wbk-row-summary")).toHaveText("Up to 30")
 
   // Saved: a reload keeps the settings.
   await page.reload()
-  await expect(dotRows(page).getByTestId("wbk-row-summary")).toHaveText("Up to 30 · 2, 4, 6")
+  await expect(dotRows(page).getByTestId("wbk-row-summary")).toHaveText("Up to 30")
 
-  // Printed: one board with a hint; the labels count by 2.
+  // Printed: four boards, numbers from 1, no hint.
   await page.locator(".wbk-print-btn").click()
-  await expect.poll(async () => page.evaluate(() => (window as any).__printCalls), { timeout: 30_000 }).toBeGreaterThan(0)
-  await expect(page.locator(".print-only .dts-board")).toHaveCount(1)
-  await expect(page.locator(".print-only .dts-hint")).toHaveCount(1)
-  await expect(page.locator(".print-only .dts-num").nth(1)).toHaveText("4")
+  await expect.poll(async () => page.evaluate(() => (window as any).__printCalls), { timeout: 60_000 }).toBeGreaterThan(0)
+  await expect(page.locator(".print-only .dts-board")).toHaveCount(4)
+  await expect(page.locator(".print-only .dts-hint")).toHaveCount(0)
+  await expect(page.locator(".print-only .dts-num").first()).toHaveText("1")
+})
+
+test("a Dot to Dot row with the Hard preset prints a scene", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
+  await bookWith(page, "Scenes", [{ s: "dot-to-dot", c: 2, p: "scene.x1" } as any])
+  await expect(dotRows(page).getByTestId("wbk-row-summary")).toHaveText("Hard")
+  await page.locator(".wbk-print-btn").click()
+  await expect.poll(async () => page.evaluate(() => (window as any).__printCalls), { timeout: 90_000 }).toBeGreaterThan(0)
+  await expect(page.locator(".print-only .dts-scene")).toHaveCount(2)
 })
 
 test("books saved with the old Dot to Dot row keep today's sheet", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
   await bookWith(page, "Old dots", [{ s: "dot-to-dot", c: 1 }])
-  await expect(dotRows(page).getByTestId("wbk-row-summary")).toHaveText("Hard")
+  await expect(dotRows(page).getByTestId("wbk-row-summary")).toHaveText("Up to 45")
   await page.locator(".wbk-print-btn").click()
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls), { timeout: 30_000 }).toBeGreaterThan(0)
   await expect(page.locator(".print-only .dts-board")).toHaveCount(2)
-  await expect(page.locator(".print-only .dts-hint")).toHaveCount(0)
+  await expect(page.locator(".print-only .dts-scene")).toHaveCount(0)
 })
 
 test("book presets give Dot to Dot rows by age", async ({ page }) => {

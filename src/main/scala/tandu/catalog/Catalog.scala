@@ -115,7 +115,7 @@ object Catalog:
       letters.entry("letters", _.letterTracing.lower, "medium", tag = false)(identity),
       letters.entry("picture-words", _.letterTracing.form.pictureWords, "easy", tag = false)(_.copy(items = "", words = true)),
       dots.entry("dtd-numbers", _.catalog.numbers, "easy")(identity),
-      dots.entry("dtd-letters", _.catalog.letters, "medium")(_.copy(labels = DotToDotSheet.Labels.Abc)),
+      dots.entry("dtd-scene", _.dotToDot.form.scene, "hard")(identity),
       seek.entry("snf-find", _.offline.seekAndFind.form.taskFind, "medium")(identity),
       seek.token("snf-count", _.catalog.countCircle, SeekAndFind.countSheetToken),
       seek.token("snf-count-write", _.catalog.countWrite,

@@ -196,13 +196,39 @@ object SheetBuilder:
       )
     )
 
+  /** Where a print page is in the app, and the URL segment that keeps its
+    * recipe token: `/activity/<id>/print/<token>` for the print mode of an
+    * activity, `/tool/<id>/<token>` for a tool (for example Paper). */
+  enum PrintRoute:
+    case Activity(activityId: String)
+    case Tool(toolId: String)
+
+    /** The activity id or the tool id. */
+    def id: String = this match
+      case Activity(a) => a
+      case Tool(t)     => t
+
+    /** The token in `page` when `page` is this print page with a token. */
+    def tokenOf(page: Page): Option[String] = (this, page) match
+      case (Activity(a), Page.Activity(b, "print" :: token :: _)) if a == b => Some(token)
+      case (Tool(a), Page.Tool(b, token :: _)) if a == b                  => Some(token)
+      case _                                                              => None
+
+    /** This print page with `token`. */
+    def pageOf(token: String): Page = this match
+      case Activity(a) => Page.Activity(a, List("print", token))
+      case Tool(t)     => Page.Tool(t, List(token))
+
   /** The print mode of an activity. `intro` comes first (the rules card).
     * The recipe and the page count are kept in the URL segment after
     * "print". */
   def printPage[C, P](spec: Spec[C, P], activityId: String, intro: HtmlElement): HtmlElement =
-    val urlToken = Routing.router.currentPageSignal.now() match
-      case Page.Activity(`activityId`, "print" :: token :: _) => Some(token)
-      case _ => None
+    printPage(spec, PrintRoute.Activity(activityId), intro)
+
+  /** The print page at `route`. `intro` comes first (the rules card). The
+    * recipe and the page count are kept in the URL segment of the route. */
+  def printPage[C, P](spec: Spec[C, P], route: PrintRoute, intro: HtmlElement): HtmlElement =
+    val urlToken = route.tokenOf(Routing.router.currentPageSignal.now())
     val config = Var(urlToken.fold(spec.presets.head.config)(spec.decode))
     val pages = Var(urlToken.fold(1)(decodePages))
     val seed = Var(Random.nextLong())
@@ -235,7 +261,7 @@ object SheetBuilder:
       // Keep the URL in step with the form, so the page can be bookmarked
       // or shared. Replace, not push: each tap must not add a history entry.
       recipe.combineWith(pages.signal).changes --> { (c, n) =>
-        Routing.replace(Page.Activity(activityId, List("print", spec.encode(c) + encodePages(n))))
+        Routing.replace(route.pageOf(spec.encode(c) + encodePages(n)))
       },
       // Ctrl+P and the browser menu print too, not only the Print button.
       windowEvents(_.onBeforePrint) --> (_ => printing.set(true)),

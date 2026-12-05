@@ -14,7 +14,9 @@ enum Page:
   /** The print hub: the workbook, the print catalog and paper. */
   case Print
   case Activity(id: String, path: List[String] = Nil)
-  case Tool(id: String)
+  /** A tool. `path` is the rest of the URL after the tool id: the recipe
+    * token of the Paper print page, or nothing. */
+  case Tool(id: String, path: List[String] = Nil)
   case Workbook(book: Option[String] = None)
   /** A shared workbook recipe arriving as a link; `payload` is the encoded
     * recipe, imported on visit (see WorkbookPage). */
@@ -72,11 +74,11 @@ object Routing:
   /** The path of the old catalog address. */
   val LegacyCatalogPath: String = "/catalog"
 
-  private val routeTool: Route[Page.Tool, String] =
-    Route[Page.Tool, String](
-      encode = _.id,
-      decode = id => Page.Tool(id),
-      pattern = root / "tool" / segment[String] / endOfSegments
+  private val routeTool: Route[Page.Tool, (String, List[String])] =
+    Route[Page.Tool, (String, List[String])](
+      encode = t => (t.id, t.path),
+      decode = (id, path) => Page.Tool(id, path),
+      pattern = root / "tool" / segment[String] / remainingSegments
     )
 
   private def serialize(page: Page): String = page match
@@ -85,7 +87,8 @@ object Routing:
     case Page.Print              => "pr"
     case Page.Activity(i, Nil)   => s"a:$i"
     case Page.Activity(i, path)  => s"a:$i/${path.mkString("/")}"
-    case Page.Tool(i)            => s"t:$i"
+    case Page.Tool(i, Nil)       => s"t:$i"
+    case Page.Tool(i, path)      => s"t:$i/${path.mkString("/")}"
     case Page.Workbook(None)     => "w"
     case Page.Workbook(Some(i))  => s"w:$i"
     case Page.WorkbookShared(p)  => s"ws:$p"
@@ -103,7 +106,10 @@ object Routing:
       parts match
         case Nil       => Page.Home
         case id :: tail => Page.Activity(id, tail)
-    else if s.startsWith("t:") then Page.Tool(s.drop(2))
+    else if s.startsWith("t:") then
+      s.drop(2).split("/").toList match
+        case Nil        => Page.Home
+        case id :: tail => Page.Tool(id, tail)
     else Page.Home
 
   val router: Router[Page] = new Router[Page](
@@ -128,7 +134,7 @@ object Routing:
     case Page.Print           => s"${s.sides.print} — ${s.appTitle}"
     case Page.Activity(id, _) =>
       Registry.byId(id).map(a => s"${a.name(s)} — ${s.appTitle}").getOrElse(s.appTitle)
-    case Page.Tool(id)        =>
+    case Page.Tool(id, _)     =>
       Tools.byId(id).map(t => s"${t.name(s)} — ${s.appTitle}").getOrElse(s.appTitle)
     case Page.Workbook(_)        => s"${s.workbook.name} — ${s.appTitle}"
     case Page.WorkbookShared(_)  => s"${s.workbook.name} — ${s.appTitle}"

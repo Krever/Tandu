@@ -22,7 +22,7 @@ class CatalogSpec extends AnyFunSuite:
   private def entry(key: String): Entry = entries.find(_.key == key).get
 
   test("numbers are 1…N with no gaps; keys are distinct") {
-    val _ = assert(entries.size == 39)
+    val _ = assert(entries.size == 40)
     val _ = assert(numbered.map(_._1) == (1 to entries.size).toVector)
     val _ = assert(numbered.map(_._2) == entries)
     assert(entries.map(_.key).distinct.size == entries.size)
@@ -48,7 +48,7 @@ class CatalogSpec extends AnyFunSuite:
   }
 
   test("every sheet token decodes to a recipe that encodes back to the same token") {
-    val _ = assert(sheets.size == 36)
+    val _ = assert(sheets.size == 40)
     for (e, s) <- sheets do
       val _ = assert(s.canonical == s.token, e.key)
   }
@@ -82,7 +82,13 @@ class CatalogSpec extends AnyFunSuite:
     val _ = assert(entry("battleships").source.row.contains(tandu.workbook.Workbook.Row("battleships", 1, Some("s10.n10"))))
     val _ = assert(entry("categories").source.open.contains(tandu.Page.Activity("categories", List("print", "basic.r3"))))
     val _ = assert(entry("math-pyramids").source.open.contains(tandu.Page.Activity("math-practice", List("print", "pyramids.n20"))))
-    val _ = assert(entry("paper-lined").source.open.contains(tandu.Page.Tool("paper")))
+    val _ = assert(entry("paper-blank").source.open.contains(tandu.Page.Tool("paper", List("blank.m"))))
+    val _ = assert(entry("paper-lined").source.open.contains(tandu.Page.Tool("paper", List("lined.m"))))
+    val _ = assert(entry("paper-squared").source.open.contains(tandu.Page.Tool("paper", List("squared.s"))))
+    val _ = assert(entry("paper-handwriting").source.open.contains(tandu.Page.Tool("paper", List("hand.m"))))
+    val _ = assert(entry("paper-handwriting").source.row.contains(tandu.workbook.Workbook.Row("paper", 1, Some("hand.m"))))
+    val _ = assert(entries.filter(_.groupId == "paper").map(_.key) ==
+      Vector("paper-blank", "paper-lined", "paper-squared", "paper-handwriting"))
     assert(entry("memory").source.open.contains(tandu.Page.Activity("memory", List("print", "n12"))))
   }
 
@@ -109,11 +115,11 @@ class CatalogSpec extends AnyFunSuite:
   // ---------- kinds and the filter ----------
 
   test("to play with entries are last, after all worksheets") {
-    val _ = assert(entries.size == 39)
+    val _ = assert(entries.size == 40)
     val _ = assert(numbered.filter(_._2.kind == Kind.ToPlay).map((n, e) => (n, e.key)) ==
-      Vector(35 -> "memory", 36 -> "tic-tac-toe", 37 -> "gomoku", 38 -> "battleships", 39 -> "categories"))
-    val _ = assert(numbered.take(34).forall(_._2.kind == Kind.Worksheet))
-    assert(numbered(33)._2.key == "paper-squared")
+      Vector(36 -> "memory", 37 -> "tic-tac-toe", 38 -> "gomoku", 39 -> "battleships", 40 -> "categories"))
+    val _ = assert(numbered.take(35).forall(_._2.kind == Kind.Worksheet))
+    assert(numbered(34)._2.key == "paper-handwriting")
   }
 
   test("each group holds one kind") {
@@ -122,8 +128,8 @@ class CatalogSpec extends AnyFunSuite:
   }
 
   test("filters keep the numbers") {
-    val _ = assert(groupsOf(Filter.ToPlay).flatMap(_._2).map(_._1) == (35 to 39).toVector)
-    val _ = assert(groupsOf(Filter.Worksheets).flatMap(_._2).map(_._1) == (1 to 34).toVector)
+    val _ = assert(groupsOf(Filter.ToPlay).flatMap(_._2).map(_._1) == (36 to 40).toVector)
+    val _ = assert(groupsOf(Filter.Worksheets).flatMap(_._2).map(_._1) == (1 to 35).toVector)
     val _ = assert(groupsOf(Filter.All).flatMap(_._2) == numbered)
     // Group names are functions: compare the ids.
     assert(groupsOf(Filter.All).map((g, es) => (g.id, es)) == groups.map((g, es) => (g.id, es)))
@@ -145,24 +151,24 @@ class CatalogSpec extends AnyFunSuite:
 
   test("printed pages under All: the games last, under the heading") {
     val ps = printPages(Filter.All)
-    val _ = assert(cellsPerPage(ps) == Vector(9, 9, 9, 7, 5))
+    val _ = assert(cellsPerPage(ps) == Vector(9, 9, 9, 8, 5))
     val _ = assert(ps.map(_.title) == Vector(true, false, false, false, false))
-    val _ = assert(numbersOf(ps) == (1 to 39).toVector)
+    val _ = assert(numbersOf(ps) == (1 to 40).toVector)
     val _ = assert(ps.forall(_.blocks.forall(b => b.cells.nonEmpty && b.cells.size <= RowCells)))
     val headed = ps.flatMap(_.blocks).filter(_.heading)
     val _ = assert(headed.size == 1)
     val _ = assert(ps(4).blocks.head.heading)
-    assert(ps(4).blocks.flatMap(_.cells.map(_._1)) == (35 to 39).toVector)
+    assert(ps(4).blocks.flatMap(_.cells.map(_._1)) == (36 to 40).toVector)
   }
 
   test("printed pages under Worksheets and To play with") {
     val ws = printPages(Filter.Worksheets)
-    val _ = assert(cellsPerPage(ws) == Vector(9, 9, 9, 7))
-    val _ = assert(numbersOf(ws) == (1 to 34).toVector)
+    val _ = assert(cellsPerPage(ws) == Vector(9, 9, 9, 8))
+    val _ = assert(numbersOf(ws) == (1 to 35).toVector)
     val _ = assert(!ws.exists(_.blocks.exists(_.heading)))
     val play = printPages(Filter.ToPlay)
     val _ = assert(play.size == 1 && play.head.title)
-    val _ = assert(numbersOf(play) == (35 to 39).toVector)
+    val _ = assert(numbersOf(play) == (36 to 40).toVector)
     assert(!play.head.blocks.exists(_.heading))
   }
 

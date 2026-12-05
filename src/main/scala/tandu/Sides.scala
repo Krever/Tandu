@@ -31,7 +31,7 @@ object Sides:
     case Page.Print                                 => Some(Side.Print)
     case Page.Activity(id, PrintMode :: _) if printable(id) => Some(Side.Print)
     case Page.Activity(_, _)                        => Some(Side.Play)
-    case Page.Tool(id)                              => Some(if id == "paper" then Side.Print else Side.Play)
+    case Page.Tool(id, _)                           => Some(if id == "paper" then Side.Print else Side.Play)
     case Page.Workbook(_) | Page.WorkbookShared(_)  => Some(Side.Print)
 
   /** The hub page of a side. */

@@ -7,13 +7,15 @@ import { guardConsole, printA4, startPrinting } from "./helpers"
 
 guardConsole(test, expect)
 
-const N = 39
-// The last worksheet (squared paper); the games ("to play with") come after it.
-const PAPER = 34
-const MEMORY = 35
-const TTT = 36
-const BATTLESHIPS = 38
-const CATEGORIES = 39
+const N = 40
+// The last worksheet (handwriting paper); the games ("to play with") come after it.
+const PAPER = 35
+// Squared paper, 5 mm: the card before the handwriting paper.
+const SQUARED = 34
+const MEMORY = 36
+const TTT = 37
+const BATTLESHIPS = 39
+const CATEGORIES = 40
 const mm = (px: number) => px / (96 / 25.4)
 const english = (page) => page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
 const card = (page, n: number) => page.getByTestId(`cat-card-${n}`)
@@ -201,7 +203,7 @@ test("each card is a link to its print page, with an Open sign", async ({ page }
   await expect(page.getByTestId("cat-open-21")).toHaveAttribute("href", "/activity/math-practice/print/pyramids.n20")
   await expect(page.getByTestId("cat-open-21")).toContainText("Open")
   await expect(page.getByTestId(`cat-open-${MEMORY}`)).toHaveAttribute("href", "/activity/memory/print/n12")
-  await expect(page.getByTestId(`cat-open-${PAPER}`)).toHaveAttribute("href", "/tool/paper")
+  await expect(page.getByTestId(`cat-open-${PAPER}`)).toHaveAttribute("href", "/tool/paper/hand.m")
   await expect(card(page, 21).locator(".cat-thumb")).toHaveCSS("cursor", "pointer")
   // The keyboard: Enter on the focused link opens the page.
   await page.getByTestId("cat-open-21").focus()
@@ -354,7 +356,7 @@ test("printing under All: 9 examples per page, the games last under their headin
   const pages = page.locator(".print-only .cat-print-page")
   await expect(pages).toHaveCount(5)
   const printed = await printedNumbers(page)
-  expect(printed.map((p) => p.length)).toEqual([9, 9, 9, 7, 5])
+  expect(printed.map((p) => p.length)).toEqual([9, 9, 9, 8, 5])
   expect(printed.flat()).toEqual(range(1, N))
   await expect(page.locator(".print-only .cat-cell .printable")).toHaveCount(N)
   await expect(page.locator(".print-only .cat-print__title")).toHaveCount(1)
@@ -384,13 +386,13 @@ test("printing under To play with: only the games, on one page", async ({ page }
   await pagesFit(page, 1)
 })
 
-test("printing under Worksheets: 34 examples on 4 pages", async ({ page }) => {
+test("printing under Worksheets: 35 examples on 4 pages", async ({ page }) => {
   await english(page)
   await page.goto("/print")
   await page.getByTestId("cat-filter-worksheets").click()
   await page.getByTestId("cat-print").click()
   const printed = await printedNumbers(page)
-  expect(printed.map((p) => p.length)).toEqual([9, 9, 9, 7])
+  expect(printed.map((p) => p.length)).toEqual([9, 9, 9, 8])
   expect(printed.flat()).toEqual(range(1, PAPER))
   await expect(page.getByTestId("cat-print-play-head")).toHaveCount(0)
   await pagesFit(page, 4)
@@ -521,8 +523,8 @@ test("no thumbnail runs past its page, on the screen and on paper", async ({ pag
 test("paper fits a narrower frame and keeps 10 mm lines and 5 mm squares", async ({ page }) => {
   await english(page)
   await page.goto("/print")
-  await card(page, PAPER).scrollIntoViewIfNeeded()
-  const squared = card(page, PAPER).locator(".wbk-paper--squared")
+  await card(page, SQUARED).scrollIntoViewIfNeeded()
+  const squared = card(page, SQUARED).locator(".wbk-paper--squared")
   await expect(squared).toBeVisible()
   // A frame 120 mm wide.
   await squared.evaluate((el) => { (el.parentElement as HTMLElement).style.width = "120mm" })
@@ -562,9 +564,9 @@ test("the Paper tool and the workbook still print paper at full size", async ({ 
   await capturePaperAtPrint(page)
   await page.setViewportSize({ width: 794, height: 1123 })
   await page.emulateMedia({ media: "print" })
-  await page.goto("/tool/paper")
+  await page.goto("/tool/paper/squared.s")
   // Print media hides the buttons: send the click event directly.
-  await page.locator(".paper-print-actions button").nth(2).dispatchEvent("click")
+  await page.getByTestId("paper-print").dispatchEvent("click")
   await expect.poll(() => page.evaluate(() => (window as any).__paper)).toEqual([{ kind: "wbk-paper wbk-paper--squared", w: 190, h: 235, step: 5 }])
   await page.evaluate(() => localStorage.setItem("tandu.workbook.books", JSON.stringify([
     { id: "p1", cover: false, name: "P", emoji: "🦊", rows: [{ s: "paper-lined", c: 1 }] },

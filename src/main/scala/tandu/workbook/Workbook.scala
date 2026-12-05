@@ -4,6 +4,7 @@ import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import tandu.activities.{BattleshipsSheet, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
+import tandu.tools.PaperSheet
 import tandu.ui.SheetBuilder
 
 import scala.scalajs.js
@@ -191,48 +192,17 @@ object Workbook:
       sheetSource("battleships", _.battleships.name, BattleshipsSheet.sheetSpec, BattleshipsSheet.tokenSummary,
         default = Some(BattleshipsSheet.defaultConfig))
     )),
-    // Generic paper — drawing, free writing, own sums. No generator at all.
+    // Generic paper: drawing, free writing, own sums. One source with its
+    // own form (the print page's form): kind and size. A row without
+    // settings prints the default: lined, 10 mm.
     Group("paper", "📄", "sky", _.workbook.paperName, List(
-      Source("paper-blank", _.workbook.paperBlank, _.workbook.paperName, _ => paperSheetBody("blank")),
-      Source("paper-lined", _.workbook.paperLined, _.workbook.paperName, _ => paperSheetBody("lined")),
-      Source("paper-squared", _.workbook.paperSquared, _.workbook.paperName, _ => paperSheetBody("squared"))
+      sheetSource("paper", _.workbook.paperName, PaperSheet.sheetSpec, PaperSheet.tokenSummary)
     ))
   )
 
   /** Resolve a stored source id to its kind and variant. */
   def byId(id: String): Option[(Group, Source)] =
     groups.iterator.flatMap(g => g.sources.find(_.id == id).map(g -> _)).nextOption()
-
-  // Paper geometry in mm: 10 mm ruling, 5 mm squares (the school-notebook
-  // standards). SVG strokes, not CSS backgrounds, because browsers skip
-  // backgrounds when printing by default. The SVG has no viewBox: the
-  // lengths are true mm, and the sheet is as wide as its frame (190 mm on
-  // a printed page, less in a preview or a catalog thumbnail). The lines
-  // across use the full width; the SVG clips the lines that run past it.
-  private val PaperW = 190
-  private val PaperH = 235
-
-  /** Public: the Paper tool prints the same sheets outside any book. */
-  def paperSheetBody(kind: String): HtmlElement =
-    div(
-      cls := s"wbk-paper wbk-paper--$kind",
-      kind match
-        case "blank" => emptyNode
-        case "lined" =>
-          svg.svg(
-            svg.cls := "wbk-paper-svg",
-            (1 until PaperH / 10).map(i => paperLine("0", s"${i * 10}mm", "100%", s"${i * 10}mm"))
-          )
-        case _ =>
-          svg.svg(
-            svg.cls := "wbk-paper-svg",
-            (0 to PaperH / 5).map(i => paperLine("0", s"${i * 5}mm", "100%", s"${i * 5}mm")) ++
-              (0 to PaperW / 5).map(i => paperLine(s"${i * 5}mm", "0", s"${i * 5}mm", "100%"))
-          )
-    )
-
-  private def paperLine(x1: String, y1: String, x2: String, y2: String): SvgElement =
-    svg.line(svg.cls := "wbk-paper-line", svg.x1 := x1, svg.y1 := y1, svg.x2 := x2, svg.y2 := y2)
 
   // ---------- presets ----------
 
@@ -331,9 +301,9 @@ object Workbook:
       }*)
 
     /** Old source ids of Seek & Find, Maze, Sudoku, Word Search, Guide
-      * Robot, Math, Read & Spell, Letter Tracing and the game grids, mapped
-      * to (new source id, settings token of the same sheet). Books saved
-      * before these kinds got their forms keep their pages. */
+      * Robot, Math, Read & Spell, Letter Tracing, the game grids and
+      * Paper, mapped to (new source id, settings token of the same sheet).
+      * Books saved before these kinds got their forms keep their pages. */
     private val legacyRows: Map[String, (String, String)] =
       presetRows("seek-and-find", SeekAndFind.sheetSpec) +
         ("seek-and-find-count" -> ("seek-and-find", SeekAndFind.countSheetToken)) ++
@@ -344,7 +314,8 @@ object Workbook:
         presetRows("math", MathSheet.sheetSpec) ++
         presetRows("word-builder", WordSheet.sheetSpec) ++
         LetterTracingSheet.legacyTokens.map((id, token) => id -> ("letter-tracing", token)) ++
-        TicTacToeSheet.legacyTokens.map((id, token) => id -> ("tic-tac-toe", token))
+        TicTacToeSheet.legacyTokens.map((id, token) => id -> ("tic-tac-toe", token)) ++
+        PaperSheet.legacyTokens.map((id, token) => id -> ("paper", token))
 
     /** The old `<kind>-easy|medium|hard` source ids of a kind, mapped to
       * the kind and the token of the preset of the same name. */

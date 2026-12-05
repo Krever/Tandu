@@ -188,6 +188,7 @@ const BACK: [string, RegExp][] = [
   ["/tool/timer", /\/play$/],
   ["/tool/paint", /\/play$/],
   ["/tool/paper", /\/print$/],
+  ["/tool/paper/hand.l", /\/print$/],
   ["/workbook", /\/print$/],
 ]
 
@@ -299,14 +300,16 @@ test("the print hub: the workbook card first, the catalog, paper last among the 
   await expect(first).toHaveClass(/workbook-hero/)
   await expect(page.locator(".cat-group").first()).toBeVisible()
   await expect(page.getByTestId("cat-print")).toBeVisible()
-  // Paper (blank, lined, squared) is the last worksheet group, right
-  // before the pages to play with; a card opens the Paper page.
+  // Paper (blank, lined, squared, writing lines) is the last worksheet
+  // group, right before the pages to play with; a card opens the Paper
+  // page with its recipe.
   const paper = page.locator(".cat-group:has(+ .cat-kind-head)")
   await expect(page.locator(".cat-group").last().locator(".cat-group__title")).toHaveText("Categories")
   await expect(paper.locator(".cat-group__title")).toHaveText("Paper")
-  await expect(paper.locator(".cat-card")).toHaveCount(3)
+  await expect(paper.locator(".cat-card")).toHaveCount(4)
   await paper.locator(".cat-card__open").first().click()
-  await expect(page).toHaveURL(/\/tool\/paper$/)
+  await expect(page).toHaveURL(/\/tool\/paper\/blank\.m$/)
+  await expect(page.getByTestId("paper-kind-blank")).toHaveClass(/is-active/)
   await page.getByTestId("header-back").click()
   await expect(page).toHaveURL(/\/print$/)
 })

@@ -38,3 +38,20 @@ class WorkbookSpec extends AnyFunSuite:
     val _ = assert(source.settings.map(_.default).contains("s10.n10"))
     assert(source.paramsOf(Row("battleships", 1)) == "s10.n10")
   }
+
+  test("old Paper rows keep their pages: blank, lined 10 mm, squared 5 mm") {
+    val rows = bookWith("""{"s":"paper-blank","c":1},{"s":"paper-lined","c":2},{"s":"paper-squared","c":3}""")
+    assert(rows == Vector(
+      Row("paper", 1, Some("blank.m")),
+      Row("paper", 2, Some("lined.m")),
+      Row("paper", 3, Some("squared.s"))
+    ))
+  }
+
+  test("the Paper kind has one source with settings; a row without settings is lined") {
+    val (group, source) = Workbook.byId("paper").get
+    val _ = assert(group.sources.map(_.id) == List("paper"))
+    val _ = assert(source.paramsOf(Row("paper", 1)) == "lined.m")
+    val _ = assert(bookWith("""{"s":"paper","c":1,"p":"hand.s"}""") == Vector(Row("paper", 1, Some("hand.s"))))
+    assert(List("paper-blank", "paper-lined", "paper-squared").forall(Workbook.byId(_).isEmpty))
+  }

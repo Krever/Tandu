@@ -123,15 +123,18 @@ test("adding pages is by kind; the variant is switched on the row, preview in ha
   await expect(page.locator(".wbk-add-chip")).toHaveCount(12)
   await expect(page.locator(".wbk-add-chip", { hasText: "Sudoku" })).toHaveCount(1)
 
-  // Step two: switch the variant via the row's dropdown — the preview
-  // re-renders. Paper offers blank, lined and squared sheets.
+  // Step two: the kind of page is changed in the row's form, preview in
+  // hand. An old Paper row (blank) gets the Paper form.
   await bookWith(page, "Paper", [{ s: "paper-blank", c: 1 }])
-  const gridRow = page.locator(".wbk-row:not(.wbk-row--cover)").first()
-  await expect(gridRow.locator(".wbk-variant-select option")).toHaveCount(3)
-  await gridRow.locator(".wbk-row__main").click()
-  const before = await gridRow.locator(".wbk-preview").innerHTML()
-  await gridRow.locator(".wbk-variant-select").selectOption({ index: 1 })
-  await expect.poll(() => gridRow.locator(".wbk-preview").innerHTML()).not.toBe(before)
+  const paperRow = page.locator(".wbk-row:not(.wbk-row--cover)").first()
+  await expect(paperRow.locator(".wbk-variant-select")).toHaveCount(0)
+  await expect(paperRow.getByTestId("wbk-row-summary")).toHaveText("Blank")
+  await paperRow.getByTestId("wbk-row-summary").click()
+  const preview = paperRow.getByTestId("paper-preview")
+  await expect(preview.locator(".wbk-paper--blank")).toHaveCount(1)
+  await paperRow.getByTestId("paper-kind-squared").click()
+  await expect(preview.locator(".wbk-paper--squared")).toHaveCount(1)
+  await expect(paperRow.getByTestId("wbk-row-summary")).toHaveText("Squared · Medium")
 })
 
 test("rows reorder by dragging the grip", async ({ page }) => {
@@ -160,15 +163,53 @@ test("rows reorder by dragging the grip", async ({ page }) => {
   await expect(rows.first().locator(".wbk-row__name")).toHaveText("Dot to Dot")
 })
 
-test("the paper kind offers blank, lined and squared sheets", async ({ page }) => {
+test("a Paper row has its own settings form: kind and size; they save and print", async ({ page }) => {
   await createBook(page)
   await page.locator(".wbk-add-toggle").click()
   await page.locator(".wbk-add-chip", { hasText: "Paper" }).click()
-  const paperRow = page.locator(".wbk-row", { hasText: "Paper" })
-  await expect(paperRow.locator(".wbk-variant-select option")).toHaveCount(3)
-  await paperRow.locator(".wbk-variant-select").selectOption({ label: "Squared" })
-  await paperRow.locator(".wbk-row__main").click()
-  await expect(paperRow.locator(".wbk-preview .wbk-paper--squared")).toBeVisible()
+  const paperRow = kindRows(page, "Paper")
+  // A new row is lined, 10 mm (the page of before).
+  await expect(paperRow.getByTestId("wbk-row-summary")).toHaveText("Lined · Medium")
+  await paperRow.getByTestId("wbk-row-summary").click()
+  await expect(paperRow.getByTestId("paper-kind-lined")).toHaveClass(/is-active/)
+  await expect(paperRow.getByTestId("paper-size-m")).toBeVisible()
+  // Blank paper has no size.
+  await paperRow.getByTestId("paper-kind-blank").click()
+  await expect(paperRow.getByTestId("paper-size-m")).toBeHidden()
+  await expect(paperRow.getByTestId("wbk-row-summary")).toHaveText("Blank")
+  await paperRow.getByTestId("paper-kind-hand").click()
+  await paperRow.getByTestId("paper-size-l").click()
+  await expect(paperRow.getByTestId("wbk-row-summary")).toHaveText("Writing lines · Large")
+  await expect(paperRow.getByTestId("paper-preview").locator(".wbk-paper--handwriting")).toHaveCount(1)
+  // No presets row and no New button in the row.
+  await expect(paperRow.locator(".sb-presets")).toHaveCount(0)
+  await expect(paperRow.getByTestId("paper-new")).toHaveCount(0)
+
+  // Saved: a reload keeps the settings.
+  await page.reload()
+  await expect(kindRows(page, "Paper").getByTestId("wbk-row-summary")).toHaveText("Writing lines · Large")
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("tandu.workbook.books")!)[0].rows.find(r => r.s === "paper").p)
+  expect(saved).toBe("hand.l")
+
+  // Printed: the handwriting page of the row.
+  await page.locator(".wbk-print-btn").click()
+  await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
+  await expect(page.locator(".print-only .wbk-paper--handwriting[data-size=l]")).toHaveCount(1)
+})
+
+test("books saved with the old Paper rows keep their sheets", async ({ page }) => {
+  await bookWith(page, "Old paper", [{ s: "paper-blank", c: 1 }, { s: "paper-lined", c: 1 }, { s: "paper-squared", c: 1 }])
+  await expect(page.getByTestId("wbk-row-summary")).toHaveText(["Blank", "Lined · Medium", "Squared · Small"])
+  await page.locator(".wbk-print-btn").click()
+  await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
+  const sheets = page.locator(".print-only .wbk-paper")
+  await expect(sheets).toHaveCount(3)
+  await expect(sheets.nth(0)).toHaveClass(/wbk-paper--blank/)
+  await expect(sheets.nth(1)).toHaveClass(/wbk-paper--lined/)
+  await expect(sheets.nth(1)).toHaveAttribute("data-size", "m")
+  await expect(sheets.nth(2)).toHaveClass(/wbk-paper--squared/)
+  await expect(sheets.nth(2)).toHaveAttribute("data-size", "s")
 })
 
 test("sharing copies a link that imports the book elsewhere", async ({ page }) => {

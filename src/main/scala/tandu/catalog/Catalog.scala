@@ -4,10 +4,9 @@ import com.raquo.laminar.api.L.*
 import tandu.Page
 import tandu.activities.{BattleshipsSheet, CategoriesSheet, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, MemorySheet, Registry, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
+import tandu.tools.PaperSheet
 import tandu.ui.{Pictures, Printable, SheetBuilder}
 import tandu.workbook.Workbook
-
-import scala.util.Random
 
 /** The print catalog: one example page for each kind of printable page
   * that looks different, in a fixed order. The number of an example is its
@@ -31,10 +30,13 @@ object Catalog:
     def row: Option[Workbook.Row]
 
   /** A page of a sheet builder: a recipe token of `spec`. Open goes to the
-    * print page with the token; the workbook row (of the workbook source
-    * `sourceId`; None when the workbook has no source for the activity)
-    * has the token too. */
-  final case class Sheet[C, P](activityId: String, sourceId: Option[String], spec: SheetBuilder.Spec[C, P], token: String, waitFont: Boolean = false) extends Source:
+    * print page at `route` with the token; the workbook row (of the
+    * workbook source `sourceId`; None when the workbook has no source for
+    * the activity) has the token too. */
+  final case class Sheet[C, P](route: SheetBuilder.PrintRoute, sourceId: Option[String], spec: SheetBuilder.Spec[C, P], token: String,
+      waitFont: Boolean = false) extends Source:
+    /** The activity id (or the tool id) of the print page. */
+    def activityId: String = route.id
     def recipe: C = spec.decode(token)
     /** The token of the decoded recipe; equal to `token` for a good token. */
     def canonical: String = spec.encode(recipe)
@@ -46,17 +48,8 @@ object Catalog:
     def body(lang: Lang, seed: Long): HtmlElement =
       if waitFont then Pictures.whenDrawable(spec.body(recipe, model(lang, seed)))
       else spec.body(recipe, model(lang, seed))
-    def open: Option[Page] = Some(Page.Activity(activityId, List("print", token)))
+    def open: Option[Page] = Some(route.pageOf(token))
     def row: Option[Workbook.Row] = sourceId.map(Workbook.Row(_, 1, Some(token)))
-
-  /** A page that is not on the sheet builder (it has no recipe). */
-  final case class Fixed(
-      title: Strings => String,
-      draw: (Lang, Random) => HtmlElement,
-      open: Option[Page],
-      row: Option[Workbook.Row]
-  ) extends Source:
-    def body(lang: Lang, seed: Long): HtmlElement = draw(lang, new Random(seed))
 
   /** What a page is for: a worksheet to do on paper (paper to write on
     * included), or material to cut out or to play a game with. */
@@ -94,49 +87,52 @@ object Catalog:
 
   // ---------- helpers ----------
 
-  /** The entries of one sheet builder activity. */
-  private final case class Builder[C, P](activityId: String, sourceId: Option[String], spec: SheetBuilder.Spec[C, P], waitFont: Boolean = false):
+  /** The entries of one sheet builder activity (or tool). */
+  private final case class Builder[C, P](route: SheetBuilder.PrintRoute, sourceId: Option[String], spec: SheetBuilder.Spec[C, P],
+      waitFont: Boolean = false):
+    def activityId: String = route.id
+
     def preset(presetId: String): SheetBuilder.Preset[C] = spec.presets.find(_.presetId == presetId).get
 
     /** An entry from a preset, changed by `tweak`. With `tag`, the preset
       * name is the level tag. */
     def entry(key: String, name: Strings => String, presetId: String, tag: Boolean = true)(tweak: C => C): Entry =
       val p = preset(presetId)
-      Entry(key, activityId, name, Option.when(tag)(p.name), Sheet(activityId, sourceId, spec, spec.encode(tweak(p.config)), waitFont))
+      Entry(key, activityId, name, Option.when(tag)(p.name), Sheet(route, sourceId, spec, spec.encode(tweak(p.config)), waitFont))
 
     /** An entry from a token, without a level tag. */
     def token(key: String, name: Strings => String, token: String): Entry =
-      Entry(key, activityId, name, None, Sheet(activityId, sourceId, spec, token, waitFont))
+      Entry(key, activityId, name, None, Sheet(route, sourceId, spec, token, waitFont))
 
-  /** A page of a workbook source that has no settings. */
-  private def workbookPage(key: String, groupId: String, name: Strings => String, sourceId: String, open: Option[Page],
-      kind: Kind = Kind.Worksheet): Entry =
-    val src = Workbook.byId(sourceId).get._2
-    Entry(key, groupId, name, None,
-      Fixed(src.printTitle, (lang, rng) => src.render(Workbook.Ctx(lang, rng)), open, Some(Workbook.Row(sourceId, 1))), kind)
+  /** The entries of the print page of an activity. */
+  private def activity[C, P](id: String, sourceId: Option[String], spec: SheetBuilder.Spec[C, P], waitFont: Boolean = false): Builder[C, P] =
+    Builder(SheetBuilder.PrintRoute.Activity(id), sourceId, spec, waitFont)
 
   // ---------- the entries ----------
 
-  private val letters = Builder("letter-tracing", Some("letter-tracing"), LetterTracingSheet.sheetSpec)
-  private val seek = Builder("seek-and-find", Some("seek-and-find"), SeekAndFind.sheetSpec)
-  private val sudoku = Builder("sudoku", Some("sudoku"), SudokuSheet.sheetSpec)
-  private val maze = Builder("maze", Some("maze"), Maze.sheetSpec)
-  private val robot = Builder("guide-robot", Some("guide-robot"), GuideRobotSheet.sheetSpec)
-  private val math = Builder("math-practice", Some("math"), MathSheet.sheetSpec)
-  private val word = Builder("word-builder", Some("word-builder"), WordSheet.sheetSpec)
+  private val letters = activity("letter-tracing", Some("letter-tracing"), LetterTracingSheet.sheetSpec)
+  private val seek = activity("seek-and-find", Some("seek-and-find"), SeekAndFind.sheetSpec)
+  private val sudoku = activity("sudoku", Some("sudoku"), SudokuSheet.sheetSpec)
+  private val maze = activity("maze", Some("maze"), Maze.sheetSpec)
+  private val robot = activity("guide-robot", Some("guide-robot"), GuideRobotSheet.sheetSpec)
+  private val math = activity("math-practice", Some("math"), MathSheet.sheetSpec)
+  private val word = activity("word-builder", Some("word-builder"), WordSheet.sheetSpec)
   /** Memory is not in the workbook: its catalog card has no workbook row. */
-  private val memory = Builder("memory", None, MemorySheet.sheetSpec)
-  private val wordSearch = Builder("word-search", Some("word-search"), WordSearchSheet.sheetSpec)
-  private val grids = Builder("tic-tac-toe", Some("tic-tac-toe"), TicTacToeSheet.sheetSpec)
-  private val battleships = Builder("battleships", Some("battleships"), BattleshipsSheet.sheetSpec)
+  private val memory = activity("memory", None, MemorySheet.sheetSpec)
+  private val wordSearch = activity("word-search", Some("word-search"), WordSearchSheet.sheetSpec)
+  private val grids = activity("tic-tac-toe", Some("tic-tac-toe"), TicTacToeSheet.sheetSpec)
+  private val battleships = activity("battleships", Some("battleships"), BattleshipsSheet.sheetSpec)
   /** Categories is not in the workbook: its catalog card has no workbook
     * row. */
-  private val categories = Builder("categories", None, CategoriesSheet.sheetSpec)
+  private val categories = activity("categories", None, CategoriesSheet.sheetSpec)
 
   /** Dot-to-Dot pages are traced from the picture font on a canvas: wait
     * until it can draw, or the first trace uses another font and gives
     * other dots. */
-  private val dots = Builder("dot-to-dot", Some("dot-to-dot"), DotToDotSheet.sheetSpec, waitFont = true)
+  private val dots = activity("dot-to-dot", Some("dot-to-dot"), DotToDotSheet.sheetSpec, waitFont = true)
+
+  /** Paper is a tool: its cards open `/tool/paper/<token>`. */
+  private val paper = Builder(SheetBuilder.PrintRoute.Tool("paper"), Some("paper"), PaperSheet.sheetSpec)
 
   val entries: Vector[Entry] =
     import MathSheet.PageType as M
@@ -175,9 +171,13 @@ object Catalog:
       word.entry("word-cross", _.wordBuilder.form.cross.name, "medium")(_.copy(types = Set(W.Cross), mix = false)),
       wordSearch.entry("word-search", _.wordSearch.name, "medium")(identity),
       wordSearch.entry("word-search-big", _.wordSearch.name, "hard")(identity),
-      workbookPage("paper-blank", "paper", _.workbook.paperBlank, "paper-blank", Some(Page.Tool("paper"))),
-      workbookPage("paper-lined", "paper", _.workbook.paperLined, "paper-lined", Some(Page.Tool("paper"))),
-      workbookPage("paper-squared", "paper", _.workbook.paperSquared, "paper-squared", Some(Page.Tool("paper"))),
+      // Paper to write on: the sheets of before (blank; lined, 10 mm;
+      // squared, 5 mm), then handwriting rows.
+      paper.token("paper-blank", _.workbook.paperBlank, PaperSheet.legacyTokens("paper-blank")),
+      paper.token("paper-lined", _.workbook.paperLined, PaperSheet.legacyTokens("paper-lined")),
+      paper.token("paper-squared", _.workbook.paperSquared, PaperSheet.legacyTokens("paper-squared")),
+      paper.token("paper-handwriting", _.workbook.paperHandwriting,
+        PaperSheet.encodeConfig(PaperSheet.SheetConfig(PaperSheet.Kind.Handwriting, PaperSheet.Size.Medium))),
       // To play with: material for games, after all worksheets.
       memory.entry("memory", _.memory.name, "medium")(identity).copy(kind = Kind.ToPlay),
       grids.token("tic-tac-toe", _.ticTacToe.name, "ttt.pp20.s10").copy(kind = Kind.ToPlay),

@@ -38,3 +38,18 @@ test("the keyboard opens it (Enter) and closes it (Esc)", async ({ page }) => {
   await page.keyboard.press("Escape")
   await expect(page.locator(".sb-zoom")).toHaveCount(0)
 })
+
+// A sheet with no colour (only black and grey lines) has no black-and-white
+// switch; a sheet with colour pictures keeps it.
+for (const [id, prefix] of [["tic-tac-toe", "ttt"], ["battleships", "bs"], ["categories", "cg"]]) {
+  test(`${id}: no black-and-white switch`, async ({ page }) => {
+    await page.goto(`/activity/${id}/print`)
+    await expect(page.getByTestId(`${prefix}-print`)).toBeVisible()
+    await expect(page.getByTestId("print-bw")).toHaveCount(0)
+  })
+}
+
+test("memory: the black-and-white switch shows", async ({ page }) => {
+  await page.goto("/activity/memory/print")
+  await expect(page.getByTestId("print-bw")).toBeVisible()
+})

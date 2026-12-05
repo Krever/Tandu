@@ -284,5 +284,7 @@ object BattleshipsSheet:
     form = sheetForm,
     newLabel = form(_.newPlacement),
     // Without placed ships, the pages have no random part.
-    seeded = _.placed
+    seeded = _.placed,
+    // Only black and grey lines: no black-and-white switch.
+    colour = false
   )

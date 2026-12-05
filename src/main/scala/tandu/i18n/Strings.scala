@@ -282,10 +282,19 @@ object Strings:
   final case class CategoriesOff(
       printTitle: String,
       categoriesLabel: String,
-      lettersLabel: String,
       scoresLabel: String,
+      totalLabel: String,
       curatedNote: String,
-      rules: Rules
+      rules: Rules,
+      form: CategoriesForm
+  )
+
+  final case class CategoriesForm(
+      categories: String,
+      basic: String,
+      mixed: String,
+      rounds: String,
+      newSet: String
   )
 
   final case class CheckersOff(
@@ -1418,17 +1427,18 @@ object Strings:
         setupExample = "Initial setup"
       ),
       categories = CategoriesOff(
-        printTitle = "Scattergories sheet",
+        printTitle = "Categories — score sheet",
         categoriesLabel = "Category",
-        lettersLabel = "Letter",
         scoresLabel = "Score",
-        curatedNote = "Three rounds, one letter per column. Fill in a word for every category that starts with that letter.",
+        totalLabel = "Total",
+        curatedNote = "One letter per column. Fill in a word for every category that starts with that letter.",
         rules = Rules("How to play", List(
-          "Each column has a letter at the top — that's the letter for the round.",
+          "Each round, tap New round below for a letter. Everyone writes it at the top of the next empty column.",
           "Set a timer (about three minutes). Everyone tries to write one word per category that starts with that letter.",
           "When time's up, compare answers: one point per unique answer; if two players wrote the same word, neither scores.",
-          "Play all three columns. Highest total wins."
-        ))
+          "Play all the columns. Add up the scores in the Total row; the highest total wins."
+        )),
+        form = CategoriesForm("Categories", "Basic", "Mixed", "Rounds", "New set")
       ),
       checkers = CheckersOff(
         rules = Rules("How to play", List(
@@ -2383,15 +2393,16 @@ object Strings:
       categories = CategoriesOff(
         printTitle = "Państwa-Miasta — arkusz",
         categoriesLabel = "Kategoria",
-        lettersLabel = "Litera",
         scoresLabel = "Punkty",
-        curatedNote = "Trzy rundy, jedna litera na kolumnę. W każdej kategorii wpiszcie słowo zaczynające się na tę literę.",
+        totalLabel = "Suma",
+        curatedNote = "Jedna litera na kolumnę. W każdej kategorii wpiszcie słowo zaczynające się na tę literę.",
         rules = Rules("Jak grać", List(
-          "Każda kolumna ma na górze swoją literę — to litera tej rundy.",
+          "W każdej rundzie wylosujcie literę przyciskiem Nowa runda poniżej. Każdy wpisuje ją na górze następnej pustej kolumny.",
           "Włączcie czas (około 3 minuty). Każdy stara się wpisać po jednym haśle na kategorię, zaczynającym się na tę literę.",
           "Po czasie porównajcie: punkt za unikalne hasło; jeśli dwie osoby wpisały to samo, nikt nie dostaje punktu.",
-          "Zagrajcie wszystkie trzy kolumny. Wygrywa największa suma."
-        ))
+          "Zagrajcie wszystkie kolumny. Zsumujcie punkty w wierszu Suma; wygrywa największa suma."
+        )),
+        form = CategoriesForm("Kategorie", "Podstawowe", "Mieszane", "Rundy", "Nowy zestaw")
       ),
       checkers = CheckersOff(
         rules = Rules("Jak grać", List(
@@ -3344,17 +3355,18 @@ object Strings:
         setupExample = "Disposición inicial"
       ),
       categories = CategoriesOff(
-        printTitle = "Hoja de Scattergories",
+        printTitle = "Categorías — hoja de juego",
         categoriesLabel = "Categoría",
-        lettersLabel = "Letra",
         scoresLabel = "Puntos",
-        curatedNote = "Tres rondas, una letra por columna. Rellenad una palabra por categoría que empiece por esa letra.",
+        totalLabel = "Total",
+        curatedNote = "Una letra por columna. Rellenad una palabra por categoría que empiece por esa letra.",
         rules = Rules("Cómo se juega", List(
-          "Cada columna tiene una letra arriba — esa es la letra de la ronda.",
+          "En cada ronda, pulsad Nueva ronda abajo para sacar una letra. Cada uno la escribe arriba de la siguiente columna vacía.",
           "Poned un temporizador (unos 3 minutos). Cada uno intenta escribir una palabra por categoría que empiece por esa letra.",
           "Al acabar el tiempo, comparad: un punto por respuesta única; si dos jugadores pusieron la misma palabra, ninguno puntúa.",
-          "Jugad las tres columnas. Gana quien sume más puntos."
-        ))
+          "Jugad todas las columnas. Sumad los puntos en la fila Total; gana quien sume más."
+        )),
+        form = CategoriesForm("Categorías", "Básicas", "Variadas", "Rondas", "Otras categorías")
       ),
       checkers = CheckersOff(
         rules = Rules("Cómo se juega", List(
@@ -4309,15 +4321,16 @@ object Strings:
       categories = CategoriesOff(
         printTitle = "Feuille de Petit Bac",
         categoriesLabel = "Catégorie",
-        lettersLabel = "Lettre",
         scoresLabel = "Score",
-        curatedNote = "Trois manches, une lettre par colonne. Remplissez un mot par catégorie qui commence par cette lettre.",
+        totalLabel = "Total",
+        curatedNote = "Une lettre par colonne. Remplissez un mot par catégorie qui commence par cette lettre.",
         rules = Rules("Comment jouer", List(
-          "Chaque colonne a une lettre en haut — c'est la lettre de la manche.",
+          "À chaque manche, appuyez sur Nouvelle manche ci-dessous pour tirer une lettre. Chacun l'écrit en haut de la colonne vide suivante.",
           "Lancez un minuteur (environ 3 minutes). Chacun essaie d'écrire un mot par catégorie qui commence par cette lettre.",
           "À la fin, comparez : un point par réponse unique ; si deux joueurs ont le même mot, personne ne marque.",
-          "Jouez les trois colonnes. Le plus grand total gagne."
-        ))
+          "Jouez toutes les colonnes. Additionnez les points dans la ligne Total ; le plus grand total gagne."
+        )),
+        form = CategoriesForm("Catégories", "De base", "Variées", "Manches", "Autres catégories")
       ),
       checkers = CheckersOff(
         rules = Rules("Comment jouer", List(
@@ -5272,15 +5285,16 @@ object Strings:
       categories = CategoriesOff(
         printTitle = "Stadt-Land-Fluss — Blatt",
         categoriesLabel = "Kategorie",
-        lettersLabel = "Buchstabe",
         scoresLabel = "Punkte",
-        curatedNote = "Drei Runden, ein Buchstabe pro Spalte. Tragt in jede Kategorie ein Wort ein, das mit diesem Buchstaben beginnt.",
+        totalLabel = "Gesamt",
+        curatedNote = "Ein Buchstabe pro Spalte. Tragt in jede Kategorie ein Wort ein, das mit diesem Buchstaben beginnt.",
         rules = Rules("So spielt man", List(
-          "Jede Spalte hat oben einen Buchstaben — das ist der Buchstabe der Runde.",
+          "Tippt in jeder Runde unten auf Neue Runde für einen Buchstaben. Jeder schreibt ihn oben in die nächste leere Spalte.",
           "Stellt einen Timer (etwa 3 Minuten). Jeder versucht, pro Kategorie ein Wort mit diesem Buchstaben zu schreiben.",
           "Wenn die Zeit um ist, vergleicht: ein Punkt pro einzigartiger Antwort; haben zwei Spieler dasselbe geschrieben, gibt es keinen Punkt.",
-          "Spielt alle drei Spalten. Wer am meisten Punkte hat, gewinnt."
-        ))
+          "Spielt alle Spalten. Zählt die Punkte in der Zeile Gesamt zusammen; wer am meisten hat, gewinnt."
+        )),
+        form = CategoriesForm("Kategorien", "Standard", "Gemischt", "Runden", "Andere Kategorien")
       ),
       checkers = CheckersOff(
         rules = Rules("So spielt man", List(

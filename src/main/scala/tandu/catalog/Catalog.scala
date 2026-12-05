@@ -2,7 +2,7 @@ package tandu.catalog
 
 import com.raquo.laminar.api.L.*
 import tandu.Page
-import tandu.activities.{BattleshipsSheet, Categories, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, MemorySheet, Registry, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
+import tandu.activities.{BattleshipsSheet, CategoriesSheet, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, MemorySheet, Registry, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.ui.{Pictures, Printable, SheetBuilder}
 import tandu.workbook.Workbook
@@ -115,8 +115,6 @@ object Catalog:
     Entry(key, groupId, name, None,
       Fixed(src.printTitle, (lang, rng) => src.render(Workbook.Ctx(lang, rng)), open, Some(Workbook.Row(sourceId, 1))), kind)
 
-  private def printPage(activityId: String): Option[Page] = Some(Page.Activity(activityId, List("print")))
-
   // ---------- the entries ----------
 
   private val letters = Builder("letter-tracing", Some("letter-tracing"), LetterTracingSheet.sheetSpec)
@@ -131,6 +129,9 @@ object Catalog:
   private val wordSearch = Builder("word-search", Some("word-search"), WordSearchSheet.sheetSpec)
   private val grids = Builder("tic-tac-toe", Some("tic-tac-toe"), TicTacToeSheet.sheetSpec)
   private val battleships = Builder("battleships", Some("battleships"), BattleshipsSheet.sheetSpec)
+  /** Categories is not in the workbook: its catalog card has no workbook
+    * row. */
+  private val categories = Builder("categories", None, CategoriesSheet.sheetSpec)
 
   /** Dot-to-Dot pages are traced from the picture font on a canvas: wait
     * until it can draw, or the first trace uses another font and gives
@@ -182,8 +183,7 @@ object Catalog:
       grids.token("tic-tac-toe", _.ticTacToe.name, "ttt.pp20.s10").copy(kind = Kind.ToPlay),
       grids.token("gomoku", _.ticTacToe.gomoku.name, "gomoku.pp20.s10").copy(kind = Kind.ToPlay),
       battleships.token("battleships", _.battleships.name, BattleshipsSheet.encodeConfig(BattleshipsSheet.defaultConfig)).copy(kind = Kind.ToPlay),
-      Entry("categories", "categories", _.categoriesGame.name, None,
-        Fixed(_.offline.categories.printTitle, (lang, _) => Categories.printSheetBody(lang), printPage("categories"), None), Kind.ToPlay)
+      categories.token("categories", _.categoriesGame.name, CategoriesSheet.encodeConfig(CategoriesSheet.defaultConfig)).copy(kind = Kind.ToPlay)
     )
 
   /** The entries with their numbers, from 1. */

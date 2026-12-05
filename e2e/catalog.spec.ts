@@ -13,6 +13,7 @@ const PAPER = 34
 const MEMORY = 35
 const TTT = 36
 const BATTLESHIPS = 38
+const CATEGORIES = 39
 const mm = (px: number) => px / (96 / 25.4)
 const english = (page) => page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
 const card = (page, n: number) => page.getByTestId(`cat-card-${n}`)
@@ -240,6 +241,18 @@ test("Battleships opens the print page with its token and adds to a workbook", a
   await page.getByTestId(`cat-open-${BATTLESHIPS}`).click()
   await expect(page).toHaveURL(/\/activity\/battleships\/print\/s10\.n10$/)
   await expect(page.getByTestId("bs-board-10")).toHaveClass(/is-active/)
+})
+
+test("Categories opens the print page with its token and has no workbook button", async ({ page }) => {
+  await english(page)
+  await page.goto("/print")
+  await expect(page.getByTestId(`cat-open-${CATEGORIES}`)).toHaveAttribute("href", "/activity/categories/print/basic.r3")
+  await expect(page.getByTestId(`cat-add-${CATEGORIES}`)).toHaveCount(0)
+  await card(page, CATEGORIES).scrollIntoViewIfNeeded()
+  await expect(card(page, CATEGORIES).locator(".cgs-row--total")).toHaveCount(1)
+  await page.getByTestId(`cat-open-${CATEGORIES}`).click()
+  await expect(page).toHaveURL(/\/activity\/categories\/print\/basic\.r3$/)
+  await expect(page.getByTestId("cg-set-basic")).toHaveClass(/is-active/)
 })
 
 test("Add to workbook: a saved book gets the row, and the note links to it", async ({ page }) => {

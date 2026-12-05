@@ -1929,22 +1929,17 @@ a.side-switch__opt:focus-visible { outline: 2px solid var(--color-primary); outl
   background: color-mix(in srgb, var(--color-primary) 5%, var(--color-surface));
 }
 
-/* Categories printable sheet */
-.cg-print-sheet { font-size: 12px; }
-.cg-print-table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-}
-.cg-print-th, .cg-print-td {
-  border: 1px solid #888;
-  padding: var(--space-2);
-  text-align: center;
-  height: 36px;
-}
-.cg-print-th { background: #eee; font-weight: 700; font-size: 13px; }
-.cg-print-th--cat, .cg-print-td--cat { text-align: left; width: 22%; }
-.cg-print-th--score, .cg-print-td--score { width: 12%; }
+/* Categories score sheet: one table that fills the page width. The
+   category and score columns have a fixed width; the letter columns share
+   the rest. A long category wraps. */
+.cgs-page { padding-top: 2mm; }
+.cgs-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.cgs-th, .cgs-td { border: 0.3mm solid #666; padding: 1mm 2mm; text-align: center; vertical-align: middle; }
+.cgs-th { height: 10mm; background: #eee; font-size: 3.8mm; font-weight: 700; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.cgs-td { height: 20mm; font-size: 4mm; line-height: 1.2; overflow-wrap: anywhere; }
+.cgs-th--cat, .cgs-td--cat { width: 44mm; text-align: left; }
+.cgs-th--score, .cgs-td--score { width: 22mm; }
+.cgs-row--total .cgs-td { border-top-width: 0.8mm; font-weight: 700; }
 
 /* Sudoku */
 .sudoku-board {

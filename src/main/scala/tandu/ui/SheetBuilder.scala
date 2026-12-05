@@ -49,6 +49,9 @@ object SheetBuilder:
     *   - `seeded`: false for a recipe whose pages do not use the seed (for
     *     example blank game boards). Then the button that makes new pages
     *     does not show, because it would change nothing.
+    *   - `colour`: false for a sheet with no colour (only black and grey
+    *     lines and text). Then the black-and-white switch does not show,
+    *     because it would change nothing.
     *
     * A spec with fewer than two presets shows no presets row: one preset is
     * not a choice. That preset is the default recipe. */
@@ -64,7 +67,8 @@ object SheetBuilder:
       newLabel: Strings => String,
       pageTitle: Option[(C, P) => Strings => String] = None,
       applyPreset: (C, C) => C = (_: C, preset: C) => preset,
-      seeded: C => Boolean = (_: C) => true
+      seeded: C => Boolean = (_: C) => true,
+      colour: Boolean = true
   ):
     /** The title of page `p`. */
     def pageTitleOf(c: C, p: P): Strings => String = pageTitle.fold(title(c))(_(c, p))
@@ -270,7 +274,7 @@ object SheetBuilder:
               testId = spec.testId("pages")
             )
           ),
-          Pictures.bwToggle(),
+          if spec.colour then Pictures.bwToggle() else emptyNode,
           div(
             cls := "row sb-builder__actions",
             newButtonFor(spec, recipe, seed),

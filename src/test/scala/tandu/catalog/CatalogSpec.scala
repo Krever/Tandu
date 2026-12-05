@@ -48,7 +48,7 @@ class CatalogSpec extends AnyFunSuite:
   }
 
   test("every sheet token decodes to a recipe that encodes back to the same token") {
-    val _ = assert(sheets.size == 35)
+    val _ = assert(sheets.size == 36)
     for (e, s) <- sheets do
       val _ = assert(s.canonical == s.token, e.key)
   }
@@ -68,6 +68,7 @@ class CatalogSpec extends AnyFunSuite:
     val _ = assert(token("dtd-numbers") == "d15.x1")
     val _ = assert(token("dtd-scene") == "d45.scene")
     val _ = assert(token("memory") == "n12")
+    val _ = assert(token("categories") == "basic.r3")
     assert(token("maze-hex") == "s13.balanced.off.pp4.hex")
   }
 
@@ -79,6 +80,7 @@ class CatalogSpec extends AnyFunSuite:
     val _ = assert(entry("gomoku").source.row.contains(tandu.workbook.Workbook.Row("tic-tac-toe", 1, Some("gomoku.pp20.s10"))))
     val _ = assert(entry("battleships").source.open.contains(tandu.Page.Activity("battleships", List("print", "s10.n10"))))
     val _ = assert(entry("battleships").source.row.contains(tandu.workbook.Workbook.Row("battleships", 1, Some("s10.n10"))))
+    val _ = assert(entry("categories").source.open.contains(tandu.Page.Activity("categories", List("print", "basic.r3"))))
     val _ = assert(entry("math-pyramids").source.open.contains(tandu.Page.Activity("math-practice", List("print", "pyramids.n20"))))
     val _ = assert(entry("paper-lined").source.open.contains(tandu.Page.Tool("paper")))
     assert(entry("memory").source.open.contains(tandu.Page.Activity("memory", List("print", "n12"))))

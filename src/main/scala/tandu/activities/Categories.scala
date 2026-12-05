@@ -5,7 +5,7 @@ import tandu.{AppState, Kind}
 import tandu.audio.Speech
 import tandu.i18n.{Lang, Strings}
 import tandu.tools.Timer
-import tandu.ui.{Components, Mode, ModeChooser, Printable}
+import tandu.ui.{Components, Mode, ModeChooser, RulesCard, SheetBuilder}
 import tandu.ui.Components.s
 
 object Categories extends Activity:
@@ -36,70 +36,37 @@ object Categories extends Activity:
       )
     ))
 
-  private val PrintColumns: Int = 3
-
+  /** The print page: the rules card, the letter roller and the timer (for
+    * the game on paper) on the screen, then the sheet builder (categories
+    * and rounds). */
   private def renderOffline(): HtmlElement =
-    val initLang = AppState.lang.now()
     val letterRoller = new Roller[Char]
-    val letter: Var[Char] = Var(letterRoller.next(CategoryBank.lettersFor(initLang)))
+    val letter: Var[Char] = Var(letterRoller.next(CategoryBank.lettersFor(AppState.lang.now())))
 
     def nextLetter(): Unit =
       letter.set(letterRoller.next(CategoryBank.lettersFor(AppState.lang.now())))
 
-    val langChange = AppState.lang.signal.changes --> { lang =>
-      letter.set(letterRoller.next(CategoryBank.lettersFor(lang)))
-    }
-
-    div(
+    val intro = div(
       cls := "stack-lg",
-      langChange,
-      Printable.printButton(),
-      hr(),
+      AppState.lang.signal.changes --> (_ => nextLetter()),
+      RulesCard.render(List(RulesCard.fromRules(_.offline.categories.rules))),
       div(
-        cls := "cg-letter-helper no-print",
+        cls := "cg-letter-helper",
         div(
           cls := "wa-card wa-card--letter cg-letter-helper__card",
+          dataAttr("testid") := "cg-letter",
           child.text <-- letter.signal.map(_.toString)
         ),
         button(
           cls := "btn",
+          dataAttr("testid") := "cg-next-letter",
           child.text <-- s(_.categoriesGame.next),
           onClick --> (_ => nextLetter())
         )
       ),
-      Timer.render(180),
-      div(cls := "print-only", printableSheet())
+      Timer.render(180)
     )
-
-  private def printableSheet(): HtmlElement =
-    Printable.render(title = _.offline.categories.printTitle, body = printSheetBody(AppState.lang.now()))
-
-  /** The score sheet without the printable frame, with the categories of
-    * `lang` (the print catalog shows it too). */
-  def printSheetBody(lang: Lang): HtmlElement =
-    val cats = CategoryBank.coreCategoriesFor(lang).toList
-    div(
-      cls := "cg-print-sheet",
-      table(
-        cls := "cg-print-table",
-        thead(
-          tr(
-            th(cls := "cg-print-th cg-print-th--cat", child.text <-- s(_.offline.categories.categoriesLabel)),
-            (0 until PrintColumns).map(_ => th(cls := "cg-print-th", "")),
-            th(cls := "cg-print-th cg-print-th--score", child.text <-- s(_.offline.categories.scoresLabel))
-          )
-        ),
-        tbody(
-          cats.map { cat =>
-            tr(
-              td(cls := "cg-print-td cg-print-td--cat", cat),
-              (0 until PrintColumns).map(_ => td(cls := "cg-print-td", "")),
-              td(cls := "cg-print-td cg-print-td--score", "")
-            )
-          }
-        )
-      )
-    )
+    SheetBuilder.printPage(CategoriesSheet.sheetSpec, id, intro)
 
   private def renderInApp(): HtmlElement =
     val promptRoller = new Roller[String]

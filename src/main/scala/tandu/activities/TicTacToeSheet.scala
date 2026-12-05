@@ -193,5 +193,7 @@ object TicTacToeSheet:
     form = sheetForm,
     // Not shown: the pages do not use the seed (see `seeded`).
     newLabel = _ => "",
-    seeded = _ => false
+    seeded = _ => false,
+    // Only black and grey lines: no black-and-white switch.
+    colour = false
   )

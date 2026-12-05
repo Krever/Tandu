@@ -180,7 +180,7 @@ object CategoryBank:
     case Lang.Fr => fr
     case Lang.De => de
 
-  // Broad, canonical Scattergories-style columns for the printable sheet.
+  // Broad, canonical columns for the printable sheet (the Basic set).
   // Every entry must be answerable for almost any starting letter, otherwise
   // the round becomes a guessing game.
   val plCore: Vector[String] = Vector(

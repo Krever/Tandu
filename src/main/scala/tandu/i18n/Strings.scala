@@ -145,8 +145,6 @@ object Strings:
 
   final case class Printable(
       print: String,
-      printMaps: String,
-      printRules: String,
       blackAndWhite: String,
       startFrom: String,
       pages: String,
@@ -205,10 +203,23 @@ object Strings:
       printTitle: String,
       ownLabel: String,
       enemyLabel: String,
-      fleetTitle: String,
-      fleetLine: String,
       rules: Rules,
-      modeAsk: String
+      modeAsk: String,
+      sheetRule: String,
+      form: BattleshipsForm
+  )
+
+  /** The labels of the Battleships sheet form. `placedShort` follows the
+    * ship count in the workbook row label. */
+  final case class BattleshipsForm(
+      board: String,
+      ships: String,
+      placed: String,
+      placedShort: String,
+      newPlacement: String,
+      presetEasy: String,
+      presetMedium: String,
+      presetHard: String
   )
 
   final case class MemoryOff(
@@ -498,7 +509,6 @@ object Strings:
       showMyBoard: String,
       hideMyBoard: String,
       enemyBoard: String,
-      print: String,
       endTurn: String,
       p2p: BattleshipsP2P
   )
@@ -1283,8 +1293,6 @@ object Strings:
     ),
     printable = Printable(
       print = "Print",
-      printMaps = "Print maps",
-      printRules = "Print rules",
       blackAndWhite = "Black and white",
       startFrom = "Start from",
       pages = "Pages",
@@ -1320,15 +1328,15 @@ object Strings:
         printTitle = "Battleships — boards for two players",
         ownLabel = "My fleet",
         enemyLabel = "Enemy waters",
-        fleetTitle = "Fleet (Polish variant)",
-        fleetLine = "1 × 4-deck · 2 × 3-deck · 3 × 2-deck · 4 × 1-deck",
         rules = Rules("How to play", List(
-          "Place your fleet in secret on the \"My fleet\" grid. Ships are placed horizontally or vertically; ships may not touch, not even diagonally.",
+          "Draw your fleet in secret on the \"My fleet\" grid (skip this if the ships are already placed). Ships go across or down and may not touch, not even diagonally.",
           "Take turns calling shots by grid coordinates (letter + number). Mark hits with × and misses with · on the \"Enemy waters\" grid.",
           "After a hit, call \"hit\" — the opponent answers \"sunk\" once the whole ship is down.",
           "First player to sink the entire enemy fleet wins."
         )),
-        modeAsk = "How do you want to play Battleships?"
+        modeAsk = "How do you want to play Battleships?",
+        sheetRule = "Ships go across or down and never touch, not even at the corners. Take turns: call a square, for example B3.",
+        form = BattleshipsForm("Board", "Ships", "Ships already placed", "placed", "New placement", "Easy", "Medium", "Hard")
       ),
       memory = MemoryOff(
         printTitle = "Memory — cut out the cards",
@@ -1602,7 +1610,6 @@ object Strings:
       showMyBoard = "Show my board",
       hideMyBoard = "Hide my board",
       enemyBoard = "Enemy waters",
-      print = "Print boards",
       endTurn = "End turn",
       p2p = BattleshipsP2P(
         title = "Two-device play",
@@ -2249,8 +2256,6 @@ object Strings:
     ),
     printable = Printable(
       print = "Drukuj",
-      printMaps = "Drukuj plansze",
-      printRules = "Drukuj zasady",
       blackAndWhite = "Czarno-białe",
       startFrom = "Zacznij od",
       pages = "Strony",
@@ -2286,15 +2291,15 @@ object Strings:
         printTitle = "Statki — plansze dla dwóch graczy",
         ownLabel = "Moja flota",
         enemyLabel = "Wody przeciwnika",
-        fleetTitle = "Flota (wariant polski)",
-        fleetLine = "1 × 4-masztowiec · 2 × 3-masztowce · 3 × 2-masztowce · 4 × 1-masztowce",
         rules = Rules("Jak grać", List(
-          "Ustaw flotę w tajemnicy na planszy „Moja flota\". Statki stawia się poziomo lub pionowo; statki nie mogą się stykać, nawet po skosie.",
+          "Narysuj flotę w tajemnicy na planszy „Moja flota\" (pomiń, jeśli statki są już rozstawione). Statki stoją poziomo lub pionowo i nie mogą się stykać, nawet po skosie.",
           "Na zmianę podawajcie współrzędne (litera + cyfra). Trafienia oznaczcie ×, pudła kropką · na planszy „Wody przeciwnika\".",
           "Po trafieniu mów „trafiony\" — przeciwnik odpowiada „zatopiony\", gdy cały statek pada.",
           "Wygrywa ten, kto pierwszy zatopi całą flotę przeciwnika."
         )),
-        modeAsk = "Jak chcecie zagrać w Statki?"
+        modeAsk = "Jak chcecie zagrać w Statki?",
+        sheetRule = "Statki stoją poziomo lub pionowo i nie stykają się, nawet rogami. Na zmianę strzelajcie w pole, na przykład B3.",
+        form = BattleshipsForm("Plansza", "Statki", "Statki już rozstawione", "rozstawione", "Nowe ustawienie", "Łatwy", "Średni", "Trudny")
       ),
       memory = MemoryOff(
         printTitle = "Memory — karty do wycięcia",
@@ -2568,7 +2573,6 @@ object Strings:
       showMyBoard = "Pokaż moją planszę",
       hideMyBoard = "Ukryj moją planszę",
       enemyBoard = "Wody przeciwnika",
-      print = "Drukuj plansze",
       endTurn = "Zakończ turę",
       p2p = BattleshipsP2P(
         title = "Gra na dwóch urządzeniach",
@@ -3215,8 +3219,6 @@ object Strings:
     ),
     printable = Printable(
       print = "Imprimir",
-      printMaps = "Imprimir tableros",
-      printRules = "Imprimir reglas",
       blackAndWhite = "Blanco y negro",
       startFrom = "Empezar con",
       pages = "Páginas",
@@ -3252,15 +3254,15 @@ object Strings:
         printTitle = "Hundir la flota — tableros para dos",
         ownLabel = "Mi flota",
         enemyLabel = "Aguas enemigas",
-        fleetTitle = "Flota (variante)",
-        fleetLine = "1 × 4 casillas · 2 × 3 casillas · 3 × 2 casillas · 4 × 1 casilla",
         rules = Rules("Cómo se juega", List(
-          "Coloca tu flota en secreto en \"Mi flota\". Los barcos van en horizontal o vertical y no pueden tocarse, ni siquiera en diagonal.",
+          "Dibuja tu flota en secreto en \"Mi flota\" (sáltate este paso si los barcos ya están colocados). Los barcos van en horizontal o vertical y no pueden tocarse, ni siquiera en diagonal.",
           "Por turnos decid coordenadas (letra + número). Marca tocados con × y aguas con · en \"Aguas enemigas\".",
           "Al tocar di \"tocado\"; cuando cae el barco entero di \"hundido\".",
           "Gana quien hunda primero toda la flota enemiga."
         )),
-        modeAsk = "¿Cómo queréis jugar a hundir la flota?"
+        modeAsk = "¿Cómo queréis jugar a hundir la flota?",
+        sheetRule = "Los barcos van en horizontal o en vertical y no se tocan, ni por las esquinas. Por turnos, di una casilla, por ejemplo B3.",
+        form = BattleshipsForm("Tablero", "Barcos", "Barcos ya colocados", "colocados", "Nueva colocación", "Fácil", "Medio", "Difícil")
       ),
       memory = MemoryOff(
         printTitle = "Memoria — recorta las cartas",
@@ -3534,7 +3536,6 @@ object Strings:
       showMyBoard = "Mostrar mi tablero",
       hideMyBoard = "Ocultar mi tablero",
       enemyBoard = "Aguas enemigas",
-      print = "Imprimir tableros",
       endTurn = "Fin del turno",
       p2p = BattleshipsP2P(
         title = "Jugar en dos dispositivos",
@@ -4181,8 +4182,6 @@ object Strings:
     ),
     printable = Printable(
       print = "Imprimer",
-      printMaps = "Imprimer les plateaux",
-      printRules = "Imprimer les règles",
       blackAndWhite = "Noir et blanc",
       startFrom = "Partir de",
       pages = "Pages",
@@ -4218,15 +4217,15 @@ object Strings:
         printTitle = "Bataille navale — plateaux pour deux",
         ownLabel = "Ma flotte",
         enemyLabel = "Eaux ennemies",
-        fleetTitle = "Flotte (variante)",
-        fleetLine = "1 × 4 cases · 2 × 3 cases · 3 × 2 cases · 4 × 1 case",
         rules = Rules("Comment jouer", List(
-          "Placez votre flotte en secret sur « Ma flotte ». Les bateaux sont à l'horizontale ou à la verticale ; ils ne doivent pas se toucher, même en diagonale.",
+          "Dessinez votre flotte en secret sur « Ma flotte » (sautez cette étape si les navires sont déjà placés). Les navires sont à l'horizontale ou à la verticale ; ils ne doivent pas se toucher, même en diagonale.",
           "À tour de rôle, annoncez des coordonnées (lettre + chiffre). Notez les touches × et les manqués · sur « Eaux ennemies ».",
           "Sur une touche, dites « touché » ; quand le bateau entier tombe, dites « coulé ».",
           "Le premier qui coule toute la flotte adverse gagne."
         )),
-        modeAsk = "Comment voulez-vous jouer à la bataille navale ?"
+        modeAsk = "Comment voulez-vous jouer à la bataille navale ?",
+        sheetRule = "Les navires sont à l’horizontale ou à la verticale et ne se touchent pas, même par les coins. À tour de rôle, annoncez une case, par exemple B3.",
+        form = BattleshipsForm("Grille", "Navires", "Navires déjà placés", "placés", "Nouveau placement", "Facile", "Moyen", "Difficile")
       ),
       memory = MemoryOff(
         printTitle = "Memory — découpez les cartes",
@@ -4500,7 +4499,6 @@ object Strings:
       showMyBoard = "Afficher mon plateau",
       hideMyBoard = "Cacher mon plateau",
       enemyBoard = "Eaux ennemies",
-      print = "Imprimer les plateaux",
       endTurn = "Fin du tour",
       p2p = BattleshipsP2P(
         title = "Jouer à deux appareils",
@@ -5147,8 +5145,6 @@ object Strings:
     ),
     printable = Printable(
       print = "Drucken",
-      printMaps = "Felder drucken",
-      printRules = "Regeln drucken",
       blackAndWhite = "Schwarz-weiß",
       startFrom = "Vorlage",
       pages = "Seiten",
@@ -5184,15 +5180,15 @@ object Strings:
         printTitle = "Schiffe versenken — Bretter für zwei",
         ownLabel = "Meine Flotte",
         enemyLabel = "Gegnerische Gewässer",
-        fleetTitle = "Flotte (Variante)",
-        fleetLine = "1 × 4 Felder · 2 × 3 Felder · 3 × 2 Felder · 4 × 1 Feld",
         rules = Rules("So spielt man", List(
-          "Platziert eure Flotte heimlich auf „Meine Flotte\". Schiffe stehen waagerecht oder senkrecht; sie dürfen sich nicht berühren, auch nicht diagonal.",
+          "Zeichnet eure Flotte heimlich auf „Meine Flotte\" (überspringen, wenn die Schiffe schon gesetzt sind). Schiffe stehen waagerecht oder senkrecht; sie dürfen sich nicht berühren, auch nicht diagonal.",
           "Reihum ruft ihr Koordinaten (Buchstabe + Zahl). Markiert Treffer mit × und Fehlschüsse mit · auf „Gegnerische Gewässer\".",
           "Sag bei einem Treffer „Treffer\"; sobald das ganze Schiff fällt, sag „versenkt\".",
           "Wer zuerst die gesamte Flotte versenkt, gewinnt."
         )),
-        modeAsk = "Wie wollt ihr Schiffe versenken spielen?"
+        modeAsk = "Wie wollt ihr Schiffe versenken spielen?",
+        sheetRule = "Schiffe liegen waagrecht oder senkrecht und berühren sich nicht, auch nicht an den Ecken. Ruft abwechselnd ein Feld, zum Beispiel B3.",
+        form = BattleshipsForm("Spielfeld", "Schiffe", "Schiffe schon gesetzt", "gesetzt", "Neu aufstellen", "Leicht", "Mittel", "Schwer")
       ),
       memory = MemoryOff(
         printTitle = "Memory — Karten ausschneiden",
@@ -5466,7 +5462,6 @@ object Strings:
       showMyBoard = "Mein Brett zeigen",
       hideMyBoard = "Mein Brett verbergen",
       enemyBoard = "Gegnerisches Gewässer",
-      print = "Bretter drucken",
       endTurn = "Zug beenden",
       p2p = BattleshipsP2P(
         title = "Auf zwei Geräten spielen",

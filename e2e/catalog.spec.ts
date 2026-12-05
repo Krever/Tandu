@@ -12,6 +12,7 @@ const N = 39
 const PAPER = 34
 const MEMORY = 35
 const TTT = 36
+const BATTLESHIPS = 38
 const mm = (px: number) => px / (96 / 25.4)
 const english = (page) => page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
 const card = (page, n: number) => page.getByTestId(`cat-card-${n}`)
@@ -226,6 +227,19 @@ test("Tic-tac-toe and Gomoku open the print page with their token and add to a w
   await expect(page).toHaveURL(/\/activity\/tic-tac-toe\/print\/gomoku\.pp20\.s10$/)
   await expect(page.getByTestId("ttt-game-gomoku")).toHaveClass(/is-active/)
   await expect(page.getByTestId("ttt-preview").locator(".tts-board")).toHaveCount(2)
+})
+
+test("Battleships opens the print page with its token and adds to a workbook", async ({ page }) => {
+  await english(page)
+  await page.goto("/print")
+  await expect(page.getByTestId(`cat-open-${BATTLESHIPS}`)).toHaveAttribute("href", "/activity/battleships/print/s10.n10")
+  await expect(page.getByTestId(`cat-add-${BATTLESHIPS}`)).toBeVisible()
+  // Thumbnails are drawn when they come near the screen.
+  await card(page, BATTLESHIPS).scrollIntoViewIfNeeded()
+  await expect(card(page, BATTLESHIPS).locator(".bss-page")).toHaveCount(1)
+  await page.getByTestId(`cat-open-${BATTLESHIPS}`).click()
+  await expect(page).toHaveURL(/\/activity\/battleships\/print\/s10\.n10$/)
+  await expect(page.getByTestId("bs-board-10")).toHaveClass(/is-active/)
 })
 
 test("Add to workbook: a saved book gets the row, and the note links to it", async ({ page }) => {

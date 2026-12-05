@@ -3,9 +3,9 @@ package tandu.activities
 import com.raquo.laminar.api.L.*
 import tandu.AppState
 import tandu.activities.battleships.{Board, Domain}
-import tandu.activities.battleships.Domain.{Cell, EnemyView, Fleet, ShotResult, Size, randomFleet}
+import tandu.activities.battleships.Domain.{Cell, EnemyView, Fleet, ShotResult, randomFleet}
 import tandu.i18n.Strings
-import tandu.ui.{Components, Mode, ModeChooser, Printable, RulesCard}
+import tandu.ui.{Components, Mode, ModeChooser, RulesCard, SheetBuilder}
 import tandu.ui.Components.s
 
 object Battleships extends Activity:
@@ -240,93 +240,7 @@ object Battleships extends Activity:
 
   // ---------- printable mode ----------
 
-  private val battleshipsRulesSections: List[RulesCard.Section] = List(
-    RulesCard.fromRules(_.offline.battleships.rules),
-    RulesCard.Section(_.offline.battleships.fleetTitle, s => List(s.offline.battleships.fleetLine))
-  )
-
-  private enum PrintKind:
-    case Maps, Rules
-
+  /** The print page: the rules card on the screen, then the sheet builder
+    * (board, ships, ships already placed). There is no rules print. */
   private def renderOffline(): HtmlElement =
-    val slot = Printable.printSlot[PrintKind]()
-    div(
-      cls := "stack-lg",
-      div(
-        cls := "no-print",
-        RulesCard.render(battleshipsRulesSections)
-      ),
-      div(
-        cls := "row no-print",
-        styleAttr := "justify-content: center; flex-wrap: wrap;",
-        button(
-          cls := "btn btn--lg",
-          child.text <-- s(_.printable.printMaps),
-          onClick --> (_ => slot.trigger(PrintKind.Maps))
-        ),
-        button(
-          cls := "btn btn--lg btn--ghost",
-          child.text <-- s(_.printable.printRules),
-          onClick --> (_ => slot.trigger(PrintKind.Rules))
-        )
-      ),
-      slot.mount {
-        case PrintKind.Maps  => printableMaps()
-        case PrintKind.Rules => printableRules()
-      }
-    )
-
-  /** Both players' paper grids (the maps sheet body), as a bare body for
-    * composed documents like workbooks. */
-  def printSheetBody(): HtmlElement =
-    div(
-      cls := "bs-print-sheet",
-      printPlayerGrids(playerNum = 1),
-      printPlayerGrids(playerNum = 2)
-    )
-
-  private def printableMaps(): HtmlElement =
-    Printable.render(
-      title = _.offline.battleships.printTitle,
-      body = printSheetBody()
-    )
-
-  private def printableRules(): HtmlElement =
-    Printable.render(
-      title = _.offline.battleships.rules.title,
-      body = RulesCard.render(battleshipsRulesSections)
-    )
-
-  private val PrintColumnLetters: Vector[Char] = "ABCDEFGHIJ".toVector
-
-  private def printPlayerGrids(playerNum: Int): HtmlElement =
-    div(
-      cls := s"bs-print-player bs-print-player--p$playerNum stack",
-      h3(cls := "bs-print-player__title",
-        child.text <-- AppState.strings.map(Player.labelOf(playerNum, _))
-      ),
-      div(
-        cls := "bs-print-fleet muted",
-        child.text <-- AppState.strings.map(_.offline.battleships.fleetLine)
-      ),
-      div(
-        cls := "bs-print-grids",
-        printGrid(_.offline.battleships.ownLabel),
-        printGrid(_.offline.battleships.enemyLabel)
-      )
-    )
-
-  private def printGrid(label: Strings => String): HtmlElement =
-    div(
-      cls := "bs-print-grid",
-      div(cls := "bs-print-grid__label", child.text <-- AppState.strings.map(label)),
-      div(
-        cls := "bs-print-grid__table",
-        div(cls := "bs-print-cell bs-print-cell--header", ""),
-        PrintColumnLetters.map(c => div(cls := "bs-print-cell bs-print-cell--header", c.toString)),
-        (1 to Size).flatMap { row =>
-          div(cls := "bs-print-cell bs-print-cell--header", row.toString) ::
-          (0 until Size).map(_ => div(cls := "bs-print-cell")).toList
-        }
-      )
-    )
+    SheetBuilder.printPage(BattleshipsSheet.sheetSpec, id, RulesCard.render(List(RulesCard.fromRules(_.offline.battleships.rules))))

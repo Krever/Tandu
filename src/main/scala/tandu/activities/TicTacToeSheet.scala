@@ -193,5 +193,5 @@ object TicTacToeSheet:
     form = sheetForm,
     // Not shown: the pages do not use the seed (see `seeded`).
     newLabel = _ => "",
-    seeded = false
+    seeded = _ => false
   )

@@ -2,7 +2,7 @@ package tandu.workbook
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
-import tandu.activities.{Battleships, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
+import tandu.activities.{BattleshipsSheet, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.ui.SheetBuilder
 
@@ -184,9 +184,12 @@ object Workbook:
     Group("tic-tac-toe", "⭕", "olive", _.ticTacToe.name, List(
       sheetSource("tic-tac-toe", _.ticTacToe.name, TicTacToeSheet.sheetSpec, TicTacToeSheet.tokenSummary)
     )),
+    // One source with its own form (the print page's form): board, ships,
+    // ships already placed. A row without settings (saved before the form)
+    // prints the default: 10×10, 10 ships, not placed.
     Group("battleships", "⊕", "vermilion", _.battleships.name, List(
-      Source("battleships", _.battleships.name, _.offline.battleships.printTitle,
-        _ => Battleships.printSheetBody())
+      sheetSource("battleships", _.battleships.name, BattleshipsSheet.sheetSpec, BattleshipsSheet.tokenSummary,
+        default = Some(BattleshipsSheet.defaultConfig))
     )),
     // Generic paper — drawing, free writing, own sums. No generator at all.
     Group("paper", "📄", "sky", _.workbook.paperName, List(

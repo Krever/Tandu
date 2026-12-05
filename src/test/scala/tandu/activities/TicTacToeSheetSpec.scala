@@ -69,5 +69,5 @@ class TicTacToeSheetSpec extends AnyFunSuite:
     val _ = assert(sheetSpec.pagesOf(defaultConfig, 3, 1L, Lang.En).size == 3)
     val _ = assert(sheetSpec.presets.map(_.config) == List(defaultConfig))
     val _ = assert(!SheetBuilder.showsPresets(sheetSpec))
-    assert(!sheetSpec.seeded)
+    assert(!sheetSpec.seeded(defaultConfig))
   }

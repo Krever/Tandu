@@ -50,8 +50,9 @@ class SheetBuilderSpec extends AnyFunSuite:
     assert(SheetBuilder.showsPresets(two))
   }
 
-  test("seeded: a spec uses the seed unless it says otherwise") {
+  test("seeded: a spec uses the seed unless it says otherwise, per recipe") {
     val one = specWith(List(SheetBuilder.Preset("a", _.appTitle, 1)))
-    val _ = assert(one.seeded)
-    assert(!one.copy(seeded = false).seeded)
+    val _ = assert(one.seeded(1))
+    val some = one.copy(seeded = (k: Int) => k > 1)
+    assert(!some.seeded(1) && some.seeded(2))
   }

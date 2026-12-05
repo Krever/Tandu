@@ -46,9 +46,9 @@ object SheetBuilder:
     *     preset's recipe. A builder keeps a field that is not a level (for
     *     example a printer choice) with it; the preset then shows as active
     *     for each value of that field.
-    *   - `seeded`: false when the pages do not use the seed (for example
-    *     blank game boards). Then the button that makes new pages does not
-    *     show, because it would change nothing.
+    *   - `seeded`: false for a recipe whose pages do not use the seed (for
+    *     example blank game boards). Then the button that makes new pages
+    *     does not show, because it would change nothing.
     *
     * A spec with fewer than two presets shows no presets row: one preset is
     * not a choice. That preset is the default recipe. */
@@ -64,7 +64,7 @@ object SheetBuilder:
       newLabel: Strings => String,
       pageTitle: Option[(C, P) => Strings => String] = None,
       applyPreset: (C, C) => C = (_: C, preset: C) => preset,
-      seeded: Boolean = true
+      seeded: C => Boolean = (_: C) => true
   ):
     /** The title of page `p`. */
     def pageTitleOf(c: C, p: P): Strings => String = pageTitle.fold(title(c))(_(c, p))
@@ -273,7 +273,7 @@ object SheetBuilder:
           Pictures.bwToggle(),
           div(
             cls := "row sb-builder__actions",
-            when(spec.seeded)(newButton(spec, seed)),
+            newButtonFor(spec, recipe, seed),
             Components.primary(s(_.printable.print), {
               // Mounted synchronously, so the pages are there before the
               // print snapshot; beforeprint does the same for Ctrl+P.
@@ -302,7 +302,7 @@ object SheetBuilder:
       .map((c, sd, lang) => spec.page(c, spec.pagesOf(c, 1, sd, lang).head))
     div(
       cls := "sb-builder sb-builder--embedded",
-      previewBox(spec, sheet, when(spec.seeded)(div(cls := "row sb-builder__actions", newButton(spec, seed)))),
+      previewBox(spec, sheet, newButtonFor(spec, config.signal.distinct, seed, b => div(cls := "row sb-builder__actions", b))),
       div(cls := "stack sb-builder__form", when(showsPresets(spec))(presetPills(spec, config)), spec.form(config))
     )
 
@@ -386,6 +386,12 @@ object SheetBuilder:
 
   private def newButton(spec: Spec[?, ?], seed: Var[Long]): HtmlElement =
     Components.ghost(s(spec.newLabel), seed.set(Random.nextLong())).amend(dataAttr("testid") := spec.testId("new"))
+
+  /** The New button (in `wrap`), only while the recipe uses the seed. It
+    * is not in the page otherwise. */
+  private def newButtonFor[C](spec: Spec[C, ?], recipe: Signal[C], seed: Var[Long],
+      wrap: HtmlElement => HtmlElement = identity): Modifier[HtmlElement] =
+    child.maybe <-- recipe.map(spec.seeded).distinct.map(on => Option.when(on)(wrap(newButton(spec, seed))))
 
   /** The presets row. A preset is active only while the recipe is equal to
     * it (after `applyPreset`); after a change in the form, no preset is

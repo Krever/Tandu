@@ -15,7 +15,7 @@ object Domain:
   val Size: Int = 10
 
   // Polish variant: 1×4, 2×3, 3×2, 4×1 — placed largest first so big ships find space.
-  private val FleetSizes: List[Int] = List(4, 3, 3, 2, 2, 2, 1, 1, 1, 1)
+  val FleetSizes: List[Int] = List(4, 3, 3, 2, 2, 2, 1, 1, 1, 1)
 
   final case class Cell(x: Int, y: Int)
 
@@ -95,25 +95,42 @@ object Domain:
 
   // ---------- fleet placement ----------
 
-  def randomFleet(): Fleet =
-    @tailrec
-    def placeOne(size: Int, forbidden: Set[Cell]): Ship =
-      val horizontal = Random.nextBoolean()
-      val xMax = if horizontal then Size - size else Size - 1
-      val yMax = if horizontal then Size - 1 else Size - size
-      val x = Random.nextInt(xMax + 1)
-      val y = Random.nextInt(yMax + 1)
-      val cells = (0 until size).map { i =>
-        if horizontal then Cell(x + i, y) else Cell(x, y + i)
-      }.toSet
-      if cells.exists(forbidden.contains) then placeOne(size, forbidden)
-      else Ship(cells)
+  /** The in-app fleet: the classic ships on the 10×10 board. */
+  def randomFleet(): Fleet = placeFleet(Size, FleetSizes, Random)
 
-    val ships = FleetSizes.foldLeft(List.empty[Ship]) { (acc, sz) =>
-      val forbidden = withNeighbors(acc.flatMap(_.cells).toSet)
-      placeOne(sz, forbidden) :: acc
-    }
-    Fleet(ships.reverse)
+  /** A random fleet on a board of side `size`, with ships of `shipSizes`
+    * (in that order; put the largest first). Ships go across or down, stay
+    * on the board and do not touch, also not at the corners. The fleet
+    * comes only from `rng`, so the same seed gives the same fleet.
+    *
+    * Each ship goes on one of its free places, picked at random. When a
+    * ship has no free place, the fleet starts again. The fleet must fit
+    * the board (the sheet lists are tested for this). */
+  def placeFleet(size: Int, shipSizes: List[Int], rng: Random): Fleet =
+    def places(len: Int, forbidden: Set[Cell]): Vector[Set[Cell]] =
+      // A ship of one cell is the same across and down: count it once.
+      val directions = if len == 1 then List(true) else List(true, false)
+      (for
+        across <- directions
+        y <- 0 until (if across then size else size - len + 1)
+        x <- 0 until (if across then size - len + 1 else size)
+        cells = (0 until len).map(i => if across then Cell(x + i, y) else Cell(x, y + i)).toSet
+        if !cells.exists(forbidden.contains)
+      yield cells).toVector
+
+    @tailrec
+    def attempt(): Fleet =
+      val ships = shipSizes.foldLeft(Option(List.empty[Ship])) { (acc, len) =>
+        acc.flatMap { placed =>
+          val free = places(len, withNeighbors(placed.flatMap(_.cells).toSet))
+          Option.when(free.nonEmpty)(Ship(free(rng.nextInt(free.size))) :: placed)
+        }
+      }
+      ships match
+        case Some(s) => Fleet(s.reverse)
+        case None    => attempt()
+
+    attempt()
 
   // ---------- shot resolution ----------
 

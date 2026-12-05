@@ -827,3 +827,46 @@ test("the Travel book preset keeps its Tic-tac-toe page", async ({ page }) => {
   await pickPreset(page, "Travel")
   await expect(gridRows(page).getByTestId("wbk-row-summary")).toHaveText("Classic · 20 boards")
 })
+
+const battleshipRows = (page) => kindRows(page, "Battleships")
+
+test("a Battleships row has its own settings form; they save and print", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
+  await bookWith(page, "Ships", [{ s: "battleships", c: 1, p: "s10.n10" } as any])
+  const row = battleshipRows(page)
+  await expect(row.getByTestId("wbk-row-summary")).toHaveText("10×10 · Ships: 10")
+  await expect(row.locator(".wbk-variant-select")).toHaveCount(0)
+
+  // The summary unfolds the form: presets (Hard is 10×10), New only with
+  // placed ships.
+  await row.getByTestId("wbk-row-summary").click()
+  await expect(row.getByTestId("bs-preview").locator(".bss-half")).toHaveCount(2)
+  await expect(row.getByTestId("bs-preset-hard")).toHaveClass(/is-active/)
+  await expect(row.getByTestId("bs-new")).toHaveCount(0)
+  await row.getByTestId("bs-board-6").click()
+  await expect(row.getByTestId("wbk-row-summary")).toHaveText("6×6 · Ships: 5")
+  await row.getByTestId("bs-placed").click()
+  await expect(row.getByTestId("wbk-row-summary")).toHaveText("6×6 · Ships: 5 · placed")
+  await expect(row.getByTestId("bs-new")).toBeVisible()
+
+  // Saved: a reload keeps the settings.
+  await page.reload()
+  await expect(battleshipRows(page).getByTestId("wbk-row-summary")).toHaveText("6×6 · Ships: 5 · placed")
+
+  // Printed: both players' ships on their own grids.
+  await page.locator(".wbk-print-btn").click()
+  await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
+  await expect(page.locator(".print-only .bss-grid--own .bss-ship")).toHaveCount(10)
+  await expect(page.locator(".print-only .bss-grid--enemy .bss-ship")).toHaveCount(0)
+})
+
+test("a Battleships row saved before the form prints the default page", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
+  await bookWith(page, "Old ships", [{ s: "battleships", c: 1 }])
+  await expect(battleshipRows(page).getByTestId("wbk-row-summary")).toHaveText("10×10 · Ships: 10")
+  await page.locator(".wbk-print-btn").click()
+  await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
+  await expect(page.locator(".print-only .bss-page")).toHaveCount(1)
+  await expect(page.locator(".print-only .bss-fleet-ship")).toHaveCount(20)
+  await expect(page.locator(".print-only .bss-ship")).toHaveCount(0)
+})

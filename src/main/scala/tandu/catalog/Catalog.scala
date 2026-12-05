@@ -2,7 +2,7 @@ package tandu.catalog
 
 import com.raquo.laminar.api.L.*
 import tandu.Page
-import tandu.activities.{Categories, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, MemorySheet, Registry, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
+import tandu.activities.{BattleshipsSheet, Categories, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, MemorySheet, Registry, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.ui.{Pictures, Printable, SheetBuilder}
 import tandu.workbook.Workbook
@@ -130,6 +130,7 @@ object Catalog:
   private val memory = Builder("memory", None, MemorySheet.sheetSpec)
   private val wordSearch = Builder("word-search", Some("word-search"), WordSearchSheet.sheetSpec)
   private val grids = Builder("tic-tac-toe", Some("tic-tac-toe"), TicTacToeSheet.sheetSpec)
+  private val battleships = Builder("battleships", Some("battleships"), BattleshipsSheet.sheetSpec)
 
   /** Dot-to-Dot pages are traced from the picture font on a canvas: wait
     * until it can draw, or the first trace uses another font and gives
@@ -180,7 +181,7 @@ object Catalog:
       memory.entry("memory", _.memory.name, "medium")(identity).copy(kind = Kind.ToPlay),
       grids.token("tic-tac-toe", _.ticTacToe.name, "ttt.pp20.s10").copy(kind = Kind.ToPlay),
       grids.token("gomoku", _.ticTacToe.gomoku.name, "gomoku.pp20.s10").copy(kind = Kind.ToPlay),
-      workbookPage("battleships", "battleships", _.battleships.name, "battleships", printPage("battleships"), Kind.ToPlay),
+      battleships.token("battleships", _.battleships.name, BattleshipsSheet.encodeConfig(BattleshipsSheet.defaultConfig)).copy(kind = Kind.ToPlay),
       Entry("categories", "categories", _.categoriesGame.name, None,
         Fixed(_.offline.categories.printTitle, (lang, _) => Categories.printSheetBody(lang), printPage("categories"), None), Kind.ToPlay)
     )

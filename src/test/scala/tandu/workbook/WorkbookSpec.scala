@@ -31,3 +31,10 @@ class WorkbookSpec extends AnyFunSuite:
     val travel = Workbook.presets.find(_.id == "travel").get
     assert(travel.rows.contains(Row("tic-tac-toe", 1, Some("ttt.pp20.s10"))))
   }
+
+  test("an old Battleships row keeps no params and prints the default") {
+    val _ = assert(bookWith("""{"s":"battleships","c":2}""") == Vector(Row("battleships", 2, None)))
+    val (_, source) = Workbook.byId("battleships").get
+    val _ = assert(source.settings.map(_.default).contains("s10.n10"))
+    assert(source.paramsOf(Row("battleships", 1)) == "s10.n10")
+  }

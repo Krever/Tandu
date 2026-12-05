@@ -45,7 +45,13 @@ object SheetBuilder:
     *     current recipe and the preset's recipe. The default is the
     *     preset's recipe. A builder keeps a field that is not a level (for
     *     example a printer choice) with it; the preset then shows as active
-    *     for each value of that field. */
+    *     for each value of that field.
+    *   - `seeded`: false when the pages do not use the seed (for example
+    *     blank game boards). Then the button that makes new pages does not
+    *     show, because it would change nothing.
+    *
+    * A spec with fewer than two presets shows no presets row: one preset is
+    * not a choice. That preset is the default recipe. */
   final case class Spec[C, P](
       testIdPrefix: String,
       presets: List[Preset[C]],
@@ -57,7 +63,8 @@ object SheetBuilder:
       form: Var[C] => HtmlElement,
       newLabel: Strings => String,
       pageTitle: Option[(C, P) => Strings => String] = None,
-      applyPreset: (C, C) => C = (_: C, preset: C) => preset
+      applyPreset: (C, C) => C = (_: C, preset: C) => preset,
+      seeded: Boolean = true
   ):
     /** The title of page `p`. */
     def pageTitleOf(c: C, p: P): Strings => String = pageTitle.fold(title(c))(_(c, p))
@@ -66,6 +73,10 @@ object SheetBuilder:
       Printable.render(title = pageTitleOf(c, p), body = body(c, p))
 
     private[SheetBuilder] def testId(name: String): String = s"$testIdPrefix-$name"
+
+  /** True when the builder shows the presets row: only for two presets or
+    * more. */
+  def showsPresets(spec: Spec[?, ?]): Boolean = spec.presets.size > 1
 
   // ---------- codec helpers ----------
 
@@ -229,7 +240,7 @@ object SheetBuilder:
       // preview again, and `at` already clamps it for the render.
       total.changes --> (n => if shown.now() > n - 1 then shown.set(n - 1)),
       div(cls := "no-print", intro),
-      div(cls := "no-print", presetPills(spec, config)),
+      when(showsPresets(spec))(div(cls := "no-print", presetPills(spec, config))),
       div(
         cls := "sb-builder no-print",
         previewBox(
@@ -262,7 +273,7 @@ object SheetBuilder:
           Pictures.bwToggle(),
           div(
             cls := "row sb-builder__actions",
-            newButton(spec, seed),
+            when(spec.seeded)(newButton(spec, seed)),
             Components.primary(s(_.printable.print), {
               // Mounted synchronously, so the pages are there before the
               // print snapshot; beforeprint does the same for Ctrl+P.
@@ -291,8 +302,8 @@ object SheetBuilder:
       .map((c, sd, lang) => spec.page(c, spec.pagesOf(c, 1, sd, lang).head))
     div(
       cls := "sb-builder sb-builder--embedded",
-      previewBox(spec, sheet, div(cls := "row sb-builder__actions", newButton(spec, seed))),
-      div(cls := "stack sb-builder__form", presetPills(spec, config), spec.form(config))
+      previewBox(spec, sheet, when(spec.seeded)(div(cls := "row sb-builder__actions", newButton(spec, seed)))),
+      div(cls := "stack sb-builder__form", when(showsPresets(spec))(presetPills(spec, config)), spec.form(config))
     )
 
   /** All `n` page bodies of a workbook row, from the same generator as the
@@ -318,7 +329,7 @@ object SheetBuilder:
 
   /** The scaled-down live page, with action rows under it. A click (or
     * Enter) on the page enlarges it: see [[zoomView]]. */
-  private def previewBox(spec: Spec[?, ?], sheet: Signal[HtmlElement], below: HtmlElement*): HtmlElement =
+  private def previewBox(spec: Spec[?, ?], sheet: Signal[HtmlElement], below: Modifier[HtmlElement]*): HtmlElement =
     val page = div(cls := "sb-preview__page", child <-- sheet)
     // The enlarged view is mounted on the document body, so that no
     // ancestor (a workbook row) can clip it or move it.

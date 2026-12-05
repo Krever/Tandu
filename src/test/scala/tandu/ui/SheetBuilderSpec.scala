@@ -28,3 +28,30 @@ class SheetBuilderSpec extends AnyFunSuite:
   test("rounds: no ids give no values (and do not loop forever)") {
     assert(SheetBuilder.rounds(Vector.empty[String], 5, new Random(1)) == Vector.empty)
   }
+
+  /** A spec with these presets; the other fields are never called. */
+  private def specWith(presets: List[SheetBuilder.Preset[Int]]): SheetBuilder.Spec[Int, Unit] =
+    SheetBuilder.Spec[Int, Unit](
+      testIdPrefix = "t",
+      presets = presets,
+      encode = _.toString,
+      decode = _ => 0,
+      title = _ => _.appTitle,
+      pagesOf = (_, n, _, _) => IndexedSeq.fill(n)(()),
+      body = (_, _) => ???,
+      form = _ => ???,
+      newLabel = _.appTitle
+    )
+
+  test("showsPresets: a spec with one preset shows no presets row") {
+    val one = specWith(List(SheetBuilder.Preset("a", _.appTitle, 1)))
+    val two = specWith(List(SheetBuilder.Preset("a", _.appTitle, 1), SheetBuilder.Preset("b", _.appTitle, 2)))
+    val _ = assert(!SheetBuilder.showsPresets(one))
+    assert(SheetBuilder.showsPresets(two))
+  }
+
+  test("seeded: a spec uses the seed unless it says otherwise") {
+    val one = specWith(List(SheetBuilder.Preset("a", _.appTitle, 1)))
+    val _ = assert(one.seeded)
+    assert(!one.copy(seeded = false).seeded)
+  }

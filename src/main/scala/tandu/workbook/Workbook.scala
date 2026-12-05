@@ -2,7 +2,7 @@ package tandu.workbook
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
-import tandu.activities.{Battleships, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, SeekAndFind, SudokuSheet, WordSearchSheet, WordSheet}
+import tandu.activities.{Battleships, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.ui.SheetBuilder
 
@@ -178,12 +178,11 @@ object Workbook:
     Group("word-search", "🔎", "teal", _.wordSearch.name, List(
       sheetSource("word-search", _.wordSearch.name, WordSearchSheet.sheetSpec, WordSearchSheet.tokenSummary)
     )),
-    // 2-player extras for the shared/travel book.
-    Group("tic-tac-toe-grids", "⭕", "olive", _.ticTacToe.name, List(
-      Source("tic-tac-toe-grids", _.ticTacToe.classic.name, _.ticTacToe.name,
-        _ => ticTacToeSheetBody()),
-      Source("gomoku-grids", _.ticTacToe.gomoku.name, _.ticTacToe.name,
-        _ => gomokuSheetBody())
+    // 2-player extras for the shared/travel book. One source with its own
+    // form (the print page's form): game, boards per page, Gomoku board.
+    // Rows keep their settings in `params`.
+    Group("tic-tac-toe", "⭕", "olive", _.ticTacToe.name, List(
+      sheetSource("tic-tac-toe", _.ticTacToe.name, TicTacToeSheet.sheetSpec, TicTacToeSheet.tokenSummary)
     )),
     Group("battleships", "⊕", "vermilion", _.battleships.name, List(
       Source("battleships", _.battleships.name, _.offline.battleships.printTitle,
@@ -200,26 +199,6 @@ object Workbook:
   /** Resolve a stored source id to its kind and variant. */
   def byId(id: String): Option[(Group, Source)] =
     groups.iterator.flatMap(g => g.sources.find(_.id == id).map(g -> _)).nextOption()
-
-  /** A page of blank tic-tac-toe boards — canonical travel-book filler. Pure
-    * markup, no generation. Games are seconds long, so the page packs twenty. */
-  private def ticTacToeSheetBody(): HtmlElement =
-    div(
-      cls := "wbk-ttt-sheet",
-      (0 until 20).map(_ =>
-        div(cls := "wbk-ttt-board", (0 until 9).map(_ => div(cls := "wbk-ttt-cell")))
-      )
-    )
-
-  /** Two blank 10×10 gomoku boards — five in a row, the bigger sibling the
-    * in-app tic-tac-toe graduates to. */
-  private def gomokuSheetBody(): HtmlElement =
-    div(
-      cls := "wbk-gomoku-sheet",
-      (0 until 2).map(_ =>
-        div(cls := "wbk-gomoku-board", (0 until 100).map(_ => div(cls := "wbk-gomoku-cell")))
-      )
-    )
 
   // Paper geometry in mm: 10 mm ruling, 5 mm squares (the school-notebook
   // standards). SVG strokes, not CSS backgrounds, because browsers skip
@@ -315,7 +294,7 @@ object Workbook:
     )),
     // The whole book is understood as shared — game grids belong here.
     Preset("travel", _.workbook.travel, Vector(
-      Row("tic-tac-toe-grids", 1),
+      settingsRow("tic-tac-toe", TicTacToeSheet.encodeConfig(TicTacToeSheet.defaultConfig)),
       mazeRow("easy"),
       sudokuRow("sudoku-emoji6"),
       dotRow("medium"),
@@ -349,8 +328,9 @@ object Workbook:
       }*)
 
     /** Old source ids of Seek & Find, Maze, Sudoku, Word Search, Guide
-      * Robot, Math, Read & Spell and Letter Tracing, mapped to (new source id, settings token of the same sheet). Books saved before
-      * these kinds got their forms keep their pages. */
+      * Robot, Math, Read & Spell, Letter Tracing and the game grids, mapped
+      * to (new source id, settings token of the same sheet). Books saved
+      * before these kinds got their forms keep their pages. */
     private val legacyRows: Map[String, (String, String)] =
       presetRows("seek-and-find", SeekAndFind.sheetSpec) +
         ("seek-and-find-count" -> ("seek-and-find", SeekAndFind.countSheetToken)) ++
@@ -360,7 +340,8 @@ object Workbook:
         presetRows("guide-robot", GuideRobotSheet.sheetSpec) ++
         presetRows("math", MathSheet.sheetSpec) ++
         presetRows("word-builder", WordSheet.sheetSpec) ++
-        LetterTracingSheet.legacyTokens.map((id, token) => id -> ("letter-tracing", token))
+        LetterTracingSheet.legacyTokens.map((id, token) => id -> ("letter-tracing", token)) ++
+        TicTacToeSheet.legacyTokens.map((id, token) => id -> ("tic-tac-toe", token))
 
     /** The old `<kind>-easy|medium|hard` source ids of a kind, mapped to
       * the kind and the token of the preset of the same name. */

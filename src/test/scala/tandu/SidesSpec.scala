@@ -11,10 +11,10 @@ class SidesSpec extends AnyFunSuite:
     val _ = assert(!Sides.isPrintMode("in-app"))
   }
 
-  test("the printable activities are the twelve with a print page") {
+  test("the printable activities are the thirteen with a print page") {
     val _ = assert(Sides.printable == Set(
       "battleships", "categories", "dot-to-dot", "guide-robot", "letter-tracing", "math-practice",
-      "maze", "memory", "seek-and-find", "sudoku", "word-builder", "word-search"
+      "maze", "memory", "seek-and-find", "sudoku", "tic-tac-toe", "word-builder", "word-search"
     ))
   }
 

@@ -2,7 +2,7 @@ package tandu.catalog
 
 import com.raquo.laminar.api.L.*
 import tandu.Page
-import tandu.activities.{Categories, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, MemorySheet, Registry, SeekAndFind, SudokuSheet, WordSearchSheet, WordSheet}
+import tandu.activities.{Categories, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, MemorySheet, Registry, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.ui.{Pictures, Printable, SheetBuilder}
 import tandu.workbook.Workbook
@@ -129,6 +129,7 @@ object Catalog:
   /** Memory is not in the workbook: its catalog card has no workbook row. */
   private val memory = Builder("memory", None, MemorySheet.sheetSpec)
   private val wordSearch = Builder("word-search", Some("word-search"), WordSearchSheet.sheetSpec)
+  private val grids = Builder("tic-tac-toe", Some("tic-tac-toe"), TicTacToeSheet.sheetSpec)
 
   /** Dot-to-Dot pages are traced from the picture font on a canvas: wait
     * until it can draw, or the first trace uses another font and gives
@@ -177,8 +178,8 @@ object Catalog:
       workbookPage("paper-squared", "paper", _.workbook.paperSquared, "paper-squared", Some(Page.Tool("paper"))),
       // To play with: material for games, after all worksheets.
       memory.entry("memory", _.memory.name, "medium")(identity).copy(kind = Kind.ToPlay),
-      workbookPage("tic-tac-toe", "tic-tac-toe", _.ticTacToe.name, "tic-tac-toe-grids", None, Kind.ToPlay),
-      workbookPage("gomoku", "tic-tac-toe", _.ticTacToe.gomoku.name, "gomoku-grids", None, Kind.ToPlay),
+      grids.token("tic-tac-toe", _.ticTacToe.name, "ttt.pp20.s10").copy(kind = Kind.ToPlay),
+      grids.token("gomoku", _.ticTacToe.gomoku.name, "gomoku.pp20.s10").copy(kind = Kind.ToPlay),
       workbookPage("battleships", "battleships", _.battleships.name, "battleships", printPage("battleships"), Kind.ToPlay),
       Entry("categories", "categories", _.categoriesGame.name, None,
         Fixed(_.offline.categories.printTitle, (lang, _) => Categories.printSheetBody(lang), printPage("categories"), None), Kind.ToPlay)

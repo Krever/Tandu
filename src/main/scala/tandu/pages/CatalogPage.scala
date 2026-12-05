@@ -102,7 +102,7 @@ object CatalogPage:
 
   /** One example: a link to its print page (the page picture, the number
     * and the name), then the "Add to workbook" button, outside the link.
-    * Tic-tac-toe and Gomoku have no print page: their card is not a link. */
+    * An entry with no print page has a card that is not a link. */
   private def card(n: Int, e: Entry, add: Entry => Unit): HtmlElement =
     val body = Seq(thumb(e, lazyDraw = true), caption(n, e, opens = e.source.open.isDefined))
     div(

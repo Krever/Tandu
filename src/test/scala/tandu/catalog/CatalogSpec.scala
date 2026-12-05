@@ -48,7 +48,7 @@ class CatalogSpec extends AnyFunSuite:
   }
 
   test("every sheet token decodes to a recipe that encodes back to the same token") {
-    val _ = assert(sheets.size == 32)
+    val _ = assert(sheets.size == 34)
     for (e, s) <- sheets do
       val _ = assert(s.canonical == s.token, e.key)
   }
@@ -73,7 +73,10 @@ class CatalogSpec extends AnyFunSuite:
 
   test("Open and the workbook row of each kind") {
     val _ = assert(entry("memory").source.row.isEmpty && entry("categories").source.row.isEmpty)
-    val _ = assert(entry("tic-tac-toe").source.open.isEmpty && entry("gomoku").source.open.isEmpty)
+    val _ = assert(entry("tic-tac-toe").source.open.contains(tandu.Page.Activity("tic-tac-toe", List("print", "ttt.pp20.s10"))))
+    val _ = assert(entry("gomoku").source.open.contains(tandu.Page.Activity("tic-tac-toe", List("print", "gomoku.pp20.s10"))))
+    val _ = assert(entry("tic-tac-toe").source.row.contains(tandu.workbook.Workbook.Row("tic-tac-toe", 1, Some("ttt.pp20.s10"))))
+    val _ = assert(entry("gomoku").source.row.contains(tandu.workbook.Workbook.Row("tic-tac-toe", 1, Some("gomoku.pp20.s10"))))
     val _ = assert(entry("math-pyramids").source.open.contains(tandu.Page.Activity("math-practice", List("print", "pyramids.n20"))))
     val _ = assert(entry("paper-lined").source.open.contains(tandu.Page.Tool("paper")))
     assert(entry("memory").source.open.contains(tandu.Page.Activity("memory", List("print", "n12"))))

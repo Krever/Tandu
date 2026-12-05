@@ -440,7 +440,19 @@ object Strings:
       chooseVariant: String,
       changeVariant: String,
       classic: TttVariant,
-      gomoku: TttVariant
+      gomoku: TttVariant,
+      form: TttForm
+  )
+
+  /** The labels of the Tic-tac-toe / Gomoku sheet form. `boards` follows a
+    * number (6, 12 or 20) in the workbook row label. */
+  final case class TttForm(
+      game: String,
+      ticTacToe: String,
+      gomoku: String,
+      boardsPerPage: String,
+      board: String,
+      boards: String
   )
 
   final case class FourInARow(
@@ -1562,7 +1574,8 @@ object Strings:
       chooseVariant = "Choose game",
       changeVariant = "Change game",
       classic = TttVariant("Classic", "3×3 board, get 3 in a row. Quick and simple."),
-      gomoku = TttVariant("Gomoku", "10×10 board, get 5 in a row. Harder strategy.")
+      gomoku = TttVariant("Gomoku", "10×10 board, get 5 in a row. Harder strategy."),
+      form = TttForm("Game", "Tic-tac-toe (3×3)", "Gomoku (five in a row)", "Boards per page", "Board", "boards")
     ),
     fourInARow = FourInARow(
       name = "Four in a Row",
@@ -2527,7 +2540,8 @@ object Strings:
       chooseVariant = "Wybierz grę",
       changeVariant = "Zmień grę",
       classic = TttVariant("Klasyk", "Plansza 3×3, 3 w rzędzie wygrywa. Szybkie i proste."),
-      gomoku = TttVariant("Gomoku", "Plansza 10×10, 5 w rzędzie. Trudniejsza strategia.")
+      gomoku = TttVariant("Gomoku", "Plansza 10×10, 5 w rzędzie. Trudniejsza strategia."),
+      form = TttForm("Gra", "Kółko i krzyżyk (3×3)", "Gomoku (pięć w rzędzie)", "Plansze na stronie", "Plansza", "plansz")
     ),
     fourInARow = FourInARow(
       name = "Cztery w rzędzie",
@@ -3492,7 +3506,8 @@ object Strings:
       chooseVariant = "Elige el juego",
       changeVariant = "Cambiar juego",
       classic = TttVariant("Clásico", "Tablero 3×3, 3 en línea. Rápido y sencillo."),
-      gomoku = TttVariant("Gomoku", "Tablero 10×10, 5 en línea. Estrategia más difícil.")
+      gomoku = TttVariant("Gomoku", "Tablero 10×10, 5 en línea. Estrategia más difícil."),
+      form = TttForm("Juego", "Tres en raya (3×3)", "Gomoku (cinco en línea)", "Tableros por página", "Tablero", "tableros")
     ),
     fourInARow = FourInARow(
       name = "Cuatro en raya",
@@ -4457,7 +4472,8 @@ object Strings:
       chooseVariant = "Choisir le jeu",
       changeVariant = "Changer de jeu",
       classic = TttVariant("Classique", "Plateau 3×3, 3 en ligne. Rapide et simple."),
-      gomoku = TttVariant("Gomoku", "Plateau 10×10, 5 en ligne. Stratégie plus difficile.")
+      gomoku = TttVariant("Gomoku", "Plateau 10×10, 5 en ligne. Stratégie plus difficile."),
+      form = TttForm("Jeu", "Morpion (3×3)", "Gomoku (cinq en ligne)", "Grilles par page", "Grille", "grilles")
     ),
     fourInARow = FourInARow(
       name = "Quatre en ligne",
@@ -5422,7 +5438,8 @@ object Strings:
       chooseVariant = "Spiel wählen",
       changeVariant = "Spiel wechseln",
       classic = TttVariant("Klassisch", "3×3 Brett, 3 in einer Reihe. Schnell und einfach."),
-      gomoku = TttVariant("Gomoku", "10×10 Brett, 5 in einer Reihe. Anspruchsvollere Strategie.")
+      gomoku = TttVariant("Gomoku", "10×10 Brett, 5 in einer Reihe. Anspruchsvollere Strategie."),
+      form = TttForm("Spiel", "Tic-Tac-Toe (3×3)", "Gomoku (fünf in einer Reihe)", "Spielfelder pro Seite", "Spielfeld", "Spielfelder")
     ),
     fourInARow = FourInARow(
       name = "Vier in einer Reihe",

@@ -207,15 +207,25 @@ test("each card is a link to its print page, with an Open sign", async ({ page }
   await expect(page).toHaveURL(/\/activity\/math-practice\/print\/pyramids\.n20$/)
 })
 
-test("Tic-tac-toe has no print page: no link, only Add to workbook", async ({ page }) => {
+test("Tic-tac-toe and Gomoku open the print page with their token and add to a workbook", async ({ page }) => {
   await english(page)
   await page.goto("/print")
-  await expect(page.getByTestId(`cat-open-${TTT}`)).toHaveCount(0)
-  await expect(card(page, TTT).locator("a")).toHaveCount(0)
+  await expect(page.getByTestId(`cat-open-${TTT}`)).toHaveAttribute("href", "/activity/tic-tac-toe/print/ttt.pp20.s10")
+  await expect(page.getByTestId(`cat-open-${TTT + 1}`)).toHaveAttribute("href", "/activity/tic-tac-toe/print/gomoku.pp20.s10")
   await expect(page.getByTestId(`cat-add-${TTT}`)).toBeVisible()
+  await expect(page.getByTestId(`cat-add-${TTT + 1}`)).toBeVisible()
+  // Thumbnails are drawn when they come near the screen.
+  await card(page, TTT + 1).scrollIntoViewIfNeeded()
+  await expect(card(page, TTT).locator(".tts-board")).toHaveCount(20)
+  await expect(card(page, TTT + 1).locator(".tts-board")).toHaveCount(2)
   // Memory has a print page but no workbook row.
   await expect(page.getByTestId(`cat-open-${MEMORY}`)).toBeVisible()
   await expect(page.getByTestId(`cat-add-${MEMORY}`)).toHaveCount(0)
+  // A tap opens the Gomoku page with its recipe.
+  await page.getByTestId(`cat-open-${TTT + 1}`).click()
+  await expect(page).toHaveURL(/\/activity\/tic-tac-toe\/print\/gomoku\.pp20\.s10$/)
+  await expect(page.getByTestId("ttt-game-gomoku")).toHaveClass(/is-active/)
+  await expect(page.getByTestId("ttt-preview").locator(".tts-board")).toHaveCount(2)
 })
 
 test("Add to workbook: a saved book gets the row, and the note links to it", async ({ page }) => {

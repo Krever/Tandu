@@ -124,10 +124,10 @@ test("adding pages is by kind; the variant is switched on the row, preview in ha
   await expect(page.locator(".wbk-add-chip", { hasText: "Sudoku" })).toHaveCount(1)
 
   // Step two: switch the variant via the row's dropdown — the preview
-  // re-renders. Tic-tac-toe grids offer the classic and the Gomoku board.
-  await bookWith(page, "Grids", [{ s: "tic-tac-toe-grids", c: 1 }])
+  // re-renders. Paper offers blank, lined and squared sheets.
+  await bookWith(page, "Paper", [{ s: "paper-blank", c: 1 }])
   const gridRow = page.locator(".wbk-row:not(.wbk-row--cover)").first()
-  await expect(gridRow.locator(".wbk-variant-select option")).toHaveCount(2)
+  await expect(gridRow.locator(".wbk-variant-select option")).toHaveCount(3)
   await gridRow.locator(".wbk-row__main").click()
   const before = await gridRow.locator(".wbk-preview").innerHTML()
   await gridRow.locator(".wbk-variant-select").selectOption({ index: 1 })
@@ -771,4 +771,59 @@ test("book presets give Dot to Dot rows by age", async ({ page }) => {
   await expect(dotRows(page).getByTestId("wbk-row-summary")).toHaveText("Medium")
   await pickPreset(page, "Travel")
   await expect(dotRows(page).getByTestId("wbk-row-summary")).toHaveText("Medium")
+})
+
+const gridRows = (page) => kindRows(page, "Tic-tac-toe")
+
+test("a Tic-tac-toe row has its own settings form; they save and print", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
+  await bookWith(page, "Grids", [{ s: "tic-tac-toe", c: 1, p: "ttt.pp20.s10" } as any])
+  const row = gridRows(page)
+  await expect(row.getByTestId("wbk-row-summary")).toHaveText("Classic · 20 boards")
+  // One source: no variant dropdown.
+  await expect(row.locator(".wbk-variant-select")).toHaveCount(0)
+
+  // The summary unfolds the form, with no presets row and no New button.
+  await row.getByTestId("wbk-row-summary").click()
+  await expect(row.getByTestId("ttt-preview").locator(".tts-board")).toHaveCount(20)
+  await expect(row.locator(".sb-presets")).toHaveCount(0)
+  await expect(row.getByTestId("ttt-new")).toHaveCount(0)
+  await row.getByTestId("ttt-per-6").click()
+  await expect(row.getByTestId("wbk-row-summary")).toHaveText("Classic · 6 boards")
+  await row.getByTestId("ttt-game-gomoku").click()
+  await row.getByTestId("ttt-size-15").click()
+  await expect(row.getByTestId("wbk-row-summary")).toHaveText("Gomoku 15×15")
+  await expect(row.getByTestId("ttt-preview").locator(".tts-board")).toHaveCount(1)
+  // The hidden value stays: back to Tic-tac-toe gives 6 boards.
+  await row.getByTestId("ttt-game-ttt").click()
+  await expect(row.getByTestId("wbk-row-summary")).toHaveText("Classic · 6 boards")
+  await row.getByTestId("ttt-game-gomoku").click()
+
+  // Saved: a reload keeps the settings.
+  await page.reload()
+  await expect(gridRows(page).getByTestId("wbk-row-summary")).toHaveText("Gomoku 15×15")
+
+  // Printed: one 15×15 board.
+  await page.locator(".wbk-print-btn").click()
+  await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
+  await expect(page.locator(".print-only .tts-board")).toHaveCount(1)
+  await expect(page.locator(".print-only .printable__title")).toHaveText("Gomoku")
+})
+
+test("books saved with the old grid rows keep their sheets", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
+  await bookWith(page, "Old grids", [{ s: "tic-tac-toe-grids", c: 1 }, { s: "gomoku-grids", c: 3 }])
+  await expect(gridRows(page).getByTestId("wbk-row-summary")).toHaveText(["Classic · 20 boards", "Gomoku 10×10"])
+  await page.locator(".wbk-print-btn").click()
+  await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
+  await expect(page.locator(".print-only .tts-page")).toHaveCount(4)
+  await expect(page.locator(".print-only .tts-page--ttt .tts-board")).toHaveCount(20)
+  await expect(page.locator(".print-only .tts-page--gomoku .tts-board")).toHaveCount(6)
+})
+
+test("the Travel book preset keeps its Tic-tac-toe page", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
+  await createBook(page)
+  await pickPreset(page, "Travel")
+  await expect(gridRows(page).getByTestId("wbk-row-summary")).toHaveText("Classic · 20 boards")
 })

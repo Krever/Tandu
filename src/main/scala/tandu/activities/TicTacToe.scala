@@ -3,7 +3,7 @@ package tandu.activities
 import com.raquo.laminar.api.L.*
 import tandu.{AppState, Page, Routing}
 import tandu.i18n.Strings
-import tandu.ui.{Components, Mode, ModeChooser, RulesCard}
+import tandu.ui.{Components, Mode, ModeChooser, RulesCard, SheetBuilder}
 import tandu.ui.Components.s
 
 object TicTacToe extends Activity:
@@ -85,6 +85,14 @@ object TicTacToe extends Activity:
         label = _.mode.offline,
         materials = List(_.offline.materials.paperPen),
         render = () => renderOffline()
+      ),
+      // The print page: blank Tic-tac-toe or Gomoku boards. The chooser on
+      // the play side does not show it.
+      Mode(
+        id = "print",
+        label = _.mode.offline,
+        materials = List(_.offline.materials.printer, _.offline.materials.paperPen),
+        render = () => SheetBuilder.printPage(TicTacToeSheet.sheetSpec, id, div())
       )
     ))
 

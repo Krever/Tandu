@@ -18,7 +18,7 @@ const ALL = [
 
 const PRINTABLE = [
   "battleships", "categories", "dot-to-dot", "guide-robot", "letter-tracing", "math-practice",
-  "maze", "memory", "seek-and-find", "sudoku", "word-builder", "word-search",
+  "maze", "memory", "seek-and-find", "sudoku", "tic-tac-toe", "word-builder", "word-search",
 ]
 
 // One way to play (with or without a print page): the activity opens

@@ -55,6 +55,24 @@ final case class Strings(
 
 object Strings:
 
+  /** "1 page", "2 pages": the number, then the word in the singular for
+    * one and in the plural for all other numbers. */
+  private def counted(one: String, many: String)(n: Int): String =
+    s"$n ${if n == 1 then one else many}"
+
+  /** French: 0 and 1 take the singular. */
+  private def countedFr(one: String, many: String)(n: Int): String =
+    s"$n ${if n <= 1 then one else many}"
+
+  /** Polish: one; few for 2–4, 22–24, … (not 12–14); many for all other
+    * numbers. */
+  private def countedPl(one: String, few: String, many: String)(n: Int): String =
+    val word =
+      if n == 1 then one
+      else if n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14) then few
+      else many
+    s"$n $word"
+
   final case class Common(
       back: String,
       playAgain: String,
@@ -1093,9 +1111,27 @@ object Strings:
       open: String,
       addToWorkbook: String,
       newBook: String,
-      /** The note after an add; `{}` is replaced by the book's name. */
-      added: String,
       openBook: String,
+      /** The book bar and the add window: the current book of the catalog. */
+      noBook: String,
+      chooseBook: String,
+      changeBook: String,
+      /** The main button of the add window; `{}` is replaced by the book's
+        * name. */
+      addTo: String,
+      /** The main button of the add window when there is no current book. */
+      addToNewBook: String,
+      /** The label of the bar button that opens the list of the book. */
+      showBook: String,
+      /** The badge of a card whose sheet is in the current book. */
+      inBook: String,
+      remove: String,
+      /** The list of a book with no sheets. */
+      bookEmpty: String,
+      /** "6 sheets" (the rows of a book) and "11 pages", with the plural
+        * form of the language. */
+      sheetCount: Int => String,
+      pageCount: Int => String,
       /** The text of the home tile. */
       homeDesc: String,
       countCircle: String,
@@ -2067,8 +2103,18 @@ object Strings:
       open = "Open",
       addToWorkbook = "Add to workbook",
       newBook = "New book",
-      added = "Added to “{}”.",
       openBook = "Open the book",
+      noBook = "No book yet",
+      chooseBook = "Choose a book",
+      changeBook = "Change book",
+      addTo = "Add to “{}”",
+      addToNewBook = "Add to a new book",
+      showBook = "Show the sheets in the book",
+      inBook = "in book",
+      remove = "Remove",
+      bookEmpty = "This book has no sheets yet. Use “Add to workbook” under a page of the catalog.",
+      sheetCount = counted("sheet", "sheets"),
+      pageCount = counted("page", "pages"),
       homeDesc = "Every sheet you can print, on one page — let your child pick.",
       countCircle = "Count and circle",
       countWrite = "Count and write",
@@ -3037,8 +3083,18 @@ object Strings:
       open = "Otwórz",
       addToWorkbook = "Dodaj do książeczki",
       newBook = "Nowa książeczka",
-      added = "Dodano do „{}”.",
       openBook = "Otwórz książeczkę",
+      noBook = "Brak książeczki",
+      chooseBook = "Wybierz książeczkę",
+      changeBook = "Zmień książeczkę",
+      addTo = "Dodaj do „{}”",
+      addToNewBook = "Dodaj do nowej książeczki",
+      showBook = "Pokaż karty w książeczce",
+      inBook = "w książeczce",
+      remove = "Usuń",
+      bookEmpty = "Ta książeczka nie ma jeszcze kart. Użyj „Dodaj do książeczki” pod stroną z katalogu.",
+      sheetCount = countedPl("karta", "karty", "kart"),
+      pageCount = countedPl("strona", "strony", "stron"),
       homeDesc = "Wszystkie karty do druku na jednej stronie — niech dziecko wybierze.",
       countCircle = "Policz i zakreśl",
       countWrite = "Policz i wpisz",
@@ -4007,8 +4063,18 @@ object Strings:
       open = "Abrir",
       addToWorkbook = "Añadir al cuadernillo",
       newBook = "Cuadernillo nuevo",
-      added = "Añadido a «{}».",
       openBook = "Abrir el cuadernillo",
+      noBook = "Aún no hay cuadernillo",
+      chooseBook = "Elegir un cuadernillo",
+      changeBook = "Cambiar de cuadernillo",
+      addTo = "Añadir a «{}»",
+      addToNewBook = "Añadir a un cuadernillo nuevo",
+      showBook = "Ver las hojas del cuadernillo",
+      inBook = "en el cuadernillo",
+      remove = "Quitar",
+      bookEmpty = "Este cuadernillo aún no tiene hojas. Usa «Añadir al cuadernillo» debajo de una página del catálogo.",
+      sheetCount = counted("hoja", "hojas"),
+      pageCount = counted("página", "páginas"),
       homeDesc = "Todas las hojas para imprimir en una página: deja que tu hijo elija.",
       countCircle = "Cuenta y rodea",
       countWrite = "Cuenta y escribe",
@@ -4977,8 +5043,18 @@ object Strings:
       open = "Ouvrir",
       addToWorkbook = "Ajouter au cahier",
       newBook = "Nouveau cahier",
-      added = "Ajouté à « {} ».",
       openBook = "Ouvrir le cahier",
+      noBook = "Pas encore de cahier",
+      chooseBook = "Choisir un cahier",
+      changeBook = "Changer de cahier",
+      addTo = "Ajouter à « {} »",
+      addToNewBook = "Ajouter à un nouveau cahier",
+      showBook = "Voir les fiches du cahier",
+      inBook = "dans le cahier",
+      remove = "Retirer",
+      bookEmpty = "Ce cahier n'a pas encore de fiches. Utilisez « Ajouter au cahier » sous une page du catalogue.",
+      sheetCount = countedFr("fiche", "fiches"),
+      pageCount = countedFr("page", "pages"),
       homeDesc = "Toutes les fiches à imprimer sur une page : laissez votre enfant choisir.",
       countCircle = "Compte et entoure",
       countWrite = "Compte et écris",
@@ -5947,8 +6023,18 @@ object Strings:
       open = "Öffnen",
       addToWorkbook = "Zum Rätselheft hinzufügen",
       newBook = "Neues Heft",
-      added = "Zu „{}“ hinzugefügt.",
       openBook = "Heft öffnen",
+      noBook = "Noch kein Heft",
+      chooseBook = "Heft wählen",
+      changeBook = "Heft wechseln",
+      addTo = "Zu „{}“ hinzufügen",
+      addToNewBook = "Zu einem neuen Heft hinzufügen",
+      showBook = "Blätter im Heft zeigen",
+      inBook = "im Heft",
+      remove = "Entfernen",
+      bookEmpty = "Dieses Heft hat noch keine Blätter. Tippe im Katalog unter einer Seite auf „Zum Rätselheft hinzufügen“.",
+      sheetCount = counted("Blatt", "Blätter"),
+      pageCount = counted("Seite", "Seiten"),
       homeDesc = "Alle Blätter zum Drucken auf einer Seite – lass dein Kind wählen.",
       countCircle = "Zählen und einkreisen",
       countWrite = "Zählen und schreiben",

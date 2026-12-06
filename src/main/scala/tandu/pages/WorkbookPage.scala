@@ -23,9 +23,7 @@ import scala.util.{Random, Try}
   */
 object WorkbookPage:
 
-  /** Max copies of one row — enough for a fat book, low enough that a stuck
-    * stepper can't queue a 100-page print job. */
-  private val MaxCount = 5
+  import Workbook.MaxCount
 
   /** The composition-list key the pinned cover row uses in the shared
     * preview-toggle state (source rows use their index). */

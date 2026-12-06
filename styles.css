@@ -4686,30 +4686,230 @@ a.side-switch__opt:focus-visible { outline: 2px solid var(--color-primary); outl
   cursor: pointer;
 }
 .cat-add:hover, .cat-add:focus-visible { border-color: var(--color-border-strong); color: var(--color-text); }
-/* The "Add to workbook" panel at the bottom of the screen. */
-.cat-sheet-backdrop {
+/* The add button and the badge "✓ in book" under a card. */
+.cat-card__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.cat-badge {
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: var(--tint-olive);
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* The book bar: fixed at the bottom of the screen, as wide as the page
+   column. The catalog leaves room under the last cards for it. */
+@media screen { .cat-body { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } }
+.cat-bar {
+  position: fixed;
+  margin: 0 !important;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 200;
+  padding: 0 var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+.cat-bar__inner {
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: 0 4px 0 var(--color-border-strong), 0 8px 24px rgba(0, 0, 0, 0.18);
+  pointer-events: auto;
+}
+.cat-bar__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cat-bar__main:hover { background: var(--color-bg-2); }
+.cat-bar__main:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 1px; }
+.cat-bar__emoji { flex: none; font-size: 26px; line-height: 1; }
+.cat-bar__text { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.cat-bar__name, .cat-bar__count { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cat-bar__name { font-weight: 700; font-size: 16px; }
+.cat-bar__count { align-self: flex-start; max-width: 100%; padding: 0 4px; margin-left: -4px; border-radius: 6px; color: var(--color-muted); font-size: 13px; font-weight: 600; }
+.cat-bar__count:empty { display: none; }
+/* After an add: one short flash of the count. */
+.cat-bar__count.is-bumped { animation: cat-bump 0.9s ease-out; }
+@keyframes cat-bump {
+  0% { background: var(--color-accent); color: var(--color-text); transform: scale(1.08); }
+  60% { background: var(--color-accent); color: var(--color-text); transform: scale(1); }
+  100% { background: transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .cat-bar__count.is-bumped { animation: none; } }
+.cat-bar__up { flex: none; margin-left: auto; color: var(--color-muted); font-size: 18px; }
+.cat-bar__btn { flex: none; min-height: 44px; padding: var(--space-2) var(--space-3); font-size: 14px; white-space: nowrap; }
+@media (max-width: 480px) {
+  .cat-bar__up, .cat-bar__change.has-book { display: none; }
+  .cat-bar__btn { padding: var(--space-1) var(--space-2); font-size: 13px; }
+  .cat-bar__name { font-size: 15px; }
+  .cat-bar__count { font-size: 12px; }
+}
+/* The windows over the catalog: the add window (all the screen on a
+   phone, in the centre on a large screen), the list of the book and the
+   choice of book (from the bottom on a phone). The body scrolls; the head
+   and the foot stay. */
+:root.cat-modal-open { overflow: hidden; }
+.cat-dlg-backdrop {
   position: fixed;
   inset: 0;
+  /* No stack gap: it would move the fixed layer down. */
+  margin: 0 !important;
   z-index: 300;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: var(--space-4);
   background: rgba(20, 20, 20, 0.45);
+  overscroll-behavior: contain;
+  animation: cat-dlg-fade 0.15s ease-out;
 }
-.cat-sheet {
+@keyframes cat-dlg-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cat-dlg-backdrop { animation: none; } }
+.cat-dlg {
   width: min(100%, 520px);
+  max-height: 100%;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
   border: 1.5px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
 }
-.cat-sheet__head { justify-content: space-between; align-items: center; gap: var(--space-2); }
-.cat-sheet__title { font-weight: 700; }
+.cat-dlg:focus { outline: none; }
+.cat-dlg:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
+.cat-dlg--add { width: min(100%, 720px); }
+.cat-dlg__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4);
+  border-bottom: 1.5px solid var(--color-border);
+}
+.cat-dlg__title { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 19px; line-height: 1.2; }
+.cat-dlg__title > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.cat-dlg__titles { display: flex; flex-direction: column; }
+.cat-dlg__kicker { color: var(--color-muted); font-size: 13px; font-weight: 600; }
+.cat-dlg__emoji { font-size: 24px; line-height: 1; }
+.cat-dlg__close { flex: none; min-width: 44px; min-height: 44px; }
+.cat-dlg__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--space-3) var(--space-4); }
+.cat-dlg__foot {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1.5px solid var(--color-border);
+}
+.cat-dlg__foot:empty { display: none; }
+.cat-dlg__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.cat-dlg__main { flex: 1 1 240px; min-width: 0; }
+.cat-dlg--add .cat-dlg__main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; text-align: center; }
+.cat-dlg__pages { display: flex; align-items: center; gap: var(--space-2); }
+/* The name field of a book: in the list title and in the add window.
+   16px or more, so a phone does not zoom in when the field gets the focus. */
+.cat-name { font-size: 17px; font-weight: 600; min-height: 44px; }
+.cat-dlg__title .cat-name { flex: 1 1 auto; width: 100%; }
+.cat-dlg__name { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
+.cat-dlg__name .cat-name { flex: 1 1 auto; }
+.cat-dlg__label { font-size: 14px; font-weight: 600; color: var(--color-muted); }
+.cat-dlg__pages .wbk-stepper__btn, .cat-list .wbk-stepper__btn { width: 44px; height: 44px; }
+.cat-dlg__link {
+  flex: none;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: none;
+  background: none;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.cat-dlg__error { margin: 0; color: var(--color-hit); font-weight: 600; font-size: 14px; }
+.cat-dlg__thumb { display: flex; justify-content: center; }
+.cat-dlg__thumb .cat-thumb { --cat-zoom: 0.33; }
+@media (max-width: 560px) {
+  .cat-dlg-backdrop { padding: 0; align-items: flex-end; }
+  .cat-dlg { width: 100%; max-height: 88dvh; border-radius: var(--radius-md) var(--radius-md) 0 0; border-bottom: none; }
+  .cat-dlg-backdrop--add { align-items: stretch; }
+  .cat-dlg--add { height: 100%; max-height: none; border: none; border-radius: 0; }
+  .cat-dlg__foot { padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); }
+  .cat-dlg__body { padding: var(--space-3); }
+  /* The main button on its own line, under the page count and the link. */
+  .cat-dlg__main { flex-basis: 100%; }
+  .cat-dlg--add .cat-dlg__main { min-height: 56px; font-size: 18px; }
+}
+/* The list of the book: one line for each row, as on the workbook page. */
+.cat-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.cat-list:empty { display: none; }
+.cat-list__empty { margin: var(--space-2) 0; text-align: center; }
+.cat-list__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: white;
+}
+.cat-list__text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+.cat-list__summary { color: var(--color-muted); font-size: 13px; overflow-wrap: anywhere; }
+.cat-list__end { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+.cat-list__remove {
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 16px;
+  cursor: pointer;
+}
+.cat-list__remove:hover, .cat-list__remove:focus-visible { border-color: var(--color-border-strong); color: var(--color-text); }
+.cat-list__total { font-weight: 700; }
+/* The choice of book. */
+.cat-books { display: flex; flex-direction: column; gap: 6px; }
+.cat-book {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: var(--space-1) var(--space-3);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: white;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.cat-book:hover, .cat-book:focus-visible { border-color: var(--color-border-strong); }
+.cat-book.is-current { border-color: var(--color-border-strong); box-shadow: inset 0 0 0 1.5px var(--color-border-strong); }
+.cat-book__emoji { flex: none; font-size: 22px; width: 28px; text-align: center; }
+.cat-book__name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.cat-book__count { flex: none; color: var(--color-muted); font-size: 13px; font-weight: 500; }
 .cat-thumb {
   position: relative;
   padding: 3px;
@@ -4765,26 +4965,6 @@ a.side-switch__opt:focus-visible { outline: 2px solid var(--color-primary); outl
   .cat-grid { grid-template-columns: repeat(auto-fill, 189px); }
   .cat-card { --cat-zoom: 0.2507; }
 }
-.cat-books { display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow-y: auto; }
-.cat-book {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 44px;
-  padding: 0 var(--space-3);
-  border: 1.5px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: white;
-  color: var(--color-text);
-  font: inherit;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-}
-.cat-book:hover, .cat-book:focus-visible { border-color: var(--color-border-strong); }
-.cat-book__emoji { font-size: 22px; width: 28px; text-align: center; }
-.cat-added { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; }
-.cat-added p { margin: 0; font-weight: 600; }
 .cat-toolbar { justify-content: center; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 /* The filter chips: one is active at a time. */
 .cat-filter { display: flex; justify-content: center; }

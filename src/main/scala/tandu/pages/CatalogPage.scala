@@ -3,7 +3,7 @@ package tandu.pages
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import tandu.{AppState, Page, Routing, Storage}
-import tandu.catalog.Catalog
+import tandu.catalog.{Cart, Catalog}
 import tandu.catalog.Catalog.{Entry, Filter, Group, Kind}
 import tandu.ui.{Components, Pictures, Printable, SheetBuilder}
 import tandu.ui.Components.s
@@ -14,8 +14,9 @@ import tandu.workbook.Workbook.{Codec, Recipe, Row}
 
 /** The print catalog page: the filter chips, then the examples in groups,
   * each with its number. A tap on an example opens its print page; a small
-  * button under it adds it to a workbook. The numbers are the same on the
-  * screen and on paper, with each filter. */
+  * button under it opens the add window, which adds the sheet to the
+  * current book. The book bar at the bottom shows the current book. The
+  * numbers are the same on the screen and on paper, with each filter. */
 object CatalogPage:
 
   /** A thumbnail is drawn when it comes this near the screen. */
@@ -24,8 +25,8 @@ object CatalogPage:
   /** The catalog without a page header: the print hub puts it under its
     * own header and the workbook card. */
   def body(): HtmlElement =
-    // The example that the "Add to workbook" panel is open for.
-    val adding: Var[Option[Entry]] = Var(None)
+    // The current book, the saved books and the open windows.
+    val cart = CartState()
     // The print copies exist only while printing, so the screen page
     // stays light.
     val printing = Var(false)
@@ -33,7 +34,7 @@ object CatalogPage:
     val filter = Var(Storage.loadCatalogFilter().fold(Filter.All)(Filter.decode))
     // The group sections are made once and stay in the page: a change of
     // the filter only shows or hides them, so their drawn pages stay.
-    val sections = Catalog.groups.map((g, es) => (g, es.head._2.kind, group(g, es, e => adding.set(Some(e)))))
+    val sections = Catalog.groups.map((g, es) => (g, es.head._2.kind, group(g, es, cart)))
     val playHead = kindHead(dataAttr("testid") := "cat-play-head", cls := "cat-kind-head no-print")
     sectionTag(
       cls := "stack-lg cat-body",
@@ -76,7 +77,8 @@ object CatalogPage:
           Vector(playHead.amend(display <-- filter.signal.map(f => if f == Filter.All then "" else "none")), shown)
         else Vector(shown)
       },
-      child <-- adding.signal.map(_.fold(emptyNode)(e => addSheet(e, () => adding.set(None)))),
+      bookBar(cart),
+      layersView(cart),
       div(
         cls := "print-only",
         // Distinct: the beforeprint of the Print button's own dialog sets
@@ -89,7 +91,7 @@ object CatalogPage:
   private def kindHead(mods: Modifier[HtmlElement]*): HtmlElement =
     h2(mods, child.text <-- s(str => s"✂️ ${str.catalog.toPlay}"))
 
-  private def group(g: Group, entries: Vector[(Int, Entry)], add: Entry => Unit): HtmlElement =
+  private def group(g: Group, entries: Vector[(Int, Entry)], cart: CartState): HtmlElement =
     sectionTag(
       cls := "cat-group no-print",
       h2(
@@ -97,13 +99,14 @@ object CatalogPage:
         span(cls := s"cat-group__glyph activity-card--${g.tint}", aria.hidden := true, g.glyph),
         span(cls := "cat-group__title", child.text <-- s(g.name))
       ),
-      div(cls := "cat-grid", entries.map((n, e) => card(n, e, add)))
+      div(cls := "cat-grid", entries.map((n, e) => card(n, e, cart)))
     )
 
   /** One example: a link to its print page (the page picture, the number
-    * and the name), then the "Add to workbook" button, outside the link.
-    * An entry with no print page has a card that is not a link. */
-  private def card(n: Int, e: Entry, add: Entry => Unit): HtmlElement =
+    * and the name), then the "Add to workbook" button, outside the link,
+    * and the badge when the current book has the sheet. An entry with no
+    * print page has a card that is not a link. */
+  private def card(n: Int, e: Entry, cart: CartState): HtmlElement =
     val body = Seq(thumb(e, lazyDraw = true), caption(n, e, opens = e.source.open.isDefined))
     div(
       cls := "cat-card",
@@ -124,15 +127,35 @@ object CatalogPage:
             body
           )
         case None => div(cls := "cat-card__body", body),
-      e.source.row.map(_ =>
-        button(
-          typ := "button",
-          cls := "cat-add",
-          dataAttr("testid") := s"cat-add-$n",
-          child.text <-- s(str => s"＋ ${str.catalog.addToWorkbook}"),
-          onClick --> (_ => add(e))
+      e.source.row.map(row =>
+        div(
+          cls := "cat-card__actions",
+          button(
+            typ := "button",
+            cls := "cat-add",
+            dataAttr("testid") := s"cat-add-$n",
+            htmlAttr("aria-haspopup", com.raquo.laminar.codecs.StringAsIsCodec) := "dialog",
+            child.text <-- s(str => s"＋ ${str.catalog.addToWorkbook}"),
+            onClick --> (_ => cart.open(Layer.Add(n, e)))
+          ),
+          badge(n, row, cart)
         ))
     )
+
+  /** "✓ in book", or "✓ ×2" for two rows: the rows of the current book
+    * with the source and the settings of the example. A row with other
+    * settings does not count. */
+  private def badge(n: Int, row: Row, cart: CartState): Modifier[HtmlElement] =
+    child <-- cart.current.map(_.fold(0)(Cart.matches(_, row))).distinct.map { k =>
+      if k == 0 then emptyNode
+      else
+        span(
+          cls := "cat-badge",
+          dataAttr("testid") := s"cat-badge-$n",
+          span(aria.hidden := true, child.text <-- s(str => if k == 1 then s"✓ ${str.catalog.inBook}" else s"✓ ×$k")),
+          span(cls := "visually-hidden", child.text <-- s(str => if k == 1 then str.catalog.inBook else s"${str.catalog.inBook} ×$k"))
+        )
+    }
 
   /** The number of an example in a large circle. It is under the page, not
     * on it, so that it does not cover the page title. */
@@ -265,72 +288,73 @@ object CatalogPage:
       )
     )
 
-  // ---------- add to workbook ----------
 
-  /** What the "Add to workbook" panel shows. */
-  private enum Panel:
-    case Books(books: Vector[Recipe])
-    /** The row was added to the book `id` (`saved` false: the save failed). */
-    case Added(id: String, name: String, saved: Boolean)
+  // ---------- the book cart ----------
 
-  /** The "Add to workbook" panel of one example, at the bottom of the
-    * screen: the saved books and "New book", then a note with a link to
-    * the book. A tap outside the panel, the close button or Esc closes it. */
-  private def addSheet(e: Entry, close: () => Unit): HtmlElement =
-    val panel = Var[Panel](Panel.Books(loadBooks()))
-    div(
-      cls := "cat-sheet-backdrop no-print",
-      onClick --> (_ => close()),
-      documentEvents(_.onKeyDown).filter(_.key == "Escape") --> (_ => close()),
-      div(
-        cls := "cat-sheet",
-        dataAttr("testid") := "cat-sheet",
-        role := "dialog",
-        htmlAttr("aria-modal", com.raquo.laminar.codecs.StringAsIsCodec) := "true",
-        onClick.stopPropagation --> (_ => ()),
-        div(
-          cls := "row cat-sheet__head",
-          span(cls := "cat-sheet__title", child.text <-- s(str => s"${str.catalog.addToWorkbook}: ${e.name(str)}")),
-          button(typ := "button", cls := "btn btn--ghost btn--icon", aria.label <-- s(_.common.close), "✕", onClick --> (_ => close()))
-        ),
-        child <-- panel.signal.map {
-          case Panel.Books(books) =>
-            div(
-              cls := "cat-books",
-              books.map(b =>
-                button(
-                  typ := "button",
-                  cls := "cat-book",
-                  dataAttr("testid") := s"cat-book-${b.id}",
-                  span(cls := "cat-book__emoji", b.coverEmoji),
-                  span(child.text <-- s(bookName(b))),
-                  onClick --> (_ => e.source.row.foreach(r => panel.set(add(r, Some(b.id)))))
-                )),
-              button(
-                typ := "button",
-                cls := "cat-book cat-book--new",
-                dataAttr("testid") := "cat-new-book",
-                span(cls := "cat-book__emoji", "＋"),
-                span(child.text <-- s(_.catalog.newBook)),
-                onClick --> (_ => e.source.row.foreach(r => panel.set(add(r, None))))
-              )
-            )
-          case Panel.Added(id, name, saved) =>
-            div(
-              cls := "cat-added",
-              p(
-                dataAttr("testid") := "cat-added",
-                child.text <-- s(str =>
-                  if saved then str.catalog.added.replace("{}", if name.trim.nonEmpty then name.trim else str.workbook.unnamedBook)
-                  else str.workbook.saveFailed)
-              ),
-              when(saved)(
-                Components.ghost(s(_.catalog.openBook), { close(); Routing.go(Page.Workbook(Some(id))) })
-                  .amend(dataAttr("testid") := "cat-open-book"))
-            )
-        }
-      )
-    )
+  /** The windows over the catalog. */
+  private enum Layer:
+    /** The rows of the current book. */
+    case Book
+    /** The choice of the current book: the saved books and "New book". */
+    case Chooser
+    /** The add window of the example `e` with the number `n`. */
+    case Add(n: Int, e: Entry)
+
+  /** The book cart of one visit of the catalog: the saved books, the
+    * current book and the open windows. Each change saves the books at
+    * once, to the same storage as the workbook page. */
+  private final class CartState:
+    val books: Var[Vector[Recipe]] = Var(loadBooks())
+    /** The id of the current book, as it is kept in local storage. */
+    val savedId: Var[Option[String]] = Var(Storage.loadCatalogBook())
+    /** None when no id is kept, or when the book with that id is deleted. */
+    val current: Signal[Option[Recipe]] = books.signal.combineWith(savedId.signal).map(Cart.current).distinct
+    /** The open windows; the last one is on top. */
+    val layers: Var[List[Layer]] = Var(Nil)
+    /** The number of adds in this visit. Each add starts the highlight of
+      * the bar count again. */
+    val adds: Var[Int] = Var(0)
+    /** The element with the focus when each window opened, the last one
+      * first. The focus goes back to it when the window closes. */
+    private var openers: List[Option[dom.HTMLElement]] = Nil
+
+    def open(l: Layer): Unit =
+      if !layers.now().contains(l) then
+        openers = Option(dom.document.activeElement).collect { case h: dom.HTMLElement => h } :: openers
+        layers.update(_ :+ l)
+
+    /** Close the window on top. */
+    def close(): Unit =
+      if layers.now().nonEmpty then
+        layers.update(_.init)
+        val back = openers.headOption.flatten
+        openers = openers.drop(1)
+        back.filter(el => dom.document.body.contains(el)).foreach(_.focus())
+
+    /** Save `next` as the saved books. Only when the save lands, the
+      * screen shows them; gives false when the save fails. */
+    def save(next: Vector[Recipe]): Boolean =
+      val ok = Storage.saveWorkbookBooks(Codec.booksToJson(next))
+      if ok then books.set(next)
+      ok
+
+    /** Make the book `id` the current book, and keep it for the next
+      * visit. */
+    def choose(id: String): Unit =
+      savedId.set(Some(id))
+      Storage.saveCatalogBook(id)
+
+    /** The id of the current book now, if there is one. */
+    def currentId: Option[String] = Cart.current(books.now(), savedId.now()).map(_.id)
+
+    /** Give the book `id` the name `name`; gives false when the save fails. */
+    def rename(id: String, name: String): Boolean = save(Cart.rename(books.now(), id, name))
+
+    /** True when the saved book `id` has no name now. */
+    def unnamed(id: String): Boolean = books.now().find(_.id == id).forall(_.name.trim.isEmpty)
+
+    /** The name of the current book as it is typed (not trimmed). */
+    val currentName: Signal[String] = current.map(_.fold("")(_.name))
 
   private def bookName(b: Recipe): tandu.i18n.Strings => String =
     str => if b.name.trim.nonEmpty then b.name.trim else str.workbook.unnamedBook
@@ -338,14 +362,378 @@ object CatalogPage:
   private def loadBooks(): Vector[Recipe] =
     Storage.loadWorkbookBooks().map(Codec.booksFromJson).getOrElse(Vector.empty)
 
-  /** Add `row` at the end of the saved book `target`, or of a new book
-    * when `target` is None (or no longer saved), and save the books. */
-  private def add(row: Row, target: Option[String]): Panel =
-    val books = loadBooks()
-    val book = target.flatMap(id => books.find(_.id == id)) match
-      case Some(b) => b.copy(rows = b.rows :+ row)
-      case None    => Workbook.freshRecipe(Vector(row))
-    val updated =
-      if books.exists(_.id == book.id) then books.map(b => if b.id == book.id then book else b)
-      else books :+ book
-    Panel.Added(book.id, book.name, Storage.saveWorkbookBooks(Codec.booksToJson(updated)))
+  /** The name field of a book. Each key changes the name. With `focus`,
+    * the field gets the focus when it shows (after the window that holds
+    * it takes the focus). */
+  private def nameField(text: Signal[String], set: String => Unit, testId: String, focus: Boolean,
+      enter: dom.HTMLInputElement => Unit): HtmlElement =
+    input(
+      typ := "text",
+      cls := "wbk-input cat-name",
+      dataAttr("testid") := testId,
+      placeholder <-- s(_.workbook.namePlaceholder),
+      aria.label <-- s(_.workbook.namePlaceholder),
+      controlled(value <-- text, onInput.mapToValue --> (n => set(n))),
+      inContext(el => onKeyDown.filter(_.key == "Enter") --> { ev => ev.preventDefault(); enter(el.ref) }),
+      onMountCallback { ctx =>
+        if focus then
+          val _ = dom.window.setTimeout(() => ctx.thisNode.ref.focus(), 0)
+      }
+    )
+
+  /** "6 sheets · 11 pages". */
+  private def bookCount(b: Recipe): tandu.i18n.Strings => String =
+    str => s"${str.catalog.sheetCount(b.rows.size)} · ${str.catalog.pageCount(Cart.pages(b))}"
+
+  /** The open windows, and the key and the scroll rules for them: Esc
+    * closes the window on top (not when an enlarged preview page is open:
+    * Esc closes that page), and the page under a window does not scroll. */
+  private def layersView(cart: CartState): Modifier[HtmlElement] =
+    def lock(on: Boolean): Unit =
+      val _ = dom.document.documentElement.classList.toggle("cat-modal-open", on)
+    Seq(
+      children <-- cart.layers.signal.split(identity) { (l, _, _) =>
+        l match
+          case Layer.Book    => bookList(cart)
+          case Layer.Chooser => chooser(cart)
+          case Layer.Add(n, e) => addWindow(cart, n, e)
+      },
+      // This handler starts with the catalog. The Esc handler of an
+      // enlarged page starts later, so it runs after this one: at this
+      // time the enlarged page is still in the document.
+      documentEvents(_.onKeyDown).filter(ev => ev.key == "Escape" && cart.layers.now().nonEmpty) --> { _ =>
+        if dom.document.querySelector(".sb-zoom") == null then cart.close()
+      },
+      cart.layers.signal.map(_.nonEmpty).distinct --> (on => lock(on)),
+      onUnmountCallback(_ => lock(false))
+    )
+
+  /** A window: a title, the close button, the body (it scrolls) and the
+    * foot. It gets the focus when it opens. A click on the dimmed screen
+    * around it closes it (a press that starts in the window and ends
+    * outside it does not). */
+  private def dialog(cart: CartState, kind: String, testId: String, title: Modifier[HtmlElement], body: Modifier[HtmlElement],
+      foot: Modifier[HtmlElement]): HtmlElement =
+    val titleId = s"cat-dlg-title-$kind"
+    var pressedOutside = false
+    div(
+      cls := s"cat-dlg-backdrop cat-dlg-backdrop--$kind no-print",
+      onMouseDown --> (ev => pressedOutside = ev.target == ev.currentTarget),
+      onClick.filter(ev => ev.target == ev.currentTarget && pressedOutside) --> (_ => cart.close()),
+      div(
+        cls := s"cat-dlg cat-dlg--$kind",
+        dataAttr("testid") := testId,
+        role := "dialog",
+        htmlAttr("aria-modal", com.raquo.laminar.codecs.StringAsIsCodec) := "true",
+        aria.labelledBy := titleId,
+        tabIndex := -1,
+        onMountCallback(ctx => ctx.thisNode.ref.focus()),
+        div(
+          cls := "cat-dlg__head",
+          h2(cls := "cat-dlg__title", idAttr := titleId, title),
+          button(
+            typ := "button",
+            cls := "btn btn--ghost btn--icon cat-dlg__close",
+            dataAttr("testid") := s"$testId-close",
+            aria.label <-- s(_.common.close),
+            "✕",
+            onClick --> (_ => cart.close())
+          )
+        ),
+        div(cls := "cat-dlg__body", body),
+        div(cls := "cat-dlg__foot", foot)
+      )
+    )
+
+  /** The book bar at the bottom of the screen: the current book with its
+    * count of sheets and pages, Change book and Open book. A tap on the
+    * book opens its list; with no current book, it opens the choice of
+    * book. After an add, the count is highlighted for a short time. */
+  private def bookBar(cart: CartState): HtmlElement =
+    div(
+      cls := "cat-bar no-print",
+      dataAttr("testid") := "cat-bar",
+      div(
+        cls := "cat-bar__inner",
+        button(
+          typ := "button",
+          cls := "cat-bar__main",
+          dataAttr("testid") := "cat-bar-main",
+          htmlAttr("aria-haspopup", com.raquo.laminar.codecs.StringAsIsCodec) := "dialog",
+          title <-- cart.current.combineWith(AppState.strings).map((b, str) => if b.isDefined then str.catalog.showBook else str.catalog.chooseBook),
+          onClick --> (_ => cart.open(if cart.currentId.isDefined then Layer.Book else Layer.Chooser)),
+          span(cls := "cat-bar__emoji", aria.hidden := true, child.text <-- cart.current.map(_.fold("📖")(_.coverEmoji))),
+          span(
+            cls := "cat-bar__text",
+            span(
+              cls := "cat-bar__name",
+              dataAttr("testid") := "cat-bar-name",
+              child.text <-- cart.current.combineWith(AppState.strings).map((b, str) => b.fold(str.catalog.noBook)(bookName(_)(str)))
+            ),
+            // A new element on each add starts the highlight again.
+            child <-- cart.adds.signal.map { n =>
+              span(
+                cls := "cat-bar__count",
+                cls("is-bumped") := n > 0,
+                dataAttr("testid") := "cat-bar-count",
+                child.text <-- cart.current.combineWith(AppState.strings).map((b, str) => b.fold("")(bookCount(_)(str)))
+              )
+            }
+          ),
+          child <-- cart.current.map(_.isDefined).distinct.map(on => if on then span(cls := "cat-bar__up", aria.hidden := true, "▴") else emptyNode)
+        ),
+        // On a phone, with a current book, Change book is in the list (the
+        // book name needs the room).
+        button(
+          typ := "button",
+          cls := "btn btn--ghost cat-bar__btn cat-bar__change",
+          cls("has-book") <-- cart.current.map(_.isDefined),
+          dataAttr("testid") := "cat-bar-change",
+          child.text <-- changeLabel(cart),
+          onClick --> (_ => cart.open(Layer.Chooser))
+        ),
+        child <-- cart.current.map(_.map(_.id)).distinct.map {
+          case None => emptyNode
+          case Some(id) =>
+            button(
+              typ := "button",
+              cls := "btn cat-bar__btn cat-bar__open",
+              dataAttr("testid") := "cat-bar-open",
+              child.text <-- s(_.catalog.openBook),
+              onClick --> (_ => Routing.go(Page.Workbook(Some(id))))
+            )
+        }
+      )
+    )
+
+  /** "Change book", or "Choose a book" when there is no current book. */
+  private def changeLabel(cart: CartState): Signal[String] =
+    cart.current.combineWith(AppState.strings).map((b, str) => if b.isDefined then str.catalog.changeBook else str.catalog.chooseBook)
+
+  /** The small "Change book" button of a window: it opens the choice of
+    * book over the window. */
+  private def changeLink(cart: CartState, testId: String): HtmlElement =
+    button(
+      typ := "button",
+      cls := "cat-dlg__link",
+      dataAttr("testid") := testId,
+      child.text <-- changeLabel(cart),
+      onClick --> (_ => cart.open(Layer.Chooser))
+    )
+
+  /** The list of the current book: one line for each row, in book order,
+    * with its page stepper and a remove button; the total of pages,
+    * Change book and Open book under it. */
+  private def bookList(cart: CartState): HtmlElement =
+    val failed = Var(false)
+    val rows = cart.current.map(_.fold(Vector.empty[Row])(_.rows))
+    def change(f: (Vector[Recipe], String) => Vector[Recipe]): Unit =
+      cart.currentId.foreach(id => failed.set(!cart.save(f(cart.books.now(), id))))
+    dialog(
+      cart, "list", "cat-list",
+      title = Seq[Modifier[HtmlElement]](
+        span(cls := "cat-dlg__emoji", aria.hidden := true, child.text <-- cart.current.map(_.fold("📖")(_.coverEmoji))),
+        // The name of the book is a field: a new book gets its name here.
+        // A new field for each book: it gets the focus when the book has
+        // no name.
+        child <-- cart.current.map(_.map(_.id)).distinct.map {
+          case None => span(child.text <-- s(_.catalog.noBook))
+          case Some(id) =>
+            nameField(cart.currentName, n => failed.set(!cart.rename(id, n)), "cat-list-name", focus = cart.unnamed(id), enter = _.blur())
+        }
+      ),
+      body = Seq[Modifier[HtmlElement]](
+        child <-- rows.map(_.isEmpty).distinct.map { empty =>
+          if empty then p(cls := "muted cat-list__empty", dataAttr("testid") := "cat-list-empty", child.text <-- s(_.catalog.bookEmpty))
+          else emptyNode
+        },
+        // By index: a change of one row changes that line in place, so a
+        // stepper button keeps the focus.
+        div(
+          cls := "cat-list",
+          children <-- rows.map(_.zipWithIndex).split(_._2) { (idx, _, sig) =>
+            listRow(idx, sig.map(_._1), d => change(Cart.bump(_, _, idx, d)), () => change(Cart.remove(_, _, idx)))
+          }
+        )
+      ),
+      foot = Seq[Modifier[HtmlElement]](
+        child <-- failed.signal.map(on => if on then p(cls := "cat-dlg__error", child.text <-- s(_.workbook.saveFailed)) else emptyNode),
+        div(
+          cls := "cat-dlg__actions",
+          span(
+            cls := "cat-list__total",
+            dataAttr("testid") := "cat-list-total",
+            child.text <-- cart.current.combineWith(AppState.strings).map((b, str) => str.catalog.pageCount(b.fold(0)(Cart.pages)))
+          ),
+          changeLink(cart, "cat-list-change"),
+          child <-- cart.current.map(_.map(_.id)).distinct.map {
+            case None => emptyNode
+            case Some(id) =>
+              Components.primary(s(_.catalog.openBook), Routing.go(Page.Workbook(Some(id))))
+                .amend(cls := "cat-dlg__main", dataAttr("testid") := "cat-list-open")
+          }
+        )
+      )
+    )
+
+  /** One line of the list: the group glyph and name, the settings summary,
+    * the page stepper (− at one removes the row) and the remove button. */
+  private def listRow(idx: Int, row: Signal[Row], bump: Int => Unit, remove: () => Unit): HtmlElement =
+    val count = row.map(_.count).distinct
+    div(
+      cls := "cat-list__row",
+      dataAttr("testid") := s"cat-list-row-$idx",
+      child <-- row.map(_.sourceId).distinct.map { id =>
+        Workbook.byId(id) match
+          case None => emptyNode
+          case Some((g, _)) => span(cls := s"wbk-row__glyph activity-card--${g.tint}", aria.hidden := true, g.glyph)
+      },
+      div(
+        cls := "cat-list__text",
+        span(cls := "wbk-row__name", child.text <-- row.combineWith(AppState.strings).map((r, str) => Workbook.byId(r.sourceId).fold("")(_._1.name(str)))),
+        span(
+          cls := "cat-list__summary",
+          dataAttr("testid") := s"cat-list-summary-$idx",
+          child.text <-- row.combineWith(AppState.strings).map { (r, str) =>
+            Workbook.byId(r.sourceId).fold("") { (_, src) =>
+              src.settings.fold(src.variantLabel(str))(_.summary(src.paramsOf(r))(str))
+            }
+          }
+        )
+      ),
+      div(
+        cls := "cat-list__end",
+        // − at one removes the row, so it is never disabled.
+        Components.stepper(count, Val(true), count.map(_ < Workbook.MaxCount), () => bump(-1), () => bump(1), testId = s"cat-list-pages-$idx"),
+        button(
+          typ := "button",
+          cls := "cat-list__remove",
+          dataAttr("testid") := s"cat-list-remove-$idx",
+          aria.label <-- s(_.catalog.remove),
+          "✕",
+          onClick --> (_ => remove())
+        )
+      )
+    )
+
+  /** The choice of the current book: the saved books, then "New book" (an
+    * empty book that becomes the current book). */
+  private def chooser(cart: CartState): HtmlElement =
+    val failed = Var(false)
+    def pick(id: String): Unit =
+      cart.choose(id)
+      cart.close()
+    dialog(
+      cart, "books", "cat-books",
+      title = span(child.text <-- s(_.catalog.chooseBook)),
+      body = div(
+        cls := "cat-books",
+        children <-- cart.books.signal.combineWith(cart.current.map(_.map(_.id))).map { (books, cur) =>
+          books.map { b =>
+            button(
+              typ := "button",
+              cls := "cat-book",
+              cls("is-current") := cur.contains(b.id),
+              aria.pressed := cur.contains(b.id).toString,
+              dataAttr("testid") := s"cat-book-${b.id}",
+              span(cls := "cat-book__emoji", aria.hidden := true, b.coverEmoji),
+              span(cls := "cat-book__name", child.text <-- s(bookName(b))),
+              span(cls := "cat-book__count", child.text <-- s(bookCount(b))),
+              onClick --> (_ => pick(b.id))
+            )
+          }
+        },
+        button(
+          typ := "button",
+          cls := "cat-book cat-book--new",
+          dataAttr("testid") := "cat-new-book",
+          span(cls := "cat-book__emoji", aria.hidden := true, "＋"),
+          span(cls := "cat-book__name", child.text <-- s(_.catalog.newBook)),
+          onClick --> { _ =>
+            val (next, id) = Cart.newBook(cart.books.now())
+            if cart.save(next) then
+              pick(id)
+              // From the bar, the list opens, so the new book gets its name
+              // at once. Over the list or an add window, that window shows
+              // the name field of the new book.
+              if cart.layers.now().isEmpty then cart.open(Layer.Book)
+            else failed.set(true)
+          }
+        )
+      ),
+      foot = child <-- failed.signal.map(on => if on then p(cls := "cat-dlg__error", child.text <-- s(_.workbook.saveFailed)) else emptyNode)
+    )
+
+  /** The add window of an example: its settings in the workbook form, with
+    * a live preview (they start from the example's settings), the number
+    * of pages, and "Add to <book>". The add puts the row at the end of the
+    * current book (of a new book when there is none) and closes the
+    * window. When the save fails, the window stays open. */
+  private def addWindow(cart: CartState, n: Int, e: Entry): HtmlElement =
+    val base = e.source.row.getOrElse(Row("", 1))
+    val settings = Workbook.byId(base.sourceId).flatMap(_._2.settings)
+    val token = Var(base.params.orElse(settings.map(_.default)).getOrElse(""))
+    val pages = Var(1)
+    val failed = Var(false)
+    /** The name of the new book, when there is no current book. */
+    val newName = Var("")
+    def add(): Unit =
+      val row = base.copy(count = pages.now(), params = settings.map(_ => token.now()).orElse(base.params))
+      val (next, id) = Cart.add(cart.books.now(), cart.currentId, row, newName.now())
+      if cart.save(next) then
+        cart.choose(id)
+        cart.adds.update(_ + 1)
+        cart.close()
+      else failed.set(true)
+    val g = groupOf(n)
+    dialog(
+      cart, "add", "cat-add-window",
+      title = Seq[Modifier[HtmlElement]](
+        span(cls := s"cat-group__glyph activity-card--${g.tint}", aria.hidden := true, g.glyph),
+        span(
+          cls := "cat-dlg__titles",
+          span(cls := "cat-dlg__kicker", child.text <-- s(g.name)),
+          span(child.text <-- s(st => e.level.fold(e.name(st))(l => s"${e.name(st)} · ${l(st)}")))
+        )
+      ),
+      body = settings.fold(div(cls := "cat-dlg__thumb", thumb(e, lazyDraw = false)))(st => div(cls := "cat-dlg__editor", st.editor(token))),
+      foot = Seq[Modifier[HtmlElement]](
+        child <-- failed.signal.map(on =>
+          if on then p(cls := "cat-dlg__error", dataAttr("testid") := "cat-add-failed", child.text <-- s(_.workbook.saveFailed)) else emptyNode),
+        // A book with no name (a new book, or an untitled current book)
+        // gets its name here. The field stays while the window shows the
+        // same book, also after the first letter.
+        child <-- cart.current.map(_.map(_.id)).distinct.map { cur =>
+          if cur.exists(id => !cart.unnamed(id)) then emptyNode
+          else
+            label(
+              cls := "cat-dlg__name",
+              span(cls := "cat-dlg__label", child.text <-- s(_.workbook.namePlaceholder)),
+              cur match
+                case Some(id) => nameField(cart.currentName, n => failed.set(!cart.rename(id, n)), "cat-add-name", focus = false, enter = _ => add())
+                case None     => nameField(newName.signal, newName.set, "cat-add-name", focus = false, enter = _ => add())
+            )
+        },
+        div(
+          cls := "cat-dlg__actions",
+          div(
+            cls := "cat-dlg__pages",
+            span(cls := "cat-dlg__label", child.text <-- s(_.printable.pages)),
+            Components.stepper(pages.signal, pages.signal.map(_ > 1), pages.signal.map(_ < Workbook.MaxCount),
+              () => pages.update(_ - 1), () => pages.update(_ + 1), testId = "cat-add-pages")
+          ),
+          changeLink(cart, "cat-add-change"),
+          button(
+            typ := "button",
+            cls := "btn btn--lg cat-dlg__main",
+            dataAttr("testid") := "cat-add-go",
+            child.text <-- cart.current.combineWith(newName.signal, AppState.strings).map { (b, typed, str) =>
+              b.map(bookName(_)(str)).orElse(Option(typed.trim).filter(_.nonEmpty)) match
+                case Some(name) => str.catalog.addTo.replace("{}", name)
+                case None       => str.catalog.addToNewBook
+            },
+            onClick --> (_ => add())
+          )
+        )
+      )
+    )

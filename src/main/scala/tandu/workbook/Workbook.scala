@@ -23,6 +23,10 @@ object Workbook:
     * the source's default. */
   final case class Row(sourceId: String, count: Int, params: Option[String] = None)
 
+  /** Max copies of one row — enough for a fat book, low enough that a stuck
+    * stepper can't queue a 100-page print job. */
+  val MaxCount = 5
+
   /** `name` and `coverEmoji` are the book's identity — they label it on the
     * books list and, when the cover page is on, land on the cover too. `id`
     * is the stable handle: the list is positional, but URLs, autosave and

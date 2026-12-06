@@ -13,6 +13,7 @@ object Storage:
   private val KeyWorkbookBooks  = "tandu.workbook.books"
   private val KeyPrintBw        = "tandu.printBw"
   private val KeyCatalogFilter  = "tandu.catalogFilter"
+  private val KeyCatalogBook    = "tandu.catalogBook"
 
   def getString(key: String): Option[String] =
     Try(Option(dom.window.localStorage.getItem(key))).toOption.flatten
@@ -65,6 +66,11 @@ object Storage:
   /** The filter chip of the print catalog (`Catalog.Filter.key`). */
   def loadCatalogFilter(): Option[String]    = getString(KeyCatalogFilter)
   def saveCatalogFilter(key: String): Unit   = setStringQuiet(KeyCatalogFilter, key)
+
+  /** The id of the current book of the print catalog (`Recipe.id`): the
+    * catalog adds sheets to this book. */
+  def loadCatalogBook(): Option[String]    = getString(KeyCatalogBook).filter(_.nonEmpty)
+  def saveCatalogBook(id: String): Unit    = setStringQuiet(KeyCatalogBook, id)
 
   // The saved workbooks, as one JSON blob; the codec lives with the model
   // (workbook.Workbook.Codec), storage just moves an opaque string.

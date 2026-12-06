@@ -1,9 +1,10 @@
 import { test, expect } from "@playwright/test"
-import { guardConsole, printA4, startPrinting } from "./helpers"
+import { guardConsole, printA4, startPrinting, stepperMinus, stepperPlus } from "./helpers"
 
 // The print catalog: every kind of printable page as a numbered example.
-// A tap on an example opens its print page; a small button under it adds
-// it to a workbook; the catalog prints 3 × 3 per A4 page.
+// A tap on an example opens its print page; a small button under it opens
+// the add window for the current book (the book bar at the bottom); the
+// catalog prints 3 × 3 per A4 page.
 
 guardConsole(test, expect)
 
@@ -257,48 +258,378 @@ test("Categories opens the print page with its token and has no workbook button"
   await expect(page.getByTestId("cg-set-basic")).toHaveClass(/is-active/)
 })
 
-test("Add to workbook: a saved book gets the row, and the note links to it", async ({ page }) => {
+// ---------- the book cart ----------
+
+const MAZE_ROW = { s: "maze", c: 1, p: "s11.winding.few.pp4" }
+const SUDOKU_ROW = { s: "sudoku", c: 1, p: "g4.shapes.easy.pp6" }
+const PAPER_ROW = { s: "paper", c: 1, p: "lined.m" }
+
+/** Saved books and the current book, before the first load only (a
+  * reload keeps what the test changed). */
+const seed = (page, saved: any[], current?: string) =>
+  page.addInitScript(([b, c]) => {
+    if (localStorage.getItem("tandu.test.seeded")) return
+    localStorage.setItem("tandu.test.seeded", "1")
+    localStorage.setItem("tandu.workbook.books", JSON.stringify(b))
+    if (c) localStorage.setItem("tandu.catalogBook", c)
+  }, [saved, current] as const)
+const book = (id: string, name: string, rows: any[] = []) => ({ id, cover: true, name, emoji: "🦊", rows })
+const currentBook = (page) => page.evaluate(() => localStorage.getItem("tandu.catalogBook"))
+const addWindow = (page) => page.getByTestId("cat-add-window")
+/** The text of a card badge that shows (screen readers get another text). */
+const badge = (page, n: number) => page.getByTestId(`cat-badge-${n}`).locator("[aria-hidden=true]")
+
+test("the add window shows the card's settings in the form and the preview; a changed setting and page count go into the book", async ({ page }) => {
   await english(page)
-  await page.addInitScript(() => {
-    if (!localStorage.getItem("tandu.workbook.books"))
-      localStorage.setItem("tandu.workbook.books", JSON.stringify([
-        { id: "b1", cover: true, name: "Ola", emoji: "🦊", rows: [{ s: "maze", c: 1, p: "s11.winding.few.pp4" }] },
-      ]))
-  })
+  await seed(page, [book("b1", "Ola", [MAZE_ROW])], "b1")
   await page.goto("/print")
+  await expect(page.getByTestId("cat-bar-name")).toHaveText("Ola")
+  await expect(page.getByTestId("cat-bar-count")).toHaveText("1 sheet · 1 page")
+  await expect(page.getByTestId("cat-bar-count")).not.toHaveClass(/is-bumped/)
   await page.getByTestId("cat-add-8").click()
   // The Add button does not open the print page.
   await expect(page).toHaveURL(/\/print$/)
-  await expect(page.getByTestId("cat-new-book")).toBeVisible()
-  await page.getByTestId("cat-book-b1").click()
-  await expect(page.getByTestId("cat-added")).toContainText("Ola")
+  const win = addWindow(page)
+  await expect(win).toHaveAttribute("role", "dialog")
+  await expect(win).toHaveAttribute("aria-modal", "true")
+  await expect(win).toBeFocused()
+  await expect(win.locator(".cat-dlg__title")).toContainText("Sudoku")
+  await expect(win.locator(".cat-dlg__title")).toContainText("Shapes 4×4 · Easy")
+  // The form and the preview start from the card's settings.
+  await expect(win.getByTestId("sudoku-size-4")).toHaveClass(/is-active/)
+  await expect(win.getByTestId("sudoku-preview").locator(".sudoku-print-board--4")).toHaveCount(6)
+  await expect(win.getByTestId("cat-add-go")).toHaveText("Add to “Ola”")
+  await expect(win.getByTestId("cat-add-pages")).toContainText("1")
+  await expect(stepperMinus(page, "cat-add-pages")).toBeDisabled()
+  // A change of the settings and of the pages.
+  await win.getByTestId("sudoku-size-9").click()
+  await expect(win.getByTestId("sudoku-preview").locator(".sudoku-print-board--4")).toHaveCount(0)
+  await stepperPlus(page, "cat-add-pages").click()
+  await stepperPlus(page, "cat-add-pages").click()
+  await expect(win.getByTestId("cat-add-pages")).toContainText("3")
+  await win.getByTestId("cat-add-go").click()
+  await expect(addWindow(page)).toHaveCount(0)
   const saved = await books(page)
   expect(saved).toHaveLength(1)
-  expect(saved[0].rows).toEqual([{ s: "maze", c: 1, p: "s11.winding.few.pp4" }, { s: "sudoku", c: 1, p: "g4.shapes.easy.pp6" }])
-  await page.getByTestId("cat-open-book").click()
-  await expect(page).toHaveURL(/\/workbook\/b1$/)
-  await expect(page.locator(".cat-sheet")).toHaveCount(0)
-  await expect(page.getByTestId("wbk-row-summary")).toHaveCount(2)
+  expect(saved[0].rows).toHaveLength(2)
+  expect(saved[0].rows[0]).toEqual(MAZE_ROW)
+  expect(saved[0].rows[1].s).toBe("sudoku")
+  expect(saved[0].rows[1].c).toBe(3)
+  expect(saved[0].rows[1].p).toMatch(/^g9\./)
+  // The bar count changes, with a highlight.
+  await expect(page.getByTestId("cat-bar-count")).toHaveText("2 sheets · 4 pages")
+  await expect(page.getByTestId("cat-bar-count")).toHaveClass(/is-bumped/)
+  // A row with changed settings does not count for the card.
+  await expect(page.getByTestId("cat-badge-8")).toHaveCount(0)
+  // The focus is back on the card's Add button.
+  await expect(page.getByTestId("cat-add-8")).toBeFocused()
 })
 
-test("Add to workbook: a new book with no saved books; Esc closes the panel", async ({ page }) => {
+test("the first add makes a new book that becomes the current book; it is kept after a reload; card badges", async ({ page }) => {
   await english(page)
   await page.goto("/print")
-  await page.getByTestId("cat-add-21").click()
-  await expect(page.getByTestId("cat-sheet")).toContainText("Number pyramids")
-  await page.keyboard.press("Escape")
-  await expect(page.getByTestId("cat-sheet")).toHaveCount(0)
+  await expect(page.getByTestId("cat-bar-name")).toHaveText("No book yet")
+  await expect(page.getByTestId("cat-bar-open")).toHaveCount(0)
+  await expect(page.getByTestId("cat-badge-21")).toHaveCount(0)
   // The keyboard reaches the Add button.
   await page.getByTestId("cat-add-21").focus()
   await page.keyboard.press("Enter")
-  await expect(page.locator("[data-testid^=cat-book-]")).toHaveCount(0)
-  await page.getByTestId("cat-new-book").click()
-  await expect(page.getByTestId("cat-added")).toContainText("Untitled")
-  const saved = await books(page)
+  await expect(addWindow(page)).toContainText("Number pyramids")
+  await expect(page.getByTestId("cat-add-go")).toHaveText("Add to a new book")
+  await page.getByTestId("cat-add-go").click()
+  await expect(addWindow(page)).toHaveCount(0)
+  let saved = await books(page)
   expect(saved).toHaveLength(1)
   expect(saved[0].rows).toEqual([{ s: "math", c: 1, p: "pyramids.n20" }])
-  await page.getByTestId("cat-open-book").click()
+  expect(await currentBook(page)).toBe(saved[0].id)
+  await expect(page.getByTestId("cat-bar-name")).toHaveText("Untitled")
+  await expect(page.getByTestId("cat-bar-count")).toHaveText("1 sheet · 1 page")
+  await expect(badge(page, 21)).toHaveText("✓ in book")
+  // The second add goes to the same book.
+  await page.getByTestId("cat-add-21").click()
+  await expect(page.getByTestId("cat-add-go")).toHaveText("Add to “Untitled”")
+  await page.getByTestId("cat-add-go").click()
+  await expect(badge(page, 21)).toHaveText("✓ ×2")
+  await expect(page.getByTestId("cat-badge-21").locator(".visually-hidden")).toHaveText("in book ×2")
+  saved = await books(page)
+  expect(saved).toHaveLength(1)
+  expect(saved[0].rows).toHaveLength(2)
+  // Other cards of the same kind have no badge.
+  await expect(page.getByTestId("cat-badge-20")).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByTestId("cat-bar-name")).toHaveText("Untitled")
+  await expect(page.getByTestId("cat-bar-count")).toHaveText("2 sheets · 2 pages")
+  await expect(badge(page, 21)).toHaveText("✓ ×2")
+  await page.getByTestId("cat-bar-open").click()
   await expect(page).toHaveURL(new RegExp(`/workbook/${saved[0].id}$`))
+  await expect(page.getByTestId("wbk-row-summary")).toHaveCount(2)
+})
+
+test("a deleted current book gives no book; the next add makes a new book", async ({ page }) => {
+  await english(page)
+  await seed(page, [book("b1", "Ola", [SUDOKU_ROW])], "gone")
+  await page.goto("/print")
+  await expect(page.getByTestId("cat-bar-name")).toHaveText("No book yet")
+  await expect(page.getByTestId("cat-badge-8")).toHaveCount(0)
+  await page.getByTestId("cat-add-8").click()
+  await expect(page.getByTestId("cat-add-go")).toHaveText("Add to a new book")
+  await page.getByTestId("cat-add-go").click()
+  const saved = await books(page)
+  expect(saved.map((b) => b.id)[0]).toBe("b1")
+  expect(saved).toHaveLength(2)
+  expect(saved[1].rows).toEqual([SUDOKU_ROW])
+  expect(await currentBook(page)).toBe(saved[1].id)
+  await expect(badge(page, 8)).toHaveText("✓ in book")
+})
+
+test("change book: from the bar, and from the add window to a new book", async ({ page }) => {
+  await english(page)
+  await seed(page, [book("b1", "Ola", [SUDOKU_ROW]), book("b2", "Tom")], "b1")
+  await page.goto("/print")
+  await expect(badge(page, 8)).toHaveText("✓ in book")
+  await page.getByTestId("cat-bar-change").click()
+  const chooser = page.getByTestId("cat-books")
+  await expect(chooser).toBeFocused()
+  await expect(page.getByTestId("cat-book-b1")).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByTestId("cat-book-b2")).toHaveAttribute("aria-pressed", "false")
+  await expect(page.getByTestId("cat-book-b1")).toContainText("1 sheet · 1 page")
+  await page.getByTestId("cat-book-b2").click()
+  await expect(chooser).toHaveCount(0)
+  await expect(page.getByTestId("cat-bar-name")).toHaveText("Tom")
+  expect(await currentBook(page)).toBe("b2")
+  // Tom's book has no Sudoku.
+  await expect(page.getByTestId("cat-badge-8")).toHaveCount(0)
+  // In the add window: the choice opens over the window, which stays.
+  await page.getByTestId("cat-add-8").click()
+  await stepperPlus(page, "cat-add-pages").click()
+  await page.getByTestId("cat-add-change").click()
+  await expect(chooser).toBeVisible()
+  await page.getByTestId("cat-new-book").click()
+  await expect(chooser).toHaveCount(0)
+  await expect(addWindow(page)).toBeVisible()
+  await expect(page.getByTestId("cat-add-pages")).toContainText("2")
+  await expect(page.getByTestId("cat-add-go")).toHaveText("Add to “Untitled”")
+  await page.getByTestId("cat-add-go").click()
+  const saved = await books(page)
+  expect(saved).toHaveLength(3)
+  expect(saved[2].rows).toEqual([{ ...SUDOKU_ROW, c: 2 }])
+  expect(saved[1].rows).toEqual([])
+  expect(await currentBook(page)).toBe(saved[2].id)
+  await expect(page.getByTestId("cat-bar-name")).toHaveText("Untitled")
+})
+
+test("Esc, the close button and a tap outside close the add window without a change", async ({ page }) => {
+  await english(page)
+  await seed(page, [book("b1", "Ola", [MAZE_ROW])], "b1")
+  await page.goto("/print")
+  const before = await books(page)
+  await page.getByTestId("cat-add-8").click()
+  await stepperPlus(page, "cat-add-pages").click()
+  await page.keyboard.press("Escape")
+  await expect(addWindow(page)).toHaveCount(0)
+  await expect(page.getByTestId("cat-add-8")).toBeFocused()
+  await page.getByTestId("cat-add-8").click()
+  // A new window starts again from the card: one page.
+  await expect(page.getByTestId("cat-add-pages")).toContainText("1")
+  await page.getByTestId("cat-add-window-close").click()
+  await expect(addWindow(page)).toHaveCount(0)
+  await page.getByTestId("cat-add-8").click()
+  await page.mouse.click(5, 5)
+  await expect(addWindow(page)).toHaveCount(0)
+  // Esc on the enlarged preview closes only the page.
+  await page.getByTestId("cat-add-8").click()
+  await addWindow(page).getByTestId("sudoku-preview").click()
+  await expect(page.locator(".sb-zoom")).toHaveCount(1)
+  await page.keyboard.press("Escape")
+  await expect(page.locator(".sb-zoom")).toHaveCount(0)
+  await expect(addWindow(page)).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(addWindow(page)).toHaveCount(0)
+  expect(await books(page)).toEqual(before)
+  await expect(page.getByTestId("cat-bar-count")).not.toHaveClass(/is-bumped/)
+})
+
+test("the list shows the rows with summaries; the page stepper and remove change the book, and the workbook shows it", async ({ page }) => {
+  await english(page)
+  await seed(page, [book("b1", "Ola", [SUDOKU_ROW, { ...MAZE_ROW, c: 2 }, PAPER_ROW])], "b1")
+  await page.goto("/print")
+  await expect(badge(page, 8)).toHaveText("✓ in book")
+  await page.getByTestId("cat-bar-main").click()
+  const list = page.getByTestId("cat-list")
+  await expect(list).toBeFocused()
+  await expect(list.locator(".cat-dlg__title")).toContainText("🦊")
+  await expect(page.getByTestId("cat-list-name")).toHaveValue("Ola")
+  await expect(list.locator(".cat-list__row")).toHaveCount(3)
+  await expect(page.getByTestId("cat-list-row-0")).toContainText("Sudoku")
+  await expect(page.getByTestId("cat-list-summary-0")).toHaveText("Easy")
+  await expect(page.getByTestId("cat-list-row-2")).toContainText("Paper")
+  await expect(page.getByTestId("cat-list-summary-2")).toHaveText("Lined · Medium")
+  await expect(page.getByTestId("cat-list-total")).toHaveText("4 pages")
+  // + on the Sudoku row.
+  await stepperPlus(page, "cat-list-pages-0").click()
+  await expect(page.getByTestId("cat-list-pages-0")).toContainText("2")
+  await expect(page.getByTestId("cat-list-total")).toHaveText("5 pages")
+  await expect(page.getByTestId("cat-bar-count")).toHaveText("3 sheets · 5 pages")
+  // − at one removes the Paper row.
+  await stepperMinus(page, "cat-list-pages-2").click()
+  await expect(list.locator(".cat-list__row")).toHaveCount(2)
+  // Remove takes out the Sudoku row; the card badge goes.
+  await page.getByTestId("cat-list-remove-0").click()
+  await expect(list.locator(".cat-list__row")).toHaveCount(1)
+  await expect(page.getByTestId("cat-list-row-0")).toContainText("Maze")
+  await expect(page.getByTestId("cat-list-total")).toHaveText("2 pages")
+  await expect(page.getByTestId("cat-badge-8")).toHaveCount(0)
+  expect((await books(page))[0].rows).toEqual([{ ...MAZE_ROW, c: 2 }])
+  await page.getByTestId("cat-list-open").click()
+  await expect(page).toHaveURL(/\/workbook\/b1$/)
+  await expect(page.locator(".cat-dlg")).toHaveCount(0)
+  await expect(page.getByTestId("wbk-row-summary")).toHaveCount(1)
+})
+
+test("the list of an empty book says how to add sheets; Esc and a tap outside close it", async ({ page }) => {
+  await english(page)
+  await seed(page, [book("b1", "Ola")], "b1")
+  await page.goto("/print")
+  await expect(page.getByTestId("cat-bar-count")).toHaveText("0 sheets · 0 pages")
+  await page.getByTestId("cat-bar-main").click()
+  await expect(page.getByTestId("cat-list-empty")).toBeVisible()
+  await expect(page.getByTestId("cat-list-total")).toHaveText("0 pages")
+  await page.keyboard.press("Escape")
+  await expect(page.getByTestId("cat-list")).toHaveCount(0)
+  await expect(page.getByTestId("cat-bar-main")).toBeFocused()
+  await page.getByTestId("cat-bar-main").click()
+  await page.mouse.click(5, 5)
+  await expect(page.getByTestId("cat-list")).toHaveCount(0)
+})
+
+test("with no book, a tap on the bar opens the choice of book", async ({ page }) => {
+  await english(page)
+  await seed(page, [book("b1", "Ola")])
+  await page.goto("/print")
+  await expect(page.getByTestId("cat-bar-change")).toHaveText("Choose a book")
+  await page.getByTestId("cat-bar-main").click()
+  await page.getByTestId("cat-book-b1").click()
+  await expect(page.getByTestId("cat-bar-name")).toHaveText("Ola")
+  await expect(page.getByTestId("cat-bar-change")).toHaveText("Change book")
+})
+
+test("the bar does not cover the last cards; phone width: it fits, and Change book is in the list", async ({ page }) => {
+  await english(page)
+  await seed(page, [book("b1", "A book with a long name for the bar", [SUDOKU_ROW])], "b1")
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto("/print")
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    const bar = (await page.getByTestId("cat-bar").locator(".cat-bar__inner").boundingBox())!
+    const last = (await card(page, CATEGORIES).boundingBox())!
+    expect(last.y + last.height).toBeLessThanOrEqual(bar.y)
+    expect(bar.x).toBeGreaterThanOrEqual(0)
+    expect(bar.x + bar.width).toBeLessThanOrEqual(width)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  }
+  // On a phone the bar has the book and Open book; Change book is in the list.
+  await expect(page.getByTestId("cat-bar-change")).toBeHidden()
+  await expect(page.getByTestId("cat-bar-open")).toBeVisible()
+  await page.getByTestId("cat-bar-main").click()
+  await page.getByTestId("cat-list-change").click()
+  await expect(page.getByTestId("cat-books")).toBeVisible()
+  await page.getByTestId("cat-new-book").click()
+  await expect(page.getByTestId("cat-list-empty")).toBeVisible()
+})
+
+test("rename: New book from the bar opens the list with the name field ready", async ({ page }) => {
+  await english(page)
+  await page.goto("/print")
+  await page.getByTestId("cat-bar-main").click()
+  await page.getByTestId("cat-new-book").click()
+  await expect(page.getByTestId("cat-books")).toHaveCount(0)
+  const name = page.getByTestId("cat-list-name")
+  await expect(name).toBeFocused()
+  await expect(name).toHaveValue("")
+  await expect(name).toHaveAttribute("placeholder", "Book name")
+  await page.keyboard.type("Summer")
+  await expect(page.getByTestId("cat-bar-name")).toHaveText("Summer")
+  expect((await books(page))[0].name).toBe("Summer")
+  // Enter leaves the field; the list stays open.
+  await page.keyboard.press("Enter")
+  await expect(name).not.toBeFocused()
+  await expect(page.getByTestId("cat-list")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByTestId("cat-list")).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByTestId("cat-bar-name")).toHaveText("Summer")
+})
+
+test("rename: a named book's list has its name in the field, without the focus; a change saves and shows in the workbook", async ({ page }) => {
+  await english(page)
+  await seed(page, [book("b1", "Ola", [SUDOKU_ROW])], "b1")
+  await page.goto("/print")
+  await page.getByTestId("cat-bar-main").click()
+  const name = page.getByTestId("cat-list-name")
+  await expect(name).toHaveValue("Ola")
+  await expect(name).not.toBeFocused()
+  await name.fill("Ola's trip")
+  await expect(page.getByTestId("cat-bar-name")).toHaveText("Ola's trip")
+  await page.getByTestId("cat-list-open").click()
+  await expect(page).toHaveURL(/\/workbook\/b1$/)
+  await expect(page.locator(".wbk-name-input")).toHaveValue("Ola's trip")
+})
+
+test("rename: with no book, the add window asks for the name of the new book", async ({ page }) => {
+  await english(page)
+  await page.goto("/print")
+  await page.getByTestId("cat-add-8").click()
+  const name = page.getByTestId("cat-add-name")
+  await expect(name).toBeVisible()
+  // The settings form keeps the focus: the name is not required.
+  await expect(name).not.toBeFocused()
+  await name.fill("Tom")
+  await expect(page.getByTestId("cat-add-go")).toHaveText("Add to “Tom”")
+  await name.press("Enter")
+  await expect(addWindow(page)).toHaveCount(0)
+  const saved = await books(page)
+  expect(saved).toHaveLength(1)
+  expect(saved[0].name).toBe("Tom")
+  expect(saved[0].rows).toEqual([SUDOKU_ROW])
+  await expect(page.getByTestId("cat-bar-name")).toHaveText("Tom")
+  // The book has a name now: the next add window has no name field.
+  await page.getByTestId("cat-add-8").click()
+  await expect(page.getByTestId("cat-add-go")).toHaveText("Add to “Tom”")
+  await expect(page.getByTestId("cat-add-name")).toHaveCount(0)
+})
+
+test("rename: an untitled current book gets its name in the add window; the field stays while you type", async ({ page }) => {
+  await english(page)
+  await seed(page, [book("b1", "", [MAZE_ROW])], "b1")
+  await page.goto("/print")
+  await expect(page.getByTestId("cat-bar-name")).toHaveText("Untitled")
+  await page.getByTestId("cat-add-8").click()
+  const name = page.getByTestId("cat-add-name")
+  await expect(page.getByTestId("cat-add-go")).toHaveText("Add to “Untitled”")
+  await name.pressSequentially("Ada")
+  await expect(name).toHaveValue("Ada")
+  await expect(name).toBeFocused()
+  await expect(page.getByTestId("cat-add-go")).toHaveText("Add to “Ada”")
+  await expect(page.getByTestId("cat-bar-name")).toHaveText("Ada")
+  // Close without an add: the name stays, no row is added.
+  await page.keyboard.press("Escape")
+  const saved = await books(page)
+  expect(saved[0].name).toBe("Ada")
+  expect(saved[0].rows).toEqual([MAZE_ROW])
+})
+
+test("nothing of the cart prints: no bar, no window, no badge on the printed catalog", async ({ page }) => {
+  await english(page)
+  await seed(page, [book("b1", "Ola", [SUDOKU_ROW])], "b1")
+  await page.goto("/print")
+  await expect(page.getByTestId("cat-badge-8")).toBeVisible()
+  await page.getByTestId("cat-add-8").click()
+  await startPrinting(page)
+  await page.emulateMedia({ media: "print" })
+  await expect(page.getByTestId("cat-bar")).toBeHidden()
+  await expect(addWindow(page)).toBeHidden()
+  await expect(page.locator(".cat-print-page").first()).toBeVisible()
+  await expect(page.locator(".print-only .cat-badge, .print-only .cat-add, .print-only .cat-bar")).toHaveCount(0)
 })
 
 // ---------- print ----------

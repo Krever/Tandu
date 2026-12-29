@@ -14,6 +14,12 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
+/** Print opens a small window with the book code; its Print prints. */
+async function printBook(page) {
+  await page.locator(".wbk-print-btn").click()
+  await page.getByTestId("wbk-print-go").click()
+}
+
 async function pickPreset(page, name: string) {
   // The panel may already be unfolded (fresh books lead with it).
   if ((await page.locator(".wbk-preset-chip").count()) === 0) {
@@ -193,7 +199,7 @@ test("a Paper row has its own settings form: kind and size; they save and print"
   expect(saved).toBe("hand.l")
 
   // Printed: the handwriting page of the row.
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   await expect(page.locator(".print-only .wbk-paper--handwriting[data-size=l]")).toHaveCount(1)
 })
@@ -201,7 +207,7 @@ test("a Paper row has its own settings form: kind and size; they save and print"
 test("books saved with the old Paper rows keep their sheets", async ({ page }) => {
   await bookWith(page, "Old paper", [{ s: "paper-blank", c: 1 }, { s: "paper-lined", c: 1 }, { s: "paper-squared", c: 1 }])
   await expect(page.getByTestId("wbk-row-summary")).toHaveText(["Blank", "Lined · Medium", "Squared · Small"])
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   const sheets = page.locator(".print-only .wbk-paper")
   await expect(sheets).toHaveCount(3)
@@ -242,7 +248,7 @@ test("print assembles cover plus one sheet per page", async ({ page }) => {
   await pickPreset(page, "8+")
   await page.locator(".wbk-name-input").fill("Hanna")
 
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect
     .poll(async () => page.evaluate(() => (window as any).__printCalls))
     .toBeGreaterThan(0)
@@ -390,7 +396,7 @@ test("a Seek & Find row has its own settings form; they save, share and print", 
   // Printed: two pages for the row, both write-in counting sheets with the
   // themes in a round (Hard uses all themes, so two pages differ).
   await seekRows.nth(0).locator(".wbk-stepper__btn").nth(1).click()
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   const writeSheets = page.locator(".print-only .snf-print", { has: page.locator(".snf-count-box") })
   await expect(writeSheets).toHaveCount(2)
@@ -456,7 +462,7 @@ test("a Maze row has its own settings form; they save and print", async ({ page 
 
   // Printed: two pages for the row, both with two mazes.
   await mazeRows(page).locator(".wbk-stepper__btn").nth(1).click()
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   await expect(page.locator(".print-only .maze-print-sheet--pp2")).toHaveCount(2)
   await expect(page.locator(".print-only .maze-print-board--circle")).toHaveCount(4)
@@ -471,7 +477,7 @@ test("books saved with the old maze variants keep their sheets", async ({ page }
   await page.goto("/workbook/0123abce")
   await expect(page.getByTestId("wbk-row-summary")).toHaveText(["Hard", "Medium"])
 
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   const firstSheet = page.locator(".print-only .maze-print-sheet").first()
   // Hard: one maze per page (of any shape: the presets use all shapes).
@@ -498,7 +504,7 @@ test("a Sudoku row has its own settings form; they save and print", async ({ pag
   await expect(sudokuRows(page).getByTestId("wbk-row-summary")).toHaveText("9×9 · Easy")
 
   // Printed: the puzzle page, then the answer page of the row.
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   await expect(page.locator(".print-only .sb-answers")).toHaveCount(1)
   await expect(page.locator(".print-only .sb-answer")).toHaveCount(6)
@@ -513,7 +519,7 @@ test("books saved with the old Sudoku variants keep their sheets", async ({ page
   await page.goto("/workbook/0123abcf")
   await expect(page.getByTestId("wbk-row-summary")).toHaveText(["9×9 · Hard", "Easy"])
 
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   const sheets = page.locator(".print-only .sudoku-print-sheet")
   await expect(sheets).toHaveCount(2)
@@ -542,7 +548,7 @@ test("a Word Search row has its own settings form; they save and print", async (
   await expect(wordSearchRows(page).getByTestId("wbk-row-summary")).toHaveText("8×8 · Words 6")
 
   // Printed: the puzzle page, then the answer page of the row.
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   await expect(page.locator(".print-only .sb-answers")).toHaveCount(1)
   await expect(page.locator(".print-only .sb-answer")).toHaveCount(2)
@@ -557,7 +563,7 @@ test("books saved with the old Word Search variants keep their sheets", async ({
   await page.goto("/workbook/0123abd0")
   await expect(page.getByTestId("wbk-row-summary")).toHaveText(["Hard", "Easy"])
 
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   const sheets = page.locator(".print-only .word-search-print-sheet")
   await expect(sheets).toHaveCount(2)
@@ -585,7 +591,7 @@ test("a Guide Robot row has its own settings form; they save and print", async (
   await expect(robotRows(page).getByTestId("wbk-row-summary")).toHaveText("5×5 · Turns · 4")
 
   // Printed: the board page, then the answer page of the row.
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   await expect(page.locator(".print-only .robot-print-board")).toHaveCount(4 + 4)
   await expect(page.locator(".print-only .sb-answer")).toHaveCount(4)
@@ -600,7 +606,7 @@ test("books saved with the old Guide Robot variants keep their sheets", async ({
   await page.goto("/workbook/0123abd1")
   await expect(page.getByTestId("wbk-row-summary")).toHaveText(["Medium", "Easy"])
 
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   const sheets = page.locator(".print-only .robot-print-sheet")
   await expect(sheets).toHaveCount(2)
@@ -647,7 +653,7 @@ test("a Math row has its own settings form; they save and print", async ({ page 
   await expect(mathRows(page).getByTestId("wbk-row-summary")).toHaveText("Up to 20 · Practice rows, Math maze")
 
   // Printed: the puzzle page, then the answer page of the row.
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   await expect(page.locator(".print-only .sb-answer")).toHaveCount(1)
   await expect(page.locator(".print-only .mps-sheet")).toHaveCount(2)
@@ -662,7 +668,7 @@ test("books saved with the old Math levels keep their sheets", async ({ page }) 
   await page.goto("/workbook/0123abd2")
   await expect(page.getByTestId("wbk-row-summary")).toHaveText(["Easy", "Hard"])
 
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   const sheets = page.locator(".print-only .mps-sheet")
   await expect(sheets).toHaveCount(2)
@@ -698,7 +704,7 @@ test("a Read & Spell row has its own settings form; they save and print", async 
   await expect(wordBuilderRows(page).getByTestId("wbk-row-summary")).toHaveText("Words: Long · Spell it, Read and circle, Match, Secret word")
 
   // Printed: the puzzle page, then the answer page of the row.
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   await expect(page.locator(".print-only .sb-answer")).toHaveCount(1)
   await expect(page.locator(".print-only .wbs-page")).toHaveCount(2)
@@ -708,7 +714,7 @@ test("books saved with the old Read & Spell levels keep their sheets", async ({ 
   await bookWith(page, "Old words", [{ s: "word-builder-easy", c: 1 }, { s: "word-builder-hard", c: 1 }])
   await expect(page.getByTestId("wbk-row-summary")).toHaveText(["Easy", "Hard"])
 
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   const pages = page.locator(".print-only .wbs-page")
   await expect(pages).toHaveCount(2)
@@ -736,7 +742,7 @@ test("a Handwriting row has its own settings form; they save and print", async (
   await expect(handwritingRows(page).getByTestId("wbk-row-summary")).toHaveText("A- · Big")
 
   // Printed: one page of two columns of big rows.
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   await expect(page.locator(".print-only .lts-page")).toHaveCount(1)
   await expect(page.locator(".print-only .lts-row")).toHaveCount(16)
@@ -747,7 +753,7 @@ test("books saved with the old Handwriting sets keep their sheets", async ({ pag
   await bookWith(page, "Old letters", [{ s: "letter-tracing-upper", c: 2 }, { s: "letter-tracing-numbers", c: 1 }])
   await expect(page.getByTestId("wbk-row-summary")).toHaveText(["A- · Small", "0-9 · Small"])
 
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   const pages = page.locator(".print-only .lts-page")
   await expect(pages).toHaveCount(3)
@@ -778,7 +784,7 @@ test("a Dot to Dot row has its own settings form; they save and print", async ({
   await expect(dotRows(page).getByTestId("wbk-row-summary")).toHaveText("Up to 30")
 
   // Printed: four boards, numbers from 1, no hint.
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls), { timeout: 60_000 }).toBeGreaterThan(0)
   await expect(page.locator(".print-only .dts-board")).toHaveCount(4)
   await expect(page.locator(".print-only .dts-hint")).toHaveCount(0)
@@ -789,7 +795,7 @@ test("a Dot to Dot row with the Hard preset prints a scene", async ({ page }) =>
   await page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
   await bookWith(page, "Scenes", [{ s: "dot-to-dot", c: 2, p: "scene.x1" } as any])
   await expect(dotRows(page).getByTestId("wbk-row-summary")).toHaveText("Hard")
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls), { timeout: 90_000 }).toBeGreaterThan(0)
   await expect(page.locator(".print-only .dts-scene")).toHaveCount(2)
 })
@@ -798,7 +804,7 @@ test("books saved with the old Dot to Dot row keep today's sheet", async ({ page
   await page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
   await bookWith(page, "Old dots", [{ s: "dot-to-dot", c: 1 }])
   await expect(dotRows(page).getByTestId("wbk-row-summary")).toHaveText("Up to 45")
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls), { timeout: 30_000 }).toBeGreaterThan(0)
   await expect(page.locator(".print-only .dts-board")).toHaveCount(2)
   await expect(page.locator(".print-only .dts-scene")).toHaveCount(0)
@@ -845,7 +851,7 @@ test("a Tic-tac-toe row has its own settings form; they save and print", async (
   await expect(gridRows(page).getByTestId("wbk-row-summary")).toHaveText("Gomoku 15×15")
 
   // Printed: one 15×15 board.
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   await expect(page.locator(".print-only .tts-board")).toHaveCount(1)
   await expect(page.locator(".print-only .printable__title")).toHaveText("Gomoku")
@@ -855,7 +861,7 @@ test("books saved with the old grid rows keep their sheets", async ({ page }) =>
   await page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
   await bookWith(page, "Old grids", [{ s: "tic-tac-toe-grids", c: 1 }, { s: "gomoku-grids", c: 3 }])
   await expect(gridRows(page).getByTestId("wbk-row-summary")).toHaveText(["Classic · 20 boards", "Gomoku 10×10"])
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   await expect(page.locator(".print-only .tts-page")).toHaveCount(4)
   await expect(page.locator(".print-only .tts-page--ttt .tts-board")).toHaveCount(20)
@@ -895,7 +901,7 @@ test("a Battleships row has its own settings form; they save and print", async (
   await expect(battleshipRows(page).getByTestId("wbk-row-summary")).toHaveText("6×6 · Ships: 5 · placed")
 
   // Printed: both players' ships on their own grids.
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   await expect(page.locator(".print-only .bss-grid--own .bss-ship")).toHaveCount(10)
   await expect(page.locator(".print-only .bss-grid--enemy .bss-ship")).toHaveCount(0)
@@ -905,7 +911,7 @@ test("a Battleships row saved before the form prints the default page", async ({
   await page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
   await bookWith(page, "Old ships", [{ s: "battleships", c: 1 }])
   await expect(battleshipRows(page).getByTestId("wbk-row-summary")).toHaveText("10×10 · Ships: 10")
-  await page.locator(".wbk-print-btn").click()
+  await printBook(page)
   await expect.poll(async () => page.evaluate(() => (window as any).__printCalls)).toBeGreaterThan(0)
   await expect(page.locator(".print-only .bss-page")).toHaveCount(1)
   await expect(page.locator(".print-only .bss-fleet-ship")).toHaveCount(20)

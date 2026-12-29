@@ -220,7 +220,7 @@ object MathPractice extends Activity:
         label = _.mode.offline,
         materials = List(_.offline.materials.printer, _.offline.materials.paperPen),
         hint = Some(_.mathPractice.printHint),
-        render = () => SheetBuilder.printPage(MathSheet.sheetSpec, id, div())
+        render = () => SheetBuilder.toPanel(id)
       )
     ))
 

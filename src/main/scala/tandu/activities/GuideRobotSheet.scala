@@ -344,7 +344,10 @@ object GuideRobotSheet:
     pagesOf = (c, n, seed, _) => sheetPages(c, n, seed),
     body = sheetBody,
     form = sheetForm,
-    newLabel = _.guideRobot.newGame
+    newLabel = _.guideRobot.newGame,
+    // Answers are not a level: a preset keeps them on or off, so
+    // Answers on does not make the level "Custom".
+    applyPreset = (cur, preset) => preset.copy(answers = cur.answers)
   )
 
   /** A label of the sheet form. */

@@ -19,12 +19,12 @@ test("presets fill the form and the URL; switches that do not apply are disabled
   await expect(page.getByTestId("mp-crossing")).toBeDisabled()
 
   await page.getByTestId("mp-preset-medium").click()
-  await expect(page).toHaveURL(/\/print\/word-pyramids-path-scales\.n20$/)
+  await expect(page).toHaveURL(/\/print\/math-practice\/word-pyramids-path-scales\.n20_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("mp-pictures")).toBeDisabled()
   await expect(page.getByTestId("mp-crossing")).toBeEnabled()
 
   await page.getByTestId("mp-preset-hard").click()
-  await expect(page).toHaveURL(/\/print\/word-pyramids-path-scales\.n100\.cross$/)
+  await expect(page).toHaveURL(/\/print\/math-practice\/word-pyramids-path-scales\.n100\.cross_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("mp-type-practice")).not.toHaveClass(/is-active/)
   await expect(page.getByTestId("mp-type-scales")).toHaveClass(/is-active/)
 })
@@ -96,13 +96,12 @@ test("the URL recipe is read back", async ({ page }) => {
   await expect(page.getByTestId("mp-range-20")).toHaveClass(/is-active/)
   await expect(page.getByTestId("mp-crossing")).toHaveAttribute("aria-pressed", "true")
   await expect(page.getByTestId("mp-answers")).toHaveAttribute("aria-pressed", "true")
-  await expect(page.getByTestId("mp-page-label")).toHaveText("1 / 3")
+  await expect(page.getByTestId("mp-preview").locator(".sb-page")).toHaveCount(3)
 })
 
 test("answers: the solved page, small, with its page number", async ({ page }) => {
   await page.goto("/activity/math-practice/print/word.n20.ans")
-  await page.getByTestId("mp-page-next").click()
-  const answers = page.getByTestId("mp-preview").locator(".sb-answer")
+  const answers = page.getByTestId("mp-page-1").locator(".sb-answer")
   await expect(answers).toHaveCount(1)
   await expect(answers.first().locator(".sb-answer__label")).toHaveText("1")
   const boxes = await answers.first().locator(".mps-letter__box").allTextContents()
@@ -112,7 +111,7 @@ test("answers: the solved page, small, with its page number", async ({ page }) =
 
 test("a full answer page (4 answers) fits on one A4 sheet", async ({ page }) => {
   await page.goto("/activity/math-practice/print/word-pyramids-path-scales.n20.ans.p4")
-  await expect(page.getByTestId("mp-page-label")).toHaveText("1 / 5")
+  await expect(page.getByTestId("mp-preview").locator(".sb-page")).toHaveCount(5)
   await startPrinting(page)
   await printA4(page)
   const answerPage = page.locator(".print-only .printable").last()

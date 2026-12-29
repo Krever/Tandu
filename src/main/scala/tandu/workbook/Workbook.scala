@@ -5,27 +5,29 @@ import org.scalajs.dom
 import tandu.activities.{BattleshipsSheet, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.tools.PaperSheet
-import tandu.ui.SheetBuilder
+import tandu.ui.{PrintCode, SheetBuilder}
 
 import scala.scalajs.js
 import scala.util.{Random, Try}
 
 /** The workbook model: a recipe is a list of (page source, count) rows plus
-  * book-level options (cover page, kid's name). Re-rendering the same recipe
-  * always yields *fresh* puzzles — the regeneration loop is the point: the
-  * book never runs out.
+  * book-level options (cover page, kid's name). Each row has a print code:
+  * the pages of a row come from its code, so the book prints the pages that
+  * its preview shows. New pages for the whole book come from a new book
+  * code (see [[withBookCode]]): the book never runs out.
   */
 object Workbook:
 
   /** One row of the composition list: print `count` pages of `sourceId`.
     * `params` holds the row's own settings for a source that has
     * [[Settings]] (an opaque token that only the source reads). None means
-    * the source's default. */
-  final case class Row(sourceId: String, count: Int, params: Option[String] = None)
+    * the source's default. `code` is the print code of the row's pages (see
+    * [[PrintCode]]); a new row gets a random code. */
+  final case class Row(sourceId: String, count: Int, params: Option[String] = None, code: Int = PrintCode.random())
 
-  /** Max copies of one row — enough for a fat book, low enough that a stuck
-    * stepper can't queue a 100-page print job. */
-  val MaxCount = 5
+  /** Max pages of one row: the same as a sheet in the catalog panel, low
+    * enough that a stuck stepper can't queue a 100-page print job. */
+  val MaxCount = SheetBuilder.MaxPages
 
   /** `name` and `coverEmoji` are the book's identity — they label it on the
     * books list and, when the cover page is on, land on the cover too. `id`
@@ -37,8 +39,29 @@ object Workbook:
       rows: Vector[Row],
       cover: Boolean,
       name: String,
-      coverEmoji: String
-  )
+      coverEmoji: String,
+      /** The last book code (see [[withBookCode]]), if there is one. */
+      code: Option[Int] = None
+  ):
+    /** The book code, when each row has the code that it gives: then the
+      * code prints the same pages again (with the same rows). */
+    def bookCode: Option[Int] =
+      code.filter(k => rows.nonEmpty && rows.zipWithIndex.forall((r, i) => r.code == PrintCode.ofRow(k, i)))
+
+  /** The book with the book code `k`: each row gets the code of its
+    * position from `k`, thus new pages (or, with the code of an earlier
+    * print, the pages of that print). */
+  def withBookCode(r: Recipe, k: Int): Recipe =
+    r.copy(code = Some(k), rows = r.rows.zipWithIndex.map((row, i) => row.copy(code = PrintCode.ofRow(k, i))))
+
+  /** The rows with new random codes (for rows from a preset: two uses of
+    * a preset must not give the same pages). */
+  def freshCodes(rows: Vector[Row]): Vector[Row] = rows.map(_.copy(code = PrintCode.random()))
+
+  /** True when the rows are the same but for their codes (for example a
+    * book and the preset that it came from). */
+  def sameRows(a: Vector[Row], b: Vector[Row]): Boolean =
+    a.map(_.copy(code = 0)) == b.map(_.copy(code = 0))
 
   /** A fresh book id. 64 random bits, lowercase hex — unique enough for a
     * device-local list, and URL-safe with no escaping. */
@@ -63,16 +86,18 @@ object Workbook:
     * handed back to the source unchanged.
     *   - `summary`: the short label on the row line (for example "Easy").
     *   - `title`: the print-sheet title, which can depend on the settings.
-    *   - `pages`: all page bodies of a row at once, so the source can plan
-    *     across them (Seek & Find: themes in rounds).
-    *   - `editor`: the form with a live preview; `token` is a two-way view
-    *     of the row's settings. */
+    *   - `pages(token, count, code, lang)`: all printed pages of a row at
+    *     once (title and footer included), so the source can plan across
+    *     them (Seek & Find: themes in rounds).
+    *   - `editor(token, count, code)`: the form with all pages of the row;
+    *     `token` and `code` are two-way views of the row's settings and
+    *     code. */
   final case class Settings(
       default: String,
       summary: String => Strings => String,
       title: String => Strings => String,
-      pages: (String, Int, Lang, Random) => Seq[HtmlElement],
-      editor: Var[String] => HtmlElement
+      pages: (String, Int, Int, Lang) => Seq[HtmlElement],
+      editor: (Var[String], Signal[Int], Var[Int]) => HtmlElement
   )
 
   /** One concrete page variant within a kind: the variant-chip label, the
@@ -103,15 +128,15 @@ object Workbook:
   ): Source =
     val defaultConfig = default.getOrElse(spec.presets.head.config)
     val token = spec.encode(defaultConfig)
-    val pages: (String, Int, Lang, Random) => Seq[HtmlElement] = SheetBuilder.workbookPages(spec, _, _, _, _)
+    val pages: (String, Int, Int, Lang) => Seq[HtmlElement] = SheetBuilder.workbookPages(spec, _, _, _, _)
     Source(id, name, spec.title(defaultConfig),
-      ctx => pages(token, 1, ctx.lang, ctx.rng).head,
+      ctx => pages(token, 1, PrintCode.random(), ctx.lang).head,
       settings = Some(Settings(
         default = token,
         summary = summary,
         title = token => spec.title(spec.decode(token)),
         pages = pages,
-        editor = SheetBuilder.embedded(spec, _)
+        editor = SheetBuilder.embedded(spec, _, _, _)
       )))
 
   /** One kind of page — the unit a parent picks. A row stores a concrete
@@ -299,7 +324,7 @@ object Workbook:
   object Codec:
     private def rowsToJs(rows: Vector[Row]): js.Array[js.Dynamic] =
       js.Array(rows.map { r =>
-        val d = js.Dynamic.literal(s = r.sourceId, c = r.count)
+        val d = js.Dynamic.literal(s = r.sourceId, c = r.count, k = PrintCode.show(r.code))
         r.params.foreach(p => d.updateDynamic("p")(p))
         d
       }*)
@@ -330,22 +355,36 @@ object Workbook:
       legacyRows.get(row.sourceId).fold(row)((id, token) => row.copy(sourceId = id, params = Some(token)))
 
     private def recipeToJs(r: Recipe): js.Dynamic =
-      js.Dynamic.literal(id = r.id, cover = r.cover, name = r.name, emoji = r.coverEmoji, rows = rowsToJs(r.rows))
+      val d = js.Dynamic.literal(id = r.id, cover = r.cover, name = r.name, emoji = r.coverEmoji, rows = rowsToJs(r.rows))
+      r.code.foreach(k => d.updateDynamic("k")(PrintCode.show(k)))
+      d
+
+    /** The code in the field `k` of `d`, if it is a good code. */
+    private def codeOf(d: js.Dynamic): Option[Int] =
+      d.k.asInstanceOf[js.UndefOr[String]].toOption.flatMap(PrintCode.parse)
 
     private def recipeFromJs(d: js.Dynamic): Recipe =
-      val rows = d.rows.asInstanceOf[js.Array[js.Dynamic]].toVector
-        .map(row => Row(row.s.asInstanceOf[String], row.c.asInstanceOf[Int], row.p.asInstanceOf[js.UndefOr[String]].toOption))
-        .map(migrate)
-        .filter(row => byId(row.sourceId).isDefined && row.count > 0)
       // Books stored before ids existed (or hand-edited) get one on read, so a
       // pre-id library keeps working — it's saved back with ids on next edit.
       val id = d.id.asInstanceOf[js.UndefOr[String]].toOption.filter(_.nonEmpty).getOrElse(freshId())
+      // A row stored before codes existed gets the code of its position in
+      // the book: the same code on each read, so its preview and its print
+      // agree. The next save writes it.
+      val rows = d.rows.asInstanceOf[js.Array[js.Dynamic]].toVector.zipWithIndex
+        .map { (row, i) =>
+          Row(row.s.asInstanceOf[String], row.c.asInstanceOf[Int], row.p.asInstanceOf[js.UndefOr[String]].toOption,
+            codeOf(row).getOrElse(PrintCode.ofText(s"$id/$i")))
+        }
+        .map(migrate)
+        .filter(row => byId(row.sourceId).isDefined && row.count > 0)
+        .map(row => row.copy(count = math.min(row.count, MaxCount)))
       Recipe(
         id,
         rows,
         cover = d.cover.asInstanceOf[Boolean],
         name = d.name.asInstanceOf[String],
-        coverEmoji = d.emoji.asInstanceOf[String]
+        coverEmoji = d.emoji.asInstanceOf[String],
+        code = codeOf(d)
       )
 
     def booksToJson(books: Vector[Recipe]): String =

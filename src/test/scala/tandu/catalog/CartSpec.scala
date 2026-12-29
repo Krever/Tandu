@@ -58,11 +58,12 @@ class CartSpec extends AnyFunSuite:
   }
 
   test("the page stepper: − at one removes the row, + stops at the max") {
-    val bs = Vector(book("x", sudoku, maze.copy(count = 5)))
-    val _ = assert(Cart.bump(bs, "x", 0, 1).head.rows == Vector(sudoku.copy(count = 2), maze.copy(count = 5)))
+    val max = tandu.workbook.Workbook.MaxCount
+    val bs = Vector(book("x", sudoku, maze.copy(count = max)))
+    val _ = assert(Cart.bump(bs, "x", 0, 1).head.rows == Vector(sudoku.copy(count = 2), maze.copy(count = max)))
     val _ = assert(Cart.bump(bs, "x", 1, 1).head.rows == bs.head.rows)
-    val _ = assert(Cart.bump(bs, "x", 1, -1).head.rows == Vector(sudoku, maze.copy(count = 4)))
-    val _ = assert(Cart.bump(bs, "x", 0, -1).head.rows == Vector(maze.copy(count = 5)))
+    val _ = assert(Cart.bump(bs, "x", 1, -1).head.rows == Vector(sudoku, maze.copy(count = max - 1)))
+    val _ = assert(Cart.bump(bs, "x", 0, -1).head.rows == Vector(maze.copy(count = max)))
     assert(Cart.bump(bs, "y", 0, -1) == bs)
   }
 

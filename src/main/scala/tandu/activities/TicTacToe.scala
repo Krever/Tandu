@@ -92,7 +92,7 @@ object TicTacToe extends Activity:
         id = "print",
         label = _.mode.offline,
         materials = List(_.offline.materials.printer, _.offline.materials.paperPen),
-        render = () => SheetBuilder.printPage(TicTacToeSheet.sheetSpec, id, div())
+        render = () => SheetBuilder.toPanel(id)
       )
     ))
 

@@ -143,7 +143,7 @@ test("print mode: the recipe is kept in the URL", async ({ page }) => {
   await page.getByTestId("snf-task-count").click()
   await page.getByTestId("snf-answer-write").click()
   await page.getByTestId("snf-theme-ocean").click()
-  await expect(page).toHaveURL(/\/print\/count\.ocean\.k2\.n4-6\.x70\.mixed\.la1\.sc1\.write$/)
+  await expect(page).toHaveURL(/\/print\/seek-and-find\/count\.ocean\.k2\.n4-6\.x70\.mixed\.la1\.sc1\.write_[0-9A-Z]{4}$/)
 
   // Opening the link restores the form and the sheet.
   await page.goto(page.url())
@@ -209,16 +209,16 @@ test("print mode: several pages, each with a different scene", async ({ page }) 
   await page.goto("/activity/seek-and-find/print")
   await page.evaluate(() => { window.print = () => {} })
   const preview = page.getByTestId("snf-preview")
-  // One page: no pager, one printed sheet.
+  // One page: one page in the preview, one printed sheet.
   await startPrinting(page)
-  await expect(page.getByTestId("snf-page-label")).toBeHidden()
+  await expect(preview.locator(".sb-page")).toHaveCount(1)
   await expect(page.locator(".print-only .printable")).toHaveCount(1)
   const first = await scene(preview)
 
   const plus = stepperPlus(page, "snf-pages")
   await plus.click()
   await plus.click()
-  await expect(page).toHaveURL(/\.p3$/)
+  await expect(page).toHaveURL(/\.p3_[0-9A-Z]{4}$/)
   const printed = page.locator(".print-only .printable")
   await expect(printed).toHaveCount(3)
 
@@ -227,16 +227,17 @@ test("print mode: several pages, each with a different scene", async ({ page }) 
   expect(scenes[0]).toBe(first)
   expect(new Set(scenes).size).toBe(3)
 
-  // The pager shows each printed page in turn.
-  await expect(page.getByTestId("snf-page-label")).toHaveText("1 / 3")
-  await page.getByTestId("snf-page-next").click()
-  await expect(page.getByTestId("snf-page-label")).toHaveText("2 / 3")
-  expect(await scene(preview)).toBe(scenes[1])
+  // The preview shows each printed page.
+  await expect(preview.locator(".sb-page")).toHaveCount(3)
+  for (let i = 0; i < 3; i++) {
+    const tile = page.getByTestId(`snf-page-${i}`)
+    await expect(tile.locator(".snf-print-field image").first()).toBeAttached()
+    expect(await scene(tile)).toBe(scenes[i])
+  }
 
-  // Removing pages moves the preview back to a page that still exists.
-  await page.getByTestId("snf-page-next").click()
+  // Removing a page removes its page from the preview.
   await page.getByTestId("snf-pages").locator("button").first().click()
-  await expect(page.getByTestId("snf-page-label")).toHaveText("2 / 2")
+  await expect(preview.locator(".sb-page")).toHaveCount(2)
 
   // The link restores the page count.
   await page.goto(page.url())
@@ -256,7 +257,7 @@ test("print mode: themes are a multi-select, pages go through them in rounds", a
   const plus = stepperPlus(page, "snf-pages")
   for (let i = 0; i < 4; i++) await plus.click()
   await startPrinting(page)
-  await expect(page).toHaveURL(/\/print\/find\.ocean-space\..*\.p5$/)
+  await expect(page).toHaveURL(/\/print\/seek-and-find\/find\.ocean-space\..*\.p5_[0-9A-Z]{4}$/)
   const pageThemes = () => page.locator(".print-only .snf-print").evaluateAll(
     es => es.map(e => e.getAttribute("data-theme")))
   for (let n = 0; n < 5; n++) {

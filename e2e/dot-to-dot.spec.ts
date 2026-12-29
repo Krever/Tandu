@@ -43,17 +43,17 @@ test.describe("print sheet", () => {
     await expect(page.getByTestId("dtd-hint")).toHaveCount(0)
 
     await page.getByTestId("dtd-preset-medium").click()
-    await expect(page).toHaveURL(/\/print\/d30\.x2$/)
+    await expect(page).toHaveURL(/\/print\/dot-to-dot\/d30\.x2_[0-9A-Z]{4}$/)
     await expect(page.getByTestId("dtd-preview").locator(".dts-board")).toHaveCount(2, { timeout: 60_000 })
 
     // Scene is a layout: it goes with any dot level.
     await page.getByTestId("dtd-per-scene").click()
-    await expect(page).toHaveURL(/\/print\/d30\.scene$/)
+    await expect(page).toHaveURL(/\/print\/dot-to-dot\/d30\.scene_[0-9A-Z]{4}$/)
     await expect(page.getByTestId("dtd-level-d30")).toHaveClass(/is-active/)
     await expect(page.getByTestId("dtd-preview").locator(".dts-scene")).toHaveCount(1, { timeout: 60_000 })
 
     await page.getByTestId("dtd-preset-hard").click()
-    await expect(page).toHaveURL(/\/print\/d45\.scene$/)
+    await expect(page).toHaveURL(/\/print\/dot-to-dot\/d45\.scene_[0-9A-Z]{4}$/)
     await expect(page.getByTestId("dtd-level-d45")).toHaveClass(/is-active/)
     await expect(page.getByTestId("dtd-per-scene")).toHaveClass(/is-active/)
     // Both rows always show: three dot levels, four layouts.
@@ -77,7 +77,7 @@ test.describe("print sheet", () => {
     await page.goto("/activity/dot-to-dot/print/x4.d30.p2")
     await expect(page.getByTestId("dtd-level-d30")).toHaveClass(/is-active/)
     await expect(page.getByTestId("dtd-per-x4")).toHaveClass(/is-active/)
-    await expect(page.getByTestId("dtd-page-label")).toHaveText("1 / 2")
+    await expect(page.getByTestId("dtd-preview").locator(".sb-page")).toHaveCount(2)
     await page.goto("/activity/dot-to-dot/print/d30.by5.x2.hint")
     const preview = page.getByTestId("dtd-preview")
     await expect(preview.locator(".dts-board")).toHaveCount(2, { timeout: 60_000 })
@@ -206,17 +206,17 @@ test.describe("print sheet", () => {
     test.setTimeout(120_000)
     await english(page)
     await page.goto("/activity/dot-to-dot/print/d15.scene.p3")
-    const preview = page.getByTestId("dtd-preview")
+    await expect(page.getByTestId("dtd-preview").locator(".sb-page")).toHaveCount(3)
     for (let k = 0; k < 3; k++) {
-      await expect(page.getByTestId("dtd-page-label")).toHaveText(`${k + 1} / 3`)
-      await expect(preview.locator(".dts-scene")).toHaveCount(1, { timeout: 60_000 })
-      const m = await measureScene(preview)
+      const tile = page.getByTestId(`dtd-page-${k}`)
+      await expect(page.getByTestId(`dtd-page-label-${k}`)).toHaveText(`Page ${k + 1} of 3`)
+      await expect(tile.locator(".dts-scene")).toHaveCount(1, { timeout: 60_000 })
+      const m = await measureScene(tile)
       expect(m.pics.length).toBeGreaterThanOrEqual(3)
       for (const p of m.pics) {
         expect(p.marks.length).toBeLessThanOrEqual(15)
         expect(p.marks.length).toBeGreaterThanOrEqual(7)
       }
-      if (k < 2) await page.getByTestId("dtd-page-next").click()
     }
   })
 
@@ -225,7 +225,8 @@ test.describe("print sheet", () => {
       test.setTimeout(150_000)
       await (lang === "pl" ? polish(page) : english(page))
       await page.goto(`/activity/dot-to-dot/print/${token}`)
-      const preview = page.getByTestId("dtd-preview")
+      // The first page of the preview.
+      const preview = page.getByTestId("dtd-page-0")
       await expect(preview.locator(".dts-scene")).toHaveCount(1, { timeout: 60_000 })
       await startPrinting(page)
       const printed = page.locator(".print-only .printable")
@@ -292,7 +293,7 @@ test.describe("print sheet", () => {
     test.setTimeout(240_000)
     await english(page)
     await page.goto("/activity/dot-to-dot/print/d45.scene.p10")
-    await expect(page.getByTestId("dtd-page-label")).toHaveText("1 / 10", { timeout: 60_000 })
+    await expect(page.getByTestId("dtd-preview").locator(".sb-page")).toHaveCount(10, { timeout: 60_000 })
     await startPrinting(page)
     const scenes = page.locator(".print-only .dts-scene")
     await expect(scenes).toHaveCount(10, { timeout: 200_000 })
@@ -304,7 +305,7 @@ test.describe("print sheet", () => {
     test.setTimeout(180_000)
     await english(page)
     await page.goto("/activity/dot-to-dot/print/d45.scene.p10")
-    await expect(page.getByTestId("dtd-preview").locator(".dts-scene")).toHaveCount(1, { timeout: 60_000 })
+    await expect(page.getByTestId("dtd-page-0").locator(".dts-scene")).toHaveCount(1, { timeout: 60_000 })
     // Time for the background work; the page stays usable meanwhile.
     await page.waitForTimeout(40_000)
     const ms = await page.evaluate(() => {
@@ -320,7 +321,7 @@ test.describe("print sheet", () => {
     test.setTimeout(180_000)
     await english(page)
     await page.goto("/activity/dot-to-dot/print/d30.x4.p10")
-    await expect(page.getByTestId("dtd-page-label")).toHaveText("1 / 10", { timeout: 60_000 })
+    await expect(page.getByTestId("dtd-preview").locator(".sb-page")).toHaveCount(10, { timeout: 60_000 })
     await startPrinting(page)
     const pages = page.locator(".print-only .printable")
     await expect(pages).toHaveCount(10, { timeout: 120_000 })
@@ -335,7 +336,7 @@ test.describe("print sheet", () => {
     test.setTimeout(180_000)
     await english(page)
     await page.goto("/activity/dot-to-dot/print/d30.x4.p10")
-    await expect(page.getByTestId("dtd-preview").locator(".dts-board")).toHaveCount(4, { timeout: 60_000 })
+    await expect(page.getByTestId("dtd-page-0").locator(".dts-board")).toHaveCount(4, { timeout: 60_000 })
     // Time for the background work; the page stays usable meanwhile.
     await page.waitForTimeout(40_000)
     const ms = await page.evaluate(() => {

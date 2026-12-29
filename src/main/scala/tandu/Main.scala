@@ -15,9 +15,11 @@ import tandu.pages.{ActivityPage, HomePage, PlayPage, PrintPage, ToolPage, Workb
     .map((p, s) => Routing.title(p, s))
     .foreach(t => dom.document.title = t)(using unsafeWindowOwner)
 
-  // The old catalog address opens the print hub; show its own address.
+  // The old catalog address opens the print hub, and the old print page
+  // addresses open the sheet panel; show their own addresses.
   val _ = Routing.router.currentPageSignal.foreach {
     case Page.Print if dom.window.location.pathname == Routing.LegacyCatalogPath => Routing.replace(Page.Print)
+    case p: Page.PrintSheet if !dom.window.location.pathname.startsWith("/print/") => Routing.replace(p)
     case _ => ()
   }(using unsafeWindowOwner)
 
@@ -30,6 +32,8 @@ import tandu.pages.{ActivityPage, HomePage, PlayPage, PrintPage, ToolPage, Workb
         case Page.Home            => Page.Home
         case Page.Play            => Page.Play
         case Page.Print           => Page.Print
+        // The panel of a sheet is in the print hub: the hub stays.
+        case Page.PrintSheet(_, _) => Page.Print
         case Page.Activity(id, _) => Page.Activity(id, Nil)
         // Drop the path too: the Paper print page writes its recipe to
         // the URL on each change, and must not mount again.
@@ -45,6 +49,7 @@ import tandu.pages.{ActivityPage, HomePage, PlayPage, PrintPage, ToolPage, Workb
         case Page.Home              => HomePage.render()
         case Page.Play              => PlayPage.render()
         case Page.Print             => PrintPage.render()
+        case Page.PrintSheet(_, _)  => PrintPage.render()
         case Page.Activity(id, _)   => ActivityPage.render(id)
         case Page.Tool(id, _)       => ToolPage.render(id)
         case Page.Workbook(_)       => WorkbookPage.render()

@@ -3,7 +3,7 @@ package tandu.activities
 import com.raquo.laminar.api.L.*
 import tandu.{AppState, Page, Routing}
 import tandu.i18n.Strings
-import tandu.ui.{Components, Mode, ModeChooser, RulesCard, SheetBuilder}
+import tandu.ui.{Components, Mode, ModeChooser, SheetBuilder}
 import tandu.ui.Components.s
 
 import scala.util.Random
@@ -236,11 +236,7 @@ object Sudoku extends Activity:
         label = _.mode.offline,
         materials = List(_.offline.materials.printer, _.offline.materials.paperPen),
         hint = Some(_.offline.sudoku.sheetHint),
-        render = () => SheetBuilder.printPage(
-          SudokuSheet.sheetSpec,
-          id,
-          RulesCard.render(List(RulesCard.fromRules(_.offline.sudoku.rules)))
-        )
+        render = () => SheetBuilder.toPanel(id)
       )
     ))
 

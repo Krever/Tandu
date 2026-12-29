@@ -3,7 +3,7 @@ package tandu.pages
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import tandu.{AppState, Page, Routing, Storage}
-import tandu.ui.{Components, Pictures, Printable}
+import tandu.ui.{Components, Pictures, PrintCode, Printable, SheetBuilder}
 import tandu.ui.DomExt.*
 import tandu.ui.Components.s
 import tandu.workbook.Workbook
@@ -374,6 +374,8 @@ object WorkbookPage:
             }
 
         val confirmDelete: Var[Boolean] = Var(false)
+        // The print window: the book code, then Print.
+        val printOpen: Var[Boolean] = Var(false)
         val shareCopied: Var[Boolean] = Var(false)
         // The share link to copy by hand when the clipboard is unreachable.
         val shareManualUrl: Var[Option[String]] = Var(None)
@@ -466,8 +468,12 @@ object WorkbookPage:
                   )
               }
             ),
-            printDock(recipe, preparing.signal, () => printBook())
+            printDock(recipe, preparing.signal, () => printOpen.set(true))
           ),
+          printDialog(printOpen.signal, recipe, preparing.signal, () => printOpen.set(false), () => {
+            printOpen.set(false)
+            printBook()
+          }),
           confirmDeleteModal(
             isOpen = confirmDelete.signal,
             bookName = recipe.signal.map(_.name),
@@ -489,12 +495,56 @@ object WorkbookPage:
       when(r.cover)(coverPage(r)),
       r.rows.flatMap { row =>
         Workbook.byId(row.sourceId).toList.flatMap { (_, src) =>
-          val bodies = src.settings match
-            case Some(st) => st.pages(src.paramsOf(row), row.count, lang, rng)
-            case None     => (0 until row.count).map(_ => src.render(Ctx(lang, rng)))
-          bodies.map(body => Printable.render(title = src.titleOf(row), body = body))
+          src.settings match
+            // From the row's code: the pages of the row's preview.
+            case Some(st) => st.pages(src.paramsOf(row), row.count, row.code, lang)
+            case None     => (0 until row.count).map(_ => Printable.render(title = src.titleOf(row), body = src.render(Ctx(lang, rng))))
         }
       }
+    )
+
+  /** The print window of the book: the book code
+    * with "New pages" (a new book code: new pages for each row), a field
+    * for the code from the cover of an earlier print (its pages again),
+    * then Print. A new code changes the rows at once, so the book still
+    * prints the pages of its preview. */
+  private def printDialog(isOpen: Signal[Boolean], recipe: Var[Recipe], preparing: Signal[Boolean], onCancel: () => Unit,
+      onPrint: () => Unit): HtmlElement =
+    var open = false
+    def newPages(): Unit = recipe.update(r => Workbook.withBookCode(r, r.bookCode.fold(PrintCode.random())(PrintCode.next)))
+    div(
+      cls := "modal-backdrop no-print",
+      cls("is-open") <-- isOpen,
+      isOpen --> (o => open = o),
+      onClick --> (_ => onCancel()),
+      documentEvents(_.onKeyDown).filter(ev => ev.key == "Escape" && open) --> (_ => onCancel()),
+      div(
+        cls := "modal stack wbk-print-modal",
+        role := "dialog",
+        htmlAttr("aria-modal", com.raquo.laminar.codecs.StringAsIsCodec) := "true",
+        dataAttr("testid") := "wbk-print-dialog",
+        onClick.stopPropagation --> (_ => ()),
+        h2(cls := "modal__title", child.text <-- s(_.workbook.printBook)),
+        div(
+          cls := "row wbk-print-code",
+          SheetBuilder.codeChip(recipe.signal.map(_.bookCode), k => recipe.update(Workbook.withBookCode(_, k)), "wbk-book-code",
+            _.printable.bookCode),
+          Components.ghost(s(str => s"🎲 ${str.printable.newPages}"), newPages())
+            .amend(dataAttr("testid") := "wbk-new-pages", disabled <-- recipe.signal.map(_.rows.isEmpty))
+        ),
+        p(cls := "muted wbk-print-hint", child.text <-- s(_.printable.bookCodeHint)),
+        div(
+          cls := "modal__actions",
+          button(cls := "btn btn--ghost", child.text <-- s(_.common.close), onClick --> (_ => onCancel())),
+          button(
+            cls := "btn wbk-print-go",
+            dataAttr("testid") := "wbk-print-go",
+            disabled <-- preparing,
+            child.text <-- s(_.printable.print),
+            onClick --> (_ => onPrint())
+          )
+        )
+      )
     )
 
   /** The cover: the book's emoji and name plus the date — `printable` so the
@@ -509,6 +559,11 @@ object WorkbookPage:
       div(cls := "wbk-cover__emoji", r.coverEmoji),
       if r.name.trim.nonEmpty then h1(cls := "wbk-cover__name", r.name.trim) else emptyNode,
       div(cls := "wbk-cover__date", date),
+      // The book code: typed in the print window, it prints the same
+      // pages again.
+      r.bookCode.map(k =>
+        div(cls := "wbk-cover__code", dataAttr("testid") := "wbk-cover-code",
+          child.text <-- s(str => s"${str.printable.bookCode} ${PrintCode.show(k)}"))),
       div(cls := "wbk-cover__brand", "Tandu")
     )
 
@@ -600,10 +655,10 @@ object WorkbookPage:
       presets.map { p =>
         button(
           cls := "pill-btn wbk-preset-chip",
-          cls("is-active") <-- recipe.signal.map(_.rows == p.rows),
+          cls("is-active") <-- recipe.signal.map(r => Workbook.sameRows(r.rows, p.rows)),
           child.text <-- s(p.name),
           onClick --> { _ =>
-            recipe.update(_.copy(rows = p.rows))
+            recipe.update(_.copy(rows = Workbook.freshCodes(p.rows)))
             onPicked()
           }
         )
@@ -779,7 +834,12 @@ object WorkbookPage:
                         val token = recipe.zoomLazy(r => r.rows.lift(idx).fold(st.default)(src.paramsOf)) { (r, t) =>
                           r.rows.lift(idx).fold(r)(row => r.copy(rows = r.rows.updated(idx, row.copy(params = Some(t)))))
                         }
-                        div(cls := "wbk-settings", st.editor(token))
+                        // The same for the row's code: New and a typed code
+                        // change it, and new book pages show at once.
+                        val code = recipe.zoomLazy(r => r.rows.lift(idx).fold(0)(_.code)) { (r, k) =>
+                          r.rows.lift(idx).fold(r)(row => r.copy(rows = r.rows.updated(idx, row.copy(code = k))))
+                        }
+                        div(cls := "wbk-settings", st.editor(token, countSig, code))
                 }
               )
       }

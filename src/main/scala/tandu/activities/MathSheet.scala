@@ -153,7 +153,10 @@ object MathSheet:
     pagesOf = sheetPages,
     body = sheetBody,
     form = sheetForm,
-    newLabel = form(_.newSheet)
+    newLabel = form(_.newSheet),
+    // Answers are not a level: a preset keeps them on or off, so
+    // Answers on does not make the level "Custom".
+    applyPreset = (cur, preset) => preset.copy(answers = cur.answers)
   )
 
   /** A label of the sheet form. */

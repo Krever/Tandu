@@ -197,7 +197,10 @@ object WordSearchSheet:
     pagesOf = sheetPages,
     body = sheetBody,
     form = sheetForm,
-    newLabel = _.wordSearch.newGame
+    newLabel = _.wordSearch.newGame,
+    // Answers are not a level: a preset keeps them on or off, so
+    // Answers on does not make the level "Custom".
+    applyPreset = (cur, preset) => preset.copy(answers = cur.answers)
   )
 
   /** A label of the sheet form. */

@@ -168,7 +168,23 @@ object Strings:
       pages: String,
       custom: String,
       answers: String,
-      enlarge: String
+      enlarge: String,
+      /** The print code of a sheet: the chip label and the footer of each
+        * page ("Code 7K2Q"). */
+      code: String,
+      /** The help text of the code chip and the label of its field. */
+      codeEdit: String,
+      /** The message for a typed code that is not a code. */
+      codeInvalid: String,
+      /** The label of a page in the preview: "Page 2 of 4". */
+      pageOf: (Int, Int) => String,
+      /** The fold with the rules of an activity in the sheet panel. */
+      howToPlay: String,
+      /** The print window of a book: new pages for the whole book, the
+        * label of the book code, and its help text. */
+      newPages: String,
+      bookCode: String,
+      bookCodeHint: String
   )
 
   final case class Timer(
@@ -1353,7 +1369,15 @@ object Strings:
       pages = "Pages",
       custom = "Custom",
       answers = "Answers",
-      enlarge = "Enlarge the preview"
+      enlarge = "Enlarge the preview",
+      code = "Code",
+      codeEdit = "Type the code from a printed page to print the same pages again",
+      codeInvalid = "A code has 4 letters or digits, for example 7K2Q.",
+      pageOf = (i, n) => s"Page $i of $n",
+      howToPlay = "How to play",
+      newPages = "New pages",
+      bookCode = "Book code",
+      bookCodeHint = "“New pages” gives the whole book new pages and one code, on the cover. To print the same pages again, type that code here."
     ),
     timer = Timer(
       name = "Timer",
@@ -2112,7 +2136,7 @@ object Strings:
       showBook = "Show the sheets in the book",
       inBook = "in book",
       remove = "Remove",
-      bookEmpty = "This book has no sheets yet. Use “Add to workbook” under a page of the catalog.",
+      bookEmpty = "This book has no sheets yet. Open a page of the catalog and add it to the book.",
       sheetCount = counted("sheet", "sheets"),
       pageCount = counted("page", "pages"),
       homeDesc = "Every sheet you can print, on one page — let your child pick.",
@@ -2333,7 +2357,15 @@ object Strings:
       pages = "Strony",
       custom = "Własne",
       answers = "Rozwiązania",
-      enlarge = "Powiększ podgląd"
+      enlarge = "Powiększ podgląd",
+      code = "Kod",
+      codeEdit = "Wpisz kod z wydrukowanej strony, aby wydrukować te same strony",
+      codeInvalid = "Kod ma 4 litery lub cyfry, na przykład 7K2Q.",
+      pageOf = (i, n) => s"Strona $i z $n",
+      howToPlay = "Jak grać",
+      newPages = "Nowe strony",
+      bookCode = "Kod książki",
+      bookCodeHint = "„Nowe strony” daje całej książce nowe strony i jeden kod, na okładce. Aby wydrukować te same strony jeszcze raz, wpisz tu ten kod."
     ),
     timer = Timer(
       name = "Stoper",
@@ -3092,7 +3124,7 @@ object Strings:
       showBook = "Pokaż karty w książeczce",
       inBook = "w książeczce",
       remove = "Usuń",
-      bookEmpty = "Ta książeczka nie ma jeszcze kart. Użyj „Dodaj do książeczki” pod stroną z katalogu.",
+      bookEmpty = "Ta książeczka nie ma jeszcze kart. Otwórz stronę z katalogu i dotknij „Dodaj do książeczki”.",
       sheetCount = countedPl("karta", "karty", "kart"),
       pageCount = countedPl("strona", "strony", "stron"),
       homeDesc = "Wszystkie karty do druku na jednej stronie — niech dziecko wybierze.",
@@ -3313,7 +3345,15 @@ object Strings:
       pages = "Páginas",
       custom = "Personalizado",
       answers = "Soluciones",
-      enlarge = "Ampliar la vista previa"
+      enlarge = "Ampliar la vista previa",
+      code = "Código",
+      codeEdit = "Escribe el código de una página impresa para imprimir las mismas páginas",
+      codeInvalid = "Un código tiene 4 letras o cifras, por ejemplo 7K2Q.",
+      pageOf = (i, n) => s"Página $i de $n",
+      howToPlay = "Cómo se juega",
+      newPages = "Páginas nuevas",
+      bookCode = "Código del libro",
+      bookCodeHint = "“Páginas nuevas” da al libro entero páginas nuevas y un código, en la portada. Para imprimir las mismas páginas otra vez, escribe aquí ese código."
     ),
     timer = Timer(
       name = "Cronómetro",
@@ -4072,7 +4112,7 @@ object Strings:
       showBook = "Ver las hojas del cuadernillo",
       inBook = "en el cuadernillo",
       remove = "Quitar",
-      bookEmpty = "Este cuadernillo aún no tiene hojas. Usa «Añadir al cuadernillo» debajo de una página del catálogo.",
+      bookEmpty = "Este cuadernillo aún no tiene hojas. Abre una página del catálogo y toca «Añadir al cuadernillo».",
       sheetCount = counted("hoja", "hojas"),
       pageCount = counted("página", "páginas"),
       homeDesc = "Todas las hojas para imprimir en una página: deja que tu hijo elija.",
@@ -4293,7 +4333,15 @@ object Strings:
       pages = "Pages",
       custom = "Personnalisé",
       answers = "Solutions",
-      enlarge = "Agrandir l’aperçu"
+      enlarge = "Agrandir l’aperçu",
+      code = "Code",
+      codeEdit = "Tapez le code d’une page imprimée pour imprimer les mêmes pages",
+      codeInvalid = "Un code a 4 lettres ou chiffres, par exemple 7K2Q.",
+      pageOf = (i, n) => s"Page $i sur $n",
+      howToPlay = "Comment jouer",
+      newPages = "Nouvelles pages",
+      bookCode = "Code du livre",
+      bookCodeHint = "« Nouvelles pages » donne au livre entier de nouvelles pages et un code, sur la couverture. Pour imprimer les mêmes pages encore une fois, tapez ce code ici."
     ),
     timer = Timer(
       name = "Minuteur",
@@ -5052,7 +5100,7 @@ object Strings:
       showBook = "Voir les fiches du cahier",
       inBook = "dans le cahier",
       remove = "Retirer",
-      bookEmpty = "Ce cahier n'a pas encore de fiches. Utilisez « Ajouter au cahier » sous une page du catalogue.",
+      bookEmpty = "Ce cahier n'a pas encore de fiches. Ouvrez une page du catalogue et touchez « Ajouter au cahier ».",
       sheetCount = countedFr("fiche", "fiches"),
       pageCount = countedFr("page", "pages"),
       homeDesc = "Toutes les fiches à imprimer sur une page : laissez votre enfant choisir.",
@@ -5273,7 +5321,15 @@ object Strings:
       pages = "Seiten",
       custom = "Eigene",
       answers = "Lösungen",
-      enlarge = "Vorschau vergrößern"
+      enlarge = "Vorschau vergrößern",
+      code = "Code",
+      codeEdit = "Gib den Code einer gedruckten Seite ein, um dieselben Seiten noch einmal zu drucken",
+      codeInvalid = "Ein Code hat 4 Buchstaben oder Ziffern, zum Beispiel 7K2Q.",
+      pageOf = (i, n) => s"Seite $i von $n",
+      howToPlay = "So wird gespielt",
+      newPages = "Neue Seiten",
+      bookCode = "Buchcode",
+      bookCodeHint = "„Neue Seiten“ gibt dem ganzen Buch neue Seiten und einen Code, auf dem Umschlag. Um dieselben Seiten noch einmal zu drucken, gib den Code hier ein."
     ),
     timer = Timer(
       name = "Stoppuhr",
@@ -6032,7 +6088,7 @@ object Strings:
       showBook = "Blätter im Heft zeigen",
       inBook = "im Heft",
       remove = "Entfernen",
-      bookEmpty = "Dieses Heft hat noch keine Blätter. Tippe im Katalog unter einer Seite auf „Zum Rätselheft hinzufügen“.",
+      bookEmpty = "Dieses Heft hat noch keine Blätter. Öffne im Katalog eine Seite und tippe auf „Zum Rätselheft hinzufügen“.",
       sheetCount = counted("Blatt", "Blätter"),
       pageCount = counted("Seite", "Seiten"),
       homeDesc = "Alle Blätter zum Drucken auf einer Seite – lass dein Kind wählen.",

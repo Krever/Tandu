@@ -18,26 +18,26 @@ test("presets fill the form and the URL; a preset keeps the back side as it is",
   await expect(preview.locator(".ms-card")).toHaveCount(12)
 
   await page.getByTestId("mem-preset-medium").click()
-  await expect(page).toHaveURL(/\/activity\/memory\/print\/n12$/)
+  await expect(page).toHaveURL(/\/print\/memory\/n12_[0-9A-Z]{4}$/)
   await expect(preview.locator(".ms-card")).toHaveCount(24)
 
   await stepperPlus(page, "mem-pairs").click()
-  await expect(page).toHaveURL(/\/print\/n13$/)
+  await expect(page).toHaveURL(/\/print\/memory\/n13_[0-9A-Z]{4}$/)
   await expect(page.locator("[data-testid^=mem-preset-].is-active")).toHaveCount(0)
   await page.getByTestId("mem-back").click()
-  await expect(page).toHaveURL(/\/print\/n13\.back$/)
-  await expect(page.getByTestId("mem-page-label")).toHaveText("1 / 2")
+  await expect(page).toHaveURL(/\/print\/memory\/n13\.back_[0-9A-Z]{4}$/)
+  await expect(preview.locator(".sb-page")).toHaveCount(2)
 
   // The back side is a printer choice, not a level: a preset keeps it,
   // and the preset shows as active with the back side on.
   await page.getByTestId("mem-preset-hard").click()
-  await expect(page).toHaveURL(/\/print\/n24\.back$/)
+  await expect(page).toHaveURL(/\/print\/memory\/n24\.back_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("mem-back")).toHaveClass(/is-on/)
   await expect(page.getByTestId("mem-preset-hard")).toHaveClass(/is-active/)
   await expect(preview.locator(".ms-card")).toHaveCount(48)
   await expect(stepperPlus(page, "mem-pairs")).toBeDisabled()
   await page.getByTestId("mem-back").click()
-  await expect(page).toHaveURL(/\/print\/n24$/)
+  await expect(page).toHaveURL(/\/print\/memory\/n24_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("mem-preset-hard")).toHaveClass(/is-active/)
 })
 
@@ -46,11 +46,11 @@ test("the URL recipe is read back; page 2 is the back of page 1", async ({ page 
   await page.goto("/activity/memory/print/n8.back.p2")
   await expect(page.getByTestId("mem-pairs")).toContainText("8")
   await expect(page.getByTestId("mem-back")).toHaveClass(/is-on/)
-  await expect(page.getByTestId("mem-page-label")).toHaveText("1 / 4")
-  await expect(page.getByTestId("mem-preview").locator(".ms-page--front")).toHaveCount(1)
-  await page.getByTestId("mem-page-next").click()
-  await expect(page.getByTestId("mem-preview").locator(".ms-page--back")).toHaveCount(1)
-  await expect(page.getByTestId("mem-preview").locator(".printable__title")).toHaveText("Memory — card backs")
+  await expect(page.getByTestId("mem-preview").locator(".sb-page")).toHaveCount(4)
+  await expect(page.getByTestId("mem-page-0").locator(".ms-page--front")).toHaveCount(1)
+  const back = page.getByTestId("mem-page-1")
+  await expect(back.locator(".ms-page--back")).toHaveCount(1)
+  await expect(back.locator(".printable__title")).toHaveText("Memory — card backs")
 })
 
 for (const [token, pairs] of [["n6", 6], ["n12", 12], ["n24", 24]] as [string, number][]) {
@@ -88,7 +88,7 @@ for (const [token, pairs] of [["n6", 6], ["n12", 12], ["n24", 24]] as [string, n
 test("backs follow their fronts, line up mirrored, and use no solid fill", async ({ page }) => {
   await english(page)
   await page.goto("/activity/memory/print/n12.back.p3")
-  await expect(page.getByTestId("mem-page-label")).toHaveText("1 / 6")
+  await expect(page.getByTestId("mem-preview").locator(".sb-page")).toHaveCount(6)
   await startPrinting(page)
   const printed = page.locator(".print-only .printable")
   await expect(printed).toHaveCount(6)
@@ -161,7 +161,7 @@ test("New set changes the pictures, not the recipe", async ({ page }) => {
   const before = await emojis(preview)
   await page.getByTestId("mem-new").click()
   await expect.poll(() => emojis(preview)).not.toEqual(before)
-  await expect(page).toHaveURL(/\/print\/n12$/)
+  await expect(page).toHaveURL(/\/print\/memory\/n12_[0-9A-Z]{4}$/)
 })
 
 test("Memory is not in the workbook", async ({ page }) => {

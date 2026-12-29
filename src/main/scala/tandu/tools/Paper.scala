@@ -14,4 +14,4 @@ object Paper extends Tool:
   def description(s: Strings): String = s.workbook.paperDescription
 
   def render(): HtmlElement =
-    SheetBuilder.printPage(PaperSheet.sheetSpec, SheetBuilder.PrintRoute.Tool(id), div())
+    SheetBuilder.toPanel(SheetBuilder.PrintRoute.Tool(id))

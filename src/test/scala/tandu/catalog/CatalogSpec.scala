@@ -74,22 +74,22 @@ class CatalogSpec extends AnyFunSuite:
 
   test("Open and the workbook row of each kind") {
     val _ = assert(entry("memory").source.row.isEmpty && entry("categories").source.row.isEmpty)
-    val _ = assert(entry("tic-tac-toe").source.open.contains(tandu.Page.Activity("tic-tac-toe", List("print", "ttt.pp20.s10"))))
-    val _ = assert(entry("gomoku").source.open.contains(tandu.Page.Activity("tic-tac-toe", List("print", "gomoku.pp20.s10"))))
-    val _ = assert(entry("tic-tac-toe").source.row.contains(tandu.workbook.Workbook.Row("tic-tac-toe", 1, Some("ttt.pp20.s10"))))
-    val _ = assert(entry("gomoku").source.row.contains(tandu.workbook.Workbook.Row("tic-tac-toe", 1, Some("gomoku.pp20.s10"))))
-    val _ = assert(entry("battleships").source.open.contains(tandu.Page.Activity("battleships", List("print", "s10.n10"))))
-    val _ = assert(entry("battleships").source.row.contains(tandu.workbook.Workbook.Row("battleships", 1, Some("s10.n10"))))
-    val _ = assert(entry("categories").source.open.contains(tandu.Page.Activity("categories", List("print", "basic.r3"))))
-    val _ = assert(entry("math-pyramids").source.open.contains(tandu.Page.Activity("math-practice", List("print", "pyramids.n20"))))
-    val _ = assert(entry("paper-blank").source.open.contains(tandu.Page.Tool("paper", List("blank.m"))))
-    val _ = assert(entry("paper-lined").source.open.contains(tandu.Page.Tool("paper", List("lined.m"))))
-    val _ = assert(entry("paper-squared").source.open.contains(tandu.Page.Tool("paper", List("squared.s"))))
-    val _ = assert(entry("paper-handwriting").source.open.contains(tandu.Page.Tool("paper", List("hand.m"))))
-    val _ = assert(entry("paper-handwriting").source.row.contains(tandu.workbook.Workbook.Row("paper", 1, Some("hand.m"))))
+    val _ = assert(entry("tic-tac-toe").source.open.contains(tandu.Page.PrintSheet("tic-tac-toe", "ttt.pp20.s10")))
+    val _ = assert(entry("gomoku").source.open.contains(tandu.Page.PrintSheet("tic-tac-toe", "gomoku.pp20.s10")))
+    val _ = assert(entry("tic-tac-toe").source.row.map(_.copy(code = 0)).contains(tandu.workbook.Workbook.Row("tic-tac-toe", 1, Some("ttt.pp20.s10"), 0)))
+    val _ = assert(entry("gomoku").source.row.map(_.copy(code = 0)).contains(tandu.workbook.Workbook.Row("tic-tac-toe", 1, Some("gomoku.pp20.s10"), 0)))
+    val _ = assert(entry("battleships").source.open.contains(tandu.Page.PrintSheet("battleships", "s10.n10")))
+    val _ = assert(entry("battleships").source.row.map(_.copy(code = 0)).contains(tandu.workbook.Workbook.Row("battleships", 1, Some("s10.n10"), 0)))
+    val _ = assert(entry("categories").source.open.contains(tandu.Page.PrintSheet("categories", "basic.r3")))
+    val _ = assert(entry("math-pyramids").source.open.contains(tandu.Page.PrintSheet("math-practice", "pyramids.n20")))
+    val _ = assert(entry("paper-blank").source.open.contains(tandu.Page.PrintSheet("paper", "blank.m")))
+    val _ = assert(entry("paper-lined").source.open.contains(tandu.Page.PrintSheet("paper", "lined.m")))
+    val _ = assert(entry("paper-squared").source.open.contains(tandu.Page.PrintSheet("paper", "squared.s")))
+    val _ = assert(entry("paper-handwriting").source.open.contains(tandu.Page.PrintSheet("paper", "hand.m")))
+    val _ = assert(entry("paper-handwriting").source.row.map(_.copy(code = 0)).contains(tandu.workbook.Workbook.Row("paper", 1, Some("hand.m"), 0)))
     val _ = assert(entries.filter(_.groupId == "paper").map(_.key) ==
       Vector("paper-blank", "paper-lined", "paper-squared", "paper-handwriting"))
-    assert(entry("memory").source.open.contains(tandu.Page.Activity("memory", List("print", "n12"))))
+    assert(entry("memory").source.open.contains(tandu.Page.PrintSheet("memory", "n12")))
   }
 
   test("level tags come from the preset names") {

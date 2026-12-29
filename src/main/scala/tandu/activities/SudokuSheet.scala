@@ -157,7 +157,10 @@ object SudokuSheet:
     pagesOf = (c, n, seed, _) => sheetPages(c, n, seed),
     body = sheetBody,
     form = sheetForm,
-    newLabel = _.sudoku.newGame
+    newLabel = _.sudoku.newGame,
+    // Answers are not a level: a preset keeps them on or off, so
+    // Answers on does not make the level "Custom".
+    applyPreset = (cur, preset) => preset.copy(answers = cur.answers)
   )
 
   /** Shapes for paper: a child cannot draw an emoji into a cell. Ordered

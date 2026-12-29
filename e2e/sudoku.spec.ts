@@ -146,7 +146,7 @@ test.describe("print", () => {
     await page.getByTestId("sudoku-preset-hard").click()
     await expect(preview.locator(".sudoku-print-board")).toHaveCount(4)
     await expect(preview.locator(".sudoku-print-legend")).toHaveCount(0)
-    await expect(page).toHaveURL(/\/print\/g9\.digits\.hard\.pp4$/)
+    await expect(page).toHaveURL(/\/print\/sudoku\/g9\.digits\.hard\.pp4_[0-9A-Z]{4}$/)
     // The print copies are the preview (same seed).
     await startPrinting(page)
     expect(await cells(page.locator(".print-only .sudoku-print-board").first()))
@@ -194,29 +194,33 @@ test.describe("print", () => {
     await expect(page.getByTestId("sudoku-per-page-2")).toHaveClass(/is-active/)
     await expect(page.getByTestId("sudoku-answers")).toHaveAttribute("aria-pressed", "true")
     // Two puzzle pages and one answer page.
-    await expect(page.getByTestId("sudoku-page-label")).toHaveText("1 / 3")
+    await expect(page.getByTestId("sudoku-preview").locator(".sb-page")).toHaveCount(3)
+    await expect(page.getByTestId("sudoku-page-label-2")).toHaveText("Answers")
   })
 
   test("answers: off by default; on adds an answer page whose grids match the puzzles", async ({ page }) => {
     await page.goto("/activity/sudoku/print")
     const preview = page.getByTestId("sudoku-preview")
-    // One page: the pager is hidden.
-    await expect(page.getByTestId("sudoku-page-label")).toBeHidden()
+    const pages = preview.locator(".sb-page")
+    // One page.
+    await expect(pages).toHaveCount(1)
     await page.getByTestId("sudoku-answers").click()
-    await expect(page.getByTestId("sudoku-page-label")).toHaveText("1 / 2")
+    await expect(pages).toHaveCount(2)
     // The givens of puzzle 1 are in answer 1, at the same cells.
-    const givens = await cells(preview.locator(".sudoku-print-board").first())
-    await page.getByTestId("sudoku-page-next").click()
-    await expect(preview.locator(".sb-answer")).toHaveCount(6)
-    await expect(preview.locator(".sb-answer__label").first()).toHaveText("1·1")
-    const solved = await cells(preview.locator(".sb-answer").first())
+    const puzzles = page.getByTestId("sudoku-page-0")
+    const answers = page.getByTestId("sudoku-page-1")
+    const givens = await cells(puzzles.locator(".sudoku-print-board").first())
+    await expect(answers.locator(".sb-answer")).toHaveCount(6)
+    await expect(answers.locator(".sb-answer__label").first()).toHaveText("1·1")
+    const solved = await cells(answers.locator(".sb-answer").first())
     expect(solved).toHaveLength(16)
     givens.forEach((g, i) => { if (g.trim()) expect(solved[i]).toBe(g) })
     expect(solved.every(t => t.trim() !== "")).toBe(true)
-    // On the answer page, answers off: a puzzle page shows.
+    // Answers off: only the puzzle page is left.
     await page.getByTestId("sudoku-answers").click()
+    await expect(pages).toHaveCount(1)
+    await expect(preview.locator(".sb-answer")).toHaveCount(0)
     await expect(preview.locator(".sudoku-print-board--4")).toHaveCount(6)
-    await expect(page.getByTestId("sudoku-page-label")).toBeHidden()
   })
 
   test("pages: 3 pages with answers print 3 puzzle pages and 1 answer page", async ({ page }) => {
@@ -224,7 +228,7 @@ test.describe("print", () => {
     await page.getByTestId("sudoku-answers").click()
     await stepperPlus(page, "sudoku-pages").click()
     await stepperPlus(page, "sudoku-pages").click()
-    await expect(page.getByTestId("sudoku-page-label")).toHaveText("1 / 4")
+    await expect(page.getByTestId("sudoku-preview").locator(".sb-page")).toHaveCount(4)
     await startPrinting(page)
     await expect(page.locator(".print-only .sudoku-print-sheet")).toHaveCount(3)
     await expect(page.locator(".print-only .sb-answer")).toHaveCount(18)

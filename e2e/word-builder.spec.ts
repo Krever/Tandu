@@ -16,12 +16,12 @@ test("presets fill the form and the URL; mix is disabled with one type", async (
   await expect(page.getByTestId("wb-mix")).toHaveAttribute("aria-pressed", "false")
 
   await page.getByTestId("wb-preset-medium").click()
-  await expect(page).toHaveURL(/\/print\/spell-missing-match-secret-cross\.medium\.mix$/)
+  await expect(page).toHaveURL(/\/print\/word-builder\/spell-missing-match-secret-cross\.medium\.mix_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("wb-mix")).toHaveAttribute("aria-pressed", "true")
   await expect(page.getByTestId("wb-preview").locator(".wbs-part").first()).toBeVisible()
 
   await page.getByTestId("wb-preset-hard").click()
-  await expect(page).toHaveURL(/\/print\/spell-missing-secret-cross\.long$/)
+  await expect(page).toHaveURL(/\/print\/word-builder\/spell-missing-secret-cross\.long_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("wb-type-read")).not.toHaveClass(/is-active/)
 
   await page.goto("/activity/word-builder/print/read.short")
@@ -68,13 +68,12 @@ test("the URL recipe is read back", async ({ page }) => {
   await expect(page.getByTestId("wb-caps")).toHaveAttribute("aria-pressed", "true")
   await expect(page.getByTestId("wb-mix")).toHaveAttribute("aria-pressed", "false")
   await expect(page.getByTestId("wb-answers")).toHaveAttribute("aria-pressed", "true")
-  await expect(page.getByTestId("wb-page-label")).toHaveText("1 / 3")
+  await expect(page.getByTestId("wb-preview").locator(".sb-page")).toHaveCount(3)
 })
 
 test("answers: the solved Spell it boxes hold one letter each", async ({ page }) => {
   await page.goto("/activity/word-builder/print/spell.short.ans")
-  await page.getByTestId("wb-page-next").click()
-  const answers = page.getByTestId("wb-preview").locator(".sb-answer")
+  const answers = page.getByTestId("wb-page-1").locator(".sb-answer")
   await expect(answers).toHaveCount(1)
   await expect(answers.first().locator(".sb-answer__label")).toHaveText("1")
   const boxes = await answers.first().locator(".wbs-box").allTextContents()
@@ -84,7 +83,7 @@ test("answers: the solved Spell it boxes hold one letter each", async ({ page })
 
 test("a full answer page (4 answers) fits on one A4 sheet", async ({ page }) => {
   await page.goto("/activity/word-builder/print/spell-missing-match-secret-cross.medium.mix.ans.p4")
-  await expect(page.getByTestId("wb-page-label")).toHaveText("1 / 5")
+  await expect(page.getByTestId("wb-preview").locator(".sb-page")).toHaveCount(5)
   await startPrinting(page)
   await printA4(page)
   const answerPage = page.locator(".print-only .printable").last()

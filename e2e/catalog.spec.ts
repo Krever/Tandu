@@ -2,9 +2,9 @@ import { test, expect } from "@playwright/test"
 import { guardConsole, printA4, startPrinting, stepperMinus, stepperPlus } from "./helpers"
 
 // The print catalog: every kind of printable page as a numbered example.
-// A tap on an example opens its print page; a small button under it opens
-// the add window for the current book (the book bar at the bottom); the
-// catalog prints 3 × 3 per A4 page.
+// A tap on an example opens its sheet panel (Print and Add to book, for
+// the current book in the book bar at the bottom); the catalog prints
+// 3 × 3 per A4 page. sheet-panel.spec.ts tests the panel itself.
 
 guardConsole(test, expect)
 
@@ -157,7 +157,7 @@ test("three filter chips: To play with shows the 5 games with their own numbers"
   expect(await shownNumbers(page)).toEqual(range(MEMORY, N))
   await expect(head).toBeHidden()
   // The cards keep their Open links.
-  await expect(page.getByTestId(`cat-open-${MEMORY}`)).toHaveAttribute("href", "/activity/memory/print/n12")
+  await expect(page.getByTestId(`cat-open-${MEMORY}`)).toHaveAttribute("href", "/print/memory/n12")
 
   await page.getByTestId("cat-filter-worksheets").click()
   await expect(shownCards(page)).toHaveCount(PAPER)
@@ -190,72 +190,74 @@ test("an unknown stored filter opens All", async ({ page }) => {
 
 const books = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("tandu.workbook.books") ?? "[]"))
 
-test("a tap on a card opens its print page with the recipe", async ({ page }) => {
+test("a tap on a card opens its sheet panel with the recipe", async ({ page }) => {
   await english(page)
   await page.goto("/print")
   await card(page, 21).locator(".cat-thumb").click()
-  await expect(page).toHaveURL(/\/activity\/math-practice\/print\/pyramids\.n20$/)
+  await expect(page).toHaveURL(/\/print\/math-practice\/pyramids\.n20_[0-9A-Z]{4}$/)
+  await expect(page.getByTestId("cat-sheet")).toBeVisible()
   await expect(page.locator(".sb-zoom")).toHaveCount(0)
 })
 
-test("each card is a link to its print page, with an Open sign", async ({ page }) => {
+test("each card is a link to its sheet panel, with an Open sign", async ({ page }) => {
   await english(page)
   await page.goto("/print")
-  await expect(page.getByTestId("cat-open-21")).toHaveAttribute("href", "/activity/math-practice/print/pyramids.n20")
+  await expect(page.getByTestId("cat-open-21")).toHaveAttribute("href", "/print/math-practice/pyramids.n20")
   await expect(page.getByTestId("cat-open-21")).toContainText("Open")
-  await expect(page.getByTestId(`cat-open-${MEMORY}`)).toHaveAttribute("href", "/activity/memory/print/n12")
-  await expect(page.getByTestId(`cat-open-${PAPER}`)).toHaveAttribute("href", "/tool/paper/hand.m")
+  await expect(page.getByTestId(`cat-open-${MEMORY}`)).toHaveAttribute("href", "/print/memory/n12")
+  await expect(page.getByTestId(`cat-open-${PAPER}`)).toHaveAttribute("href", "/print/paper/hand.m")
   await expect(card(page, 21).locator(".cat-thumb")).toHaveCSS("cursor", "pointer")
   // The keyboard: Enter on the focused link opens the page.
   await page.getByTestId("cat-open-21").focus()
   await page.keyboard.press("Enter")
-  await expect(page).toHaveURL(/\/activity\/math-practice\/print\/pyramids\.n20$/)
+  await expect(page).toHaveURL(/\/print\/math-practice\/pyramids\.n20_[0-9A-Z]{4}$/)
 })
 
-test("Tic-tac-toe and Gomoku open the print page with their token and add to a workbook", async ({ page }) => {
+test("Tic-tac-toe and Gomoku open the panel with their token and add to a workbook", async ({ page }) => {
   await english(page)
   await page.goto("/print")
-  await expect(page.getByTestId(`cat-open-${TTT}`)).toHaveAttribute("href", "/activity/tic-tac-toe/print/ttt.pp20.s10")
-  await expect(page.getByTestId(`cat-open-${TTT + 1}`)).toHaveAttribute("href", "/activity/tic-tac-toe/print/gomoku.pp20.s10")
-  await expect(page.getByTestId(`cat-add-${TTT}`)).toBeVisible()
-  await expect(page.getByTestId(`cat-add-${TTT + 1}`)).toBeVisible()
+  await expect(page.getByTestId(`cat-open-${TTT}`)).toHaveAttribute("href", "/print/tic-tac-toe/ttt.pp20.s10")
+  await expect(page.getByTestId(`cat-open-${TTT + 1}`)).toHaveAttribute("href", "/print/tic-tac-toe/gomoku.pp20.s10")
   // Thumbnails are drawn when they come near the screen.
   await card(page, TTT + 1).scrollIntoViewIfNeeded()
   await expect(card(page, TTT).locator(".tts-board")).toHaveCount(20)
   await expect(card(page, TTT + 1).locator(".tts-board")).toHaveCount(2)
-  // Memory has a print page but no workbook row.
-  await expect(page.getByTestId(`cat-open-${MEMORY}`)).toBeVisible()
-  await expect(page.getByTestId(`cat-add-${MEMORY}`)).toHaveCount(0)
-  // A tap opens the Gomoku page with its recipe.
+  // A tap opens the Gomoku panel with its recipe, and Add to book.
   await page.getByTestId(`cat-open-${TTT + 1}`).click()
-  await expect(page).toHaveURL(/\/activity\/tic-tac-toe\/print\/gomoku\.pp20\.s10$/)
+  await expect(page).toHaveURL(/\/print\/tic-tac-toe\/gomoku\.pp20\.s10_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("ttt-game-gomoku")).toHaveClass(/is-active/)
   await expect(page.getByTestId("ttt-preview").locator(".tts-board")).toHaveCount(2)
+  await expect(page.getByTestId("cat-add-go")).toBeVisible()
+  // Memory has a panel but no workbook row: no Add to book.
+  await page.goto("/print")
+  await page.getByTestId(`cat-open-${MEMORY}`).click()
+  await expect(page.getByTestId("mem-print")).toBeVisible()
+  await expect(page.getByTestId("cat-add-go")).toHaveCount(0)
 })
 
-test("Battleships opens the print page with its token and adds to a workbook", async ({ page }) => {
+test("Battleships opens the panel with its token and adds to a workbook", async ({ page }) => {
   await english(page)
   await page.goto("/print")
-  await expect(page.getByTestId(`cat-open-${BATTLESHIPS}`)).toHaveAttribute("href", "/activity/battleships/print/s10.n10")
-  await expect(page.getByTestId(`cat-add-${BATTLESHIPS}`)).toBeVisible()
+  await expect(page.getByTestId(`cat-open-${BATTLESHIPS}`)).toHaveAttribute("href", "/print/battleships/s10.n10")
   // Thumbnails are drawn when they come near the screen.
   await card(page, BATTLESHIPS).scrollIntoViewIfNeeded()
   await expect(card(page, BATTLESHIPS).locator(".bss-page")).toHaveCount(1)
   await page.getByTestId(`cat-open-${BATTLESHIPS}`).click()
-  await expect(page).toHaveURL(/\/activity\/battleships\/print\/s10\.n10$/)
+  await expect(page).toHaveURL(/\/print\/battleships\/s10\.n10_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("bs-board-10")).toHaveClass(/is-active/)
+  await expect(page.getByTestId("cat-add-go")).toBeVisible()
 })
 
-test("Categories opens the print page with its token and has no workbook button", async ({ page }) => {
+test("Categories opens the panel with its token and has no workbook button", async ({ page }) => {
   await english(page)
   await page.goto("/print")
-  await expect(page.getByTestId(`cat-open-${CATEGORIES}`)).toHaveAttribute("href", "/activity/categories/print/basic.r3")
-  await expect(page.getByTestId(`cat-add-${CATEGORIES}`)).toHaveCount(0)
+  await expect(page.getByTestId(`cat-open-${CATEGORIES}`)).toHaveAttribute("href", "/print/categories/basic.r3")
   await card(page, CATEGORIES).scrollIntoViewIfNeeded()
   await expect(card(page, CATEGORIES).locator(".cgs-row--total")).toHaveCount(1)
   await page.getByTestId(`cat-open-${CATEGORIES}`).click()
-  await expect(page).toHaveURL(/\/activity\/categories\/print\/basic\.r3$/)
+  await expect(page).toHaveURL(/\/print\/categories\/basic\.r3_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("cg-set-basic")).toHaveClass(/is-active/)
+  await expect(page.getByTestId("cat-add-go")).toHaveCount(0)
 })
 
 // ---------- the book cart ----------
@@ -275,20 +277,22 @@ const seed = (page, saved: any[], current?: string) =>
   }, [saved, current] as const)
 const book = (id: string, name: string, rows: any[] = []) => ({ id, cover: true, name, emoji: "🦊", rows })
 const currentBook = (page) => page.evaluate(() => localStorage.getItem("tandu.catalogBook"))
-const addWindow = (page) => page.getByTestId("cat-add-window")
+const addWindow = (page) => page.getByTestId("cat-sheet")
+/** The page stepper of the Sudoku panel (card 8). */
+const PAGES = "sudoku-pages"
+/** The rows of a saved book without their print codes. */
+const noCodes = (rows: any[]) => rows.map(({ k, ...r }) => r)
 /** The text of a card badge that shows (screen readers get another text). */
 const badge = (page, n: number) => page.getByTestId(`cat-badge-${n}`).locator("[aria-hidden=true]")
 
-test("the add window shows the card's settings in the form and the preview; a changed setting and page count go into the book", async ({ page }) => {
+test("the panel shows the card's settings in the form and the preview; a changed setting and page count go into the book", async ({ page }) => {
   await english(page)
   await seed(page, [book("b1", "Ola", [MAZE_ROW])], "b1")
   await page.goto("/print")
   await expect(page.getByTestId("cat-bar-name")).toHaveText("Ola")
   await expect(page.getByTestId("cat-bar-count")).toHaveText("1 sheet · 1 page")
   await expect(page.getByTestId("cat-bar-count")).not.toHaveClass(/is-bumped/)
-  await page.getByTestId("cat-add-8").click()
-  // The Add button does not open the print page.
-  await expect(page).toHaveURL(/\/print$/)
+  await page.getByTestId("cat-open-8").click()
   const win = addWindow(page)
   await expect(win).toHaveAttribute("role", "dialog")
   await expect(win).toHaveAttribute("aria-modal", "true")
@@ -299,20 +303,20 @@ test("the add window shows the card's settings in the form and the preview; a ch
   await expect(win.getByTestId("sudoku-size-4")).toHaveClass(/is-active/)
   await expect(win.getByTestId("sudoku-preview").locator(".sudoku-print-board--4")).toHaveCount(6)
   await expect(win.getByTestId("cat-add-go")).toHaveText("Add to “Ola”")
-  await expect(win.getByTestId("cat-add-pages")).toContainText("1")
-  await expect(stepperMinus(page, "cat-add-pages")).toBeDisabled()
+  await expect(win.getByTestId(PAGES)).toContainText("1")
+  await expect(stepperMinus(page, PAGES)).toBeDisabled()
   // A change of the settings and of the pages.
   await win.getByTestId("sudoku-size-9").click()
   await expect(win.getByTestId("sudoku-preview").locator(".sudoku-print-board--4")).toHaveCount(0)
-  await stepperPlus(page, "cat-add-pages").click()
-  await stepperPlus(page, "cat-add-pages").click()
-  await expect(win.getByTestId("cat-add-pages")).toContainText("3")
+  await stepperPlus(page, PAGES).click()
+  await stepperPlus(page, PAGES).click()
+  await expect(win.getByTestId(PAGES)).toContainText("3")
   await win.getByTestId("cat-add-go").click()
   await expect(addWindow(page)).toHaveCount(0)
   const saved = await books(page)
   expect(saved).toHaveLength(1)
   expect(saved[0].rows).toHaveLength(2)
-  expect(saved[0].rows[0]).toEqual(MAZE_ROW)
+  expect(noCodes(saved[0].rows)[0]).toEqual(MAZE_ROW)
   expect(saved[0].rows[1].s).toBe("sudoku")
   expect(saved[0].rows[1].c).toBe(3)
   expect(saved[0].rows[1].p).toMatch(/^g9\./)
@@ -321,8 +325,8 @@ test("the add window shows the card's settings in the form and the preview; a ch
   await expect(page.getByTestId("cat-bar-count")).toHaveClass(/is-bumped/)
   // A row with changed settings does not count for the card.
   await expect(page.getByTestId("cat-badge-8")).toHaveCount(0)
-  // The focus is back on the card's Add button.
-  await expect(page.getByTestId("cat-add-8")).toBeFocused()
+  // The focus is back on the card.
+  await expect(page.getByTestId("cat-open-8")).toBeFocused()
 })
 
 test("the first add makes a new book that becomes the current book; it is kept after a reload; card badges", async ({ page }) => {
@@ -331,8 +335,8 @@ test("the first add makes a new book that becomes the current book; it is kept a
   await expect(page.getByTestId("cat-bar-name")).toHaveText("No book yet")
   await expect(page.getByTestId("cat-bar-open")).toHaveCount(0)
   await expect(page.getByTestId("cat-badge-21")).toHaveCount(0)
-  // The keyboard reaches the Add button.
-  await page.getByTestId("cat-add-21").focus()
+  // The keyboard opens the panel.
+  await page.getByTestId("cat-open-21").focus()
   await page.keyboard.press("Enter")
   await expect(addWindow(page)).toContainText("Number pyramids")
   await expect(page.getByTestId("cat-add-go")).toHaveText("Add to a new book")
@@ -340,13 +344,13 @@ test("the first add makes a new book that becomes the current book; it is kept a
   await expect(addWindow(page)).toHaveCount(0)
   let saved = await books(page)
   expect(saved).toHaveLength(1)
-  expect(saved[0].rows).toEqual([{ s: "math", c: 1, p: "pyramids.n20" }])
+  expect(noCodes(saved[0].rows)).toEqual([{ s: "math", c: 1, p: "pyramids.n20" }])
   expect(await currentBook(page)).toBe(saved[0].id)
   await expect(page.getByTestId("cat-bar-name")).toHaveText("Untitled")
   await expect(page.getByTestId("cat-bar-count")).toHaveText("1 sheet · 1 page")
   await expect(badge(page, 21)).toHaveText("✓ in book")
   // The second add goes to the same book.
-  await page.getByTestId("cat-add-21").click()
+  await page.getByTestId("cat-open-21").click()
   await expect(page.getByTestId("cat-add-go")).toHaveText("Add to “Untitled”")
   await page.getByTestId("cat-add-go").click()
   await expect(badge(page, 21)).toHaveText("✓ ×2")
@@ -371,18 +375,18 @@ test("a deleted current book gives no book; the next add makes a new book", asyn
   await page.goto("/print")
   await expect(page.getByTestId("cat-bar-name")).toHaveText("No book yet")
   await expect(page.getByTestId("cat-badge-8")).toHaveCount(0)
-  await page.getByTestId("cat-add-8").click()
+  await page.getByTestId("cat-open-8").click()
   await expect(page.getByTestId("cat-add-go")).toHaveText("Add to a new book")
   await page.getByTestId("cat-add-go").click()
   const saved = await books(page)
   expect(saved.map((b) => b.id)[0]).toBe("b1")
   expect(saved).toHaveLength(2)
-  expect(saved[1].rows).toEqual([SUDOKU_ROW])
+  expect(noCodes(saved[1].rows)).toEqual([SUDOKU_ROW])
   expect(await currentBook(page)).toBe(saved[1].id)
   await expect(badge(page, 8)).toHaveText("✓ in book")
 })
 
-test("change book: from the bar, and from the add window to a new book", async ({ page }) => {
+test("change book: from the bar, and from the panel to a new book", async ({ page }) => {
   await english(page)
   await seed(page, [book("b1", "Ola", [SUDOKU_ROW]), book("b2", "Tom")], "b1")
   await page.goto("/print")
@@ -399,46 +403,46 @@ test("change book: from the bar, and from the add window to a new book", async (
   expect(await currentBook(page)).toBe("b2")
   // Tom's book has no Sudoku.
   await expect(page.getByTestId("cat-badge-8")).toHaveCount(0)
-  // In the add window: the choice opens over the window, which stays.
-  await page.getByTestId("cat-add-8").click()
-  await stepperPlus(page, "cat-add-pages").click()
+  // In the panel: the choice opens over the panel, which stays.
+  await page.getByTestId("cat-open-8").click()
+  await stepperPlus(page, PAGES).click()
   await page.getByTestId("cat-add-change").click()
   await expect(chooser).toBeVisible()
   await page.getByTestId("cat-new-book").click()
   await expect(chooser).toHaveCount(0)
   await expect(addWindow(page)).toBeVisible()
-  await expect(page.getByTestId("cat-add-pages")).toContainText("2")
+  await expect(page.getByTestId(PAGES)).toContainText("2")
   await expect(page.getByTestId("cat-add-go")).toHaveText("Add to “Untitled”")
   await page.getByTestId("cat-add-go").click()
   const saved = await books(page)
   expect(saved).toHaveLength(3)
-  expect(saved[2].rows).toEqual([{ ...SUDOKU_ROW, c: 2 }])
+  expect(noCodes(saved[2].rows)).toEqual([{ ...SUDOKU_ROW, c: 2 }])
   expect(saved[1].rows).toEqual([])
   expect(await currentBook(page)).toBe(saved[2].id)
   await expect(page.getByTestId("cat-bar-name")).toHaveText("Untitled")
 })
 
-test("Esc, the close button and a tap outside close the add window without a change", async ({ page }) => {
+test("Esc, the close button and a tap outside close the panel without a change", async ({ page }) => {
   await english(page)
   await seed(page, [book("b1", "Ola", [MAZE_ROW])], "b1")
   await page.goto("/print")
   const before = await books(page)
-  await page.getByTestId("cat-add-8").click()
-  await stepperPlus(page, "cat-add-pages").click()
+  await page.getByTestId("cat-open-8").click()
+  await stepperPlus(page, PAGES).click()
   await page.keyboard.press("Escape")
   await expect(addWindow(page)).toHaveCount(0)
-  await expect(page.getByTestId("cat-add-8")).toBeFocused()
-  await page.getByTestId("cat-add-8").click()
-  // A new window starts again from the card: one page.
-  await expect(page.getByTestId("cat-add-pages")).toContainText("1")
-  await page.getByTestId("cat-add-window-close").click()
+  await expect(page.getByTestId("cat-open-8")).toBeFocused()
+  await page.getByTestId("cat-open-8").click()
+  // A new panel starts again from the card: one page.
+  await expect(page.getByTestId(PAGES)).toContainText("1")
+  await page.getByTestId("cat-sheet-close").click()
   await expect(addWindow(page)).toHaveCount(0)
-  await page.getByTestId("cat-add-8").click()
+  await page.getByTestId("cat-open-8").click()
   await page.mouse.click(5, 5)
   await expect(addWindow(page)).toHaveCount(0)
   // Esc on the enlarged preview closes only the page.
-  await page.getByTestId("cat-add-8").click()
-  await addWindow(page).getByTestId("sudoku-preview").click()
+  await page.getByTestId("cat-open-8").click()
+  await addWindow(page).getByTestId("sudoku-preview").locator(".sb-preview").first().click()
   await expect(page.locator(".sb-zoom")).toHaveCount(1)
   await page.keyboard.press("Escape")
   await expect(page.locator(".sb-zoom")).toHaveCount(0)
@@ -479,7 +483,7 @@ test("the list shows the rows with summaries; the page stepper and remove change
   await expect(page.getByTestId("cat-list-row-0")).toContainText("Maze")
   await expect(page.getByTestId("cat-list-total")).toHaveText("2 pages")
   await expect(page.getByTestId("cat-badge-8")).toHaveCount(0)
-  expect((await books(page))[0].rows).toEqual([{ ...MAZE_ROW, c: 2 }])
+  expect(noCodes((await books(page))[0].rows)).toEqual([{ ...MAZE_ROW, c: 2 }])
   await page.getByTestId("cat-list-open").click()
   await expect(page).toHaveURL(/\/workbook\/b1$/)
   await expect(page.locator(".cat-dlg")).toHaveCount(0)
@@ -575,10 +579,10 @@ test("rename: a named book's list has its name in the field, without the focus; 
   await expect(page.locator(".wbk-name-input")).toHaveValue("Ola's trip")
 })
 
-test("rename: with no book, the add window asks for the name of the new book", async ({ page }) => {
+test("rename: with no book, the panel asks for the name of the new book", async ({ page }) => {
   await english(page)
   await page.goto("/print")
-  await page.getByTestId("cat-add-8").click()
+  await page.getByTestId("cat-open-8").click()
   const name = page.getByTestId("cat-add-name")
   await expect(name).toBeVisible()
   // The settings form keeps the focus: the name is not required.
@@ -590,20 +594,20 @@ test("rename: with no book, the add window asks for the name of the new book", a
   const saved = await books(page)
   expect(saved).toHaveLength(1)
   expect(saved[0].name).toBe("Tom")
-  expect(saved[0].rows).toEqual([SUDOKU_ROW])
+  expect(noCodes(saved[0].rows)).toEqual([SUDOKU_ROW])
   await expect(page.getByTestId("cat-bar-name")).toHaveText("Tom")
-  // The book has a name now: the next add window has no name field.
-  await page.getByTestId("cat-add-8").click()
+  // The book has a name now: the next panel has no name field.
+  await page.getByTestId("cat-open-8").click()
   await expect(page.getByTestId("cat-add-go")).toHaveText("Add to “Tom”")
   await expect(page.getByTestId("cat-add-name")).toHaveCount(0)
 })
 
-test("rename: an untitled current book gets its name in the add window; the field stays while you type", async ({ page }) => {
+test("rename: an untitled current book gets its name in the panel; the field stays while you type", async ({ page }) => {
   await english(page)
   await seed(page, [book("b1", "", [MAZE_ROW])], "b1")
   await page.goto("/print")
   await expect(page.getByTestId("cat-bar-name")).toHaveText("Untitled")
-  await page.getByTestId("cat-add-8").click()
+  await page.getByTestId("cat-open-8").click()
   const name = page.getByTestId("cat-add-name")
   await expect(page.getByTestId("cat-add-go")).toHaveText("Add to “Untitled”")
   await name.pressSequentially("Ada")
@@ -615,19 +619,28 @@ test("rename: an untitled current book gets its name in the add window; the fiel
   await page.keyboard.press("Escape")
   const saved = await books(page)
   expect(saved[0].name).toBe("Ada")
-  expect(saved[0].rows).toEqual([MAZE_ROW])
+  expect(noCodes(saved[0].rows)).toEqual([MAZE_ROW])
 })
 
-test("nothing of the cart prints: no bar, no window, no badge on the printed catalog", async ({ page }) => {
+test("nothing of the cart prints: no bar, no badge on the printed catalog; with a panel, only its sheet prints", async ({ page }) => {
   await english(page)
   await seed(page, [book("b1", "Ola", [SUDOKU_ROW])], "b1")
   await page.goto("/print")
   await expect(page.getByTestId("cat-badge-8")).toBeVisible()
-  await page.getByTestId("cat-add-8").click()
+  await page.getByTestId("cat-open-8").click()
   await startPrinting(page)
   await page.emulateMedia({ media: "print" })
   await expect(page.getByTestId("cat-bar")).toBeHidden()
   await expect(addWindow(page)).toBeHidden()
+  await expect(page.locator(".print-only .sudoku-print-sheet")).toHaveCount(1)
+  await expect(page.locator(".cat-print-page")).toHaveCount(0)
+  // Without a panel, the catalog prints.
+  await page.emulateMedia({ media: "screen" })
+  await page.keyboard.press("Escape")
+  await expect(addWindow(page)).toHaveCount(0)
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")))
+  await startPrinting(page)
+  await page.emulateMedia({ media: "print" })
   await expect(page.locator(".cat-print-page").first()).toBeVisible()
   await expect(page.locator(".print-only .cat-badge, .print-only .cat-add, .print-only .cat-bar")).toHaveCount(0)
 })
@@ -801,7 +814,7 @@ test("Dot-to-Dot has numbers and a scene", async ({ page }) => {
   await expect(card(page, 4).locator(".dts-scene")).toHaveCount(1, { timeout: 60_000 })
   await expect(card(page, 4).locator(".dts-num").first()).toHaveText("1")
   await card(page, 4).locator(".cat-thumb").click()
-  await expect(page).toHaveURL(/\/activity\/dot-to-dot\/print\/d45\.scene$/)
+  await expect(page).toHaveURL(/\/print\/dot-to-dot\/d45\.scene_[0-9A-Z]{4}$/)
 })
 
 test("the number circle does not cover the page, on the screen and on paper", async ({ page }) => {
@@ -904,5 +917,6 @@ test("the Paper tool and the workbook still print paper at full size", async ({ 
   ])))
   await page.goto("/workbook/p1")
   await page.locator(".wbk-print-btn").dispatchEvent("click")
+  await page.getByTestId("wbk-print-go").dispatchEvent("click")
   await expect.poll(() => page.evaluate(() => (window as any).__paper)).toEqual([{ kind: "wbk-paper wbk-paper--lined", w: 190, h: 235, step: 10 }])
 })

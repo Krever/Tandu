@@ -9,15 +9,17 @@ import tandu.ui.Components.s
 
 import scala.util.Random
 
-/** The sheet builder of a print page: presets, a form that edits one
-  * recipe value, a live preview, a page count and the Print button. The
-  * preview and the printed pages come from the same recipe and the same
-  * seed. Therefore the print is exactly what the preview shows.
+/** The sheet builder: presets, a form that edits one recipe value, all
+  * the pages that will print, the page count, the print code and Print.
+  * The preview and the printed pages come from the same recipe and the
+  * same code (the seed). Therefore the print is exactly what the preview
+  * shows, and the same code gives the same pages again.
   *
   * An activity supplies a [[Spec]]: its recipe type `C`, the page model `P`,
   * the codec of the recipe, the page generator, the sheet body and the form
-  * rows. The same spec also makes the editor of a workbook row
-  * ([[embedded]]) and the pages of that row ([[workbookPages]]). */
+  * rows. The same spec makes the sheet panel of the catalog ([[panel]]),
+  * the editor of a workbook row ([[embedded]]) and the pages of that row
+  * ([[workbookPages]]). */
 object SheetBuilder:
 
   val MaxPages = 10
@@ -34,8 +36,8 @@ object SheetBuilder:
     *     language ignores it), then optional
     *     extra pages that depend on the recipe (for example answer pages).
     *     Page k must not change when pages are added after it. The preview
-    *     reads only the page it shows, so [[lazyPages]] can make pages
-    *     when they are read.
+    *     makes one page in each animation frame, so [[lazyPages]] can make
+    *     pages when they are read.
     *   - `body`: one page body, without the printable frame.
     *   - `form`: the form rows; they read and write only the given Var.
     *   - `newLabel`: the label of the button that makes new pages.
@@ -72,9 +74,6 @@ object SheetBuilder:
   ):
     /** The title of page `p`. */
     def pageTitleOf(c: C, p: P): Strings => String = pageTitle.fold(title(c))(_(c, p))
-
-    private[SheetBuilder] def page(c: C, p: P): HtmlElement =
-      Printable.render(title = pageTitleOf(c, p), body = body(c, p))
 
     private[SheetBuilder] def testId(name: String): String = s"$testIdPrefix-$name"
 
@@ -196,9 +195,12 @@ object SheetBuilder:
       )
     )
 
-  /** Where a print page is in the app, and the URL segment that keeps its
-    * recipe token: `/activity/<id>/print/<token>` for the print mode of an
-    * activity, `/tool/<id>/<token>` for a tool (for example Paper). */
+  // ---------- the address of a sheet ----------
+
+  /** The id of the panel of a sheet: an activity id, or a tool id (Paper).
+    * Before the panel, these were the print page of an activity
+    * (`/activity/<id>/print/<token>`) and of a tool (`/tool/<id>/<token>`);
+    * those addresses now open the panel. */
   enum PrintRoute:
     case Activity(activityId: String)
     case Tool(toolId: String)
@@ -208,33 +210,119 @@ object SheetBuilder:
       case Activity(a) => a
       case Tool(t)     => t
 
-    /** The token in `page` when `page` is this print page with a token. */
-    def tokenOf(page: Page): Option[String] = (this, page) match
-      case (Activity(a), Page.Activity(b, "print" :: token :: _)) if a == b => Some(token)
-      case (Tool(a), Page.Tool(b, token :: _)) if a == b                  => Some(token)
-      case _                                                              => None
+    /** The panel of this sheet with the URL segment `segment` (see
+      * [[encodeSegment]]); an empty segment gives the default sheet. */
+    def pageOf(segment: String): Page = Page.PrintSheet(id, segment)
 
-    /** This print page with `token`. */
-    def pageOf(token: String): Page = this match
-      case Activity(a) => Page.Activity(a, List("print", token))
-      case Tool(t)     => Page.Tool(t, List(token))
+  /** The URL segment of a sheet: the recipe token, the page count (`.p3`,
+    * see [[encodePages]]) and the print code (`_7K2Q`). No recipe token
+    * has '_' (the typed text of Letter Tracing escapes it). */
+  def encodeSegment(token: String, pages: Int, code: Int): String =
+    s"$token${encodePages(pages)}$CodeMark${PrintCode.show(code)}"
 
-  /** The print mode of an activity. `intro` comes first (the rules card).
-    * The recipe and the page count are kept in the URL segment after
-    * "print". */
-  def printPage[C, P](spec: Spec[C, P], activityId: String, intro: HtmlElement): HtmlElement =
-    printPage(spec, PrintRoute.Activity(activityId), intro)
+  private val CodeMark = '_'
 
-  /** The print page at `route`. `intro` comes first (the rules card). The
-    * recipe and the page count are kept in the URL segment of the route. */
-  def printPage[C, P](spec: Spec[C, P], route: PrintRoute, intro: HtmlElement): HtmlElement =
-    val urlToken = route.tokenOf(Routing.router.currentPageSignal.now())
-    val config = Var(urlToken.fold(spec.presets.head.config)(spec.decode))
-    val pages = Var(urlToken.fold(1)(decodePages))
-    val seed = Var(Random.nextLong())
-    // The page that the preview shows, 0-based. An observer below keeps it
-    // in range; `at` is also in range before that observer runs.
-    val shown = Var(0)
+  /** The print code of a URL segment; None when it has no good code. */
+  def decodeCode(segment: String): Option[Int] =
+    segment.lastIndexOf(CodeMark) match
+      case -1 => None
+      case i  => PrintCode.parse(segment.drop(i + 1))
+
+  /** The URL segment without the code: the recipe token and the page
+    * count. */
+  def withoutCode(segment: String): String =
+    segment.lastIndexOf(CodeMark) match
+      case -1 => segment
+      case i  => segment.take(i)
+
+  // ---------- the pages of a sheet ----------
+
+  /** The pages of a sheet: the recipe, the page count, the code and the
+    * page models (the extra pages, for example answer pages, included). */
+  final case class Sheet[C, P](config: C, count: Int, code: Int, pages: IndexedSeq[P])
+
+  /** The sheet of a recipe, from the code. */
+  def sheetOf[C, P](spec: Spec[C, P], c: C, n: Int, code: Int, lang: Lang): Sheet[C, P] =
+    Sheet(c, n, code, spec.pagesOf(c, n, PrintCode.seed(code), lang))
+
+  /** The name of the settings of `c`: the name of the preset that is
+    * active for it, or "Custom". */
+  def settingsName[C](spec: Spec[C, ?], c: C): Strings => String =
+    presetName(spec, c).getOrElse(_.printable.custom)
+
+  /** The text in the footer of page `i` (from 0) of a sheet: the settings
+    * name, the code (when the pages use it) and the page number (for
+    * more than one page), for example "Medium · Code 7K2Q · 2/4". */
+  def footerMark[C](spec: Spec[C, ?], sh: Sheet[C, ?], i: Int): Strings => String = str =>
+    val total = sh.pages.size
+    List(
+      Some(settingsName(spec, sh.config)(str)),
+      Option.when(spec.seeded(sh.config))(s"${str.printable.code} ${PrintCode.show(sh.code)}"),
+      Option.when(total > 1)(s"${i + 1}/$total")
+    ).flatten.mkString(" · ")
+
+  /** Page `i` of a sheet as it prints: the title, the body and the footer
+    * mark. */
+  def printedPage[C, P](spec: Spec[C, P], sh: Sheet[C, P], i: Int): HtmlElement =
+    Printable.render(title = spec.pageTitleOf(sh.config, sh.pages(i)), body = spec.body(sh.config, sh.pages(i)),
+      mark = footerMark(spec, sh, i))
+
+  /** All the pages of a sheet as they print. */
+  def printedPages[C, P](spec: Spec[C, P], sh: Sheet[C, P]): IndexedSeq[HtmlElement] =
+    sh.pages.indices.map(printedPage(spec, sh, _))
+
+  /** The label of page `i` (from 0) of a sheet in the preview: "Page 2 of
+    * 4", or "Answers" for an extra page. */
+  private def pageLabel(sh: Sheet[?, ?], i: Int): Strings => String = str =>
+    val extra = sh.pages.size - sh.count
+    if i < sh.count then str.printable.pageOf(i + 1, sh.count)
+    else if extra == 1 then str.printable.answers
+    else s"${str.printable.answers} ${i - sh.count + 1}"
+
+  // ---------- the panel ----------
+
+  /** The parts of a sheet in the catalog panel. The panel puts them in
+    * place.
+    *   - `form`: the presets and the form.
+    *   - `pages`: all pages that will print, each with its label.
+    *   - `pageCount`: the page stepper.
+    *   - `code`: the code chip and the New button (only for a recipe whose
+    *     pages use the seed).
+    *   - `colour`: false for a sheet with no colour (no black-and-white
+    *     switch).
+    *   - `print`: the Print button.
+    *   - `printCopies`: the print-only pages. They are made only while
+    *     printing; `printing` turns them on (also for Ctrl+P).
+    *   - `segment`: the URL segment of the sheet now.
+    *   - `title`, `settings`: the sheet title and the name of its settings
+    *     now (a preset name, or "Custom").
+    *   - `token`, `count`, `currentCode`: the recipe token, the page count
+    *     and the code now, for "Add to book". */
+  final class Panel(
+      val form: HtmlElement,
+      val pages: HtmlElement,
+      val pageCount: HtmlElement,
+      val code: Modifier[HtmlElement],
+      val colour: Boolean,
+      val print: HtmlElement,
+      val printCopies: HtmlElement,
+      val printing: Var[Boolean],
+      val segment: Signal[String],
+      val title: Signal[Strings => String],
+      val settings: Signal[Strings => String],
+      val token: () => String,
+      val count: () => Int,
+      val currentCode: () => Int
+  )
+
+  /** The sheet panel of `spec`, from a URL segment (see [[encodeSegment]]).
+    * An empty segment gives the first preset and one page; a segment with
+    * no code gets a random code. */
+  def panel[C, P](spec: Spec[C, P], segment: String): Panel =
+    val head = withoutCode(segment)
+    val config = Var(if head.isEmpty then spec.presets.head.config else spec.decode(head))
+    val pages = Var(if head.isEmpty then 1 else decodePages(head))
+    val code = Var(decodeCode(segment).getOrElse(PrintCode.random()))
     // The print copies exist only while printing: building every page in
     // hidden DOM on each change in the form is wasted work.
     val printing = Var(false)
@@ -242,109 +330,74 @@ object SheetBuilder:
     // make new pages or write the URL.
     val recipe = config.signal.distinct
     // A change of the app language makes new pages too.
-    val sheets = recipe.combineWith(pages.signal, seed.signal, AppState.lang.signal.distinct).map { (c, n, sd, lang) =>
-      (c, spec.pagesOf(c, n, sd, lang))
-    }
-    // The number of pages, extra pages included. It can change without a
-    // change of the page count (for example answer pages on or off).
-    val total = sheets.map(_._2.size)
-    val at = shown.signal.combineWith(total).map((i, n) => math.min(i, n - 1))
-    def pagerButton(testId: String, label: String, isDisabled: Signal[Boolean], go: Int => Int): HtmlElement =
-      Components.ghost(Val(label), shown.update(go), isDisabled).amend(
-        typ := "button",
-        cls := "sb-pager__btn",
-        dataAttr("testid") := spec.testId(testId)
-      )
-
-    div(
-      cls := "stack-lg",
-      // Keep the URL in step with the form, so the page can be bookmarked
-      // or shared. Replace, not push: each tap must not add a history entry.
-      recipe.combineWith(pages.signal).changes --> { (c, n) =>
-        Routing.replace(route.pageOf(spec.encode(c) + encodePages(n)))
-      },
-      // Ctrl+P and the browser menu print too, not only the Print button.
-      windowEvents(_.onBeforePrint) --> (_ => printing.set(true)),
-      windowEvents(_.onAfterPrint) --> (_ => printing.set(false)),
-      // Write `shown` only when it is out of range: a write makes the
-      // preview again, and `at` already clamps it for the render.
-      total.changes --> (n => if shown.now() > n - 1 then shown.set(n - 1)),
-      div(cls := "no-print", intro),
-      when(showsPresets(spec))(div(cls := "no-print", presetPills(spec, config))),
-      div(
-        cls := "sb-builder no-print",
-        previewBox(
-          spec,
-          sheets.combineWith(at).map((c, ps, i) => spec.page(c, ps(i))),
-          // Flip through the pages; hidden for a single page.
-          div(
-            cls := "row sb-pager",
-            cls("is-hidden") <-- total.map(_ == 1),
-            pagerButton("page-prev", "‹", at.map(_ == 0), _ - 1),
-            span(
-              cls := "sb-pager__label",
-              dataAttr("testid") := spec.testId("page-label"),
-              child.text <-- at.combineWith(total).map((i, n) => s"${i + 1} / $n")
-            ),
-            pagerButton("page-next", "›", at.combineWith(total).map((i, n) => i >= n - 1), _ + 1)
-          ),
-          div(
-            cls := "row sb-builder__actions",
-            span(cls := "sb-form__label", child.text <-- s(_.printable.pages)),
-            Components.stepper(
-              pages.signal,
-              pages.signal.map(_ > 1),
-              pages.signal.map(_ < MaxPages),
-              () => pages.update(_ - 1),
-              () => pages.update(_ + 1),
-              testId = spec.testId("pages")
-            )
-          ),
-          if spec.colour then Pictures.bwToggle() else emptyNode,
-          div(
-            cls := "row sb-builder__actions",
-            newButtonFor(spec, recipe, seed),
-            Components.primary(s(_.printable.print), {
-              // Mounted synchronously, so the pages are there before the
-              // print snapshot; beforeprint does the same for Ctrl+P.
-              printing.set(true)
-              Printable.print()
-            }).amend(dataAttr("testid") := spec.testId("print"))
-          )
-        ),
-        spec.form(config)
+    val sheets = recipe.combineWith(pages.signal, code.signal, AppState.lang.signal.distinct)
+      .map((c, n, k, lang) => sheetOf(spec, c, n, k, lang))
+    val total = sheets.map(_.pages.size).distinct
+    Panel(
+      form = div(cls := "stack sb-builder__form", when(showsPresets(spec))(presetPills(spec, config)), spec.form(config)),
+      pages = pagesView(spec, sheets),
+      pageCount = Components.stepper(
+        pages.signal,
+        pages.signal.map(_ > 1),
+        pages.signal.map(_ < MaxPages),
+        () => pages.update(_ - 1),
+        () => pages.update(_ + 1),
+        testId = spec.testId("pages")
       ),
-      div(
+      code = codeRow(spec, recipe, code),
+      colour = spec.colour,
+      print = Components.primary(
+        total.combineWith(AppState.strings).map((n, str) => s"${str.printable.print} · ${str.catalog.pageCount(n)}"), {
+          // Mounted synchronously, so the pages are there before the
+          // print snapshot; beforeprint does the same for Ctrl+P.
+          printing.set(true)
+          Printable.print()
+        }).amend(dataAttr("testid") := spec.testId("print")),
+      printCopies = div(
         cls := "print-only",
-        children <-- printing.signal.combineWith(sheets).map { (on, c, ps) =>
-          if on then ps.map(p => spec.page(c, p)) else Nil
-        }
-      )
+        children <-- printing.signal.combineWith(sheets).map((on, sh) => if on then printedPages(spec, sh) else Nil)
+      ),
+      printing = printing,
+      segment = recipe.combineWith(pages.signal, code.signal).map((c, n, k) => encodeSegment(spec.encode(c), n, k)),
+      title = recipe.map(spec.title),
+      settings = recipe.map(settingsName(spec, _)),
+      token = () => spec.encode(config.now()),
+      count = () => pages.now(),
+      currentCode = () => code.now()
     )
 
-  /** The editor of a workbook row: presets, the form and a live preview of
-    * one page. `token` is a two-way view of the row's settings, so a change
-    * from outside (a book preset) shows in the form at once. */
-  def embedded[C, P](spec: Spec[C, P], token: Var[String]): HtmlElement =
+  /** Redirect to the panel of the sheet at `route` (the old print page of
+    * an activity or a tool). */
+  def toPanel(route: PrintRoute): HtmlElement =
+    div(onMountCallback(_ => Routing.replace(route.pageOf(""))))
+
+  /** Redirect to the panel of the sheet of the activity `activityId`. */
+  def toPanel(activityId: String): HtmlElement = toPanel(PrintRoute.Activity(activityId))
+
+  /** The editor of a workbook row: presets, the form, all pages of the
+    * row, the code and the New button. `token` is a two-way view of the
+    * row's settings and `code` of its code, so a change from outside (a
+    * book preset, new book pages) shows at once. */
+  def embedded[C, P](spec: Spec[C, P], token: Var[String], count: Signal[Int], code: Var[Int]): HtmlElement =
     val config = token.zoomLazy(spec.decode)((_, c) => spec.encode(c))
-    val seed = Var(Random.nextLong())
-    val sheet = config.signal.distinct.combineWith(seed.signal, AppState.lang.signal.distinct)
-      .map((c, sd, lang) => spec.page(c, spec.pagesOf(c, 1, sd, lang).head))
+    val recipe = config.signal.distinct
+    val sheets = recipe.combineWith(count.distinct, code.signal.distinct, AppState.lang.signal.distinct)
+      .map((c, n, k, lang) => sheetOf(spec, c, n, k, lang))
     div(
       cls := "sb-builder sb-builder--embedded",
-      previewBox(spec, sheet, newButtonFor(spec, config.signal.distinct, seed, b => div(cls := "row sb-builder__actions", b))),
+      div(cls := "sb-builder__preview stack", pagesView(spec, sheets), codeRow(spec, recipe, code)),
       div(cls := "stack sb-builder__form", when(showsPresets(spec))(presetPills(spec, config)), spec.form(config))
     )
 
-  /** All `n` page bodies of a workbook row, from the same generator as the
-    * print page. */
-  def workbookPages[C, P](spec: Spec[C, P], token: String, n: Int, lang: Lang, rng: Random): Seq[HtmlElement] =
-    val c = spec.decode(token)
-    spec.pagesOf(c, n, rng.nextLong(), lang).map(spec.body(c, _))
+  /** All `n` pages of a workbook row as they print, from the row's code:
+    * the same pages as its preview. */
+  def workbookPages[C, P](spec: Spec[C, P], token: String, n: Int, code: Int, lang: Lang): Seq[HtmlElement] =
+    printedPages(spec, sheetOf(spec, spec.decode(token), n, code, lang))
 
-  /** The name of the preset that is equal to `c`, if there is one. */
+  /** The name of the preset that is active for `c` (equal to `c` after
+    * `applyPreset`), if there is one. */
   def presetName[C](spec: Spec[C, ?], c: C): Option[Strings => String] =
-    spec.presets.find(_.config == c).map(_.name)
+    spec.presets.find(pr => spec.applyPreset(c, pr.config) == c).map(_.name)
 
   /** The recipe token of a preset (the first preset for an unknown id),
     * for workbook rows. */
@@ -357,37 +410,59 @@ object SheetBuilder:
 
   // ---------- parts ----------
 
-  /** The scaled-down live page, with action rows under it. A click (or
-    * Enter) on the page enlarges it: see [[zoomView]]. */
-  private def previewBox(spec: Spec[?, ?], sheet: Signal[HtmlElement], below: Modifier[HtmlElement]*): HtmlElement =
-    val page = div(cls := "sb-preview__page", child <-- sheet)
-    // The enlarged view is mounted on the document body, so that no
-    // ancestor (a workbook row) can clip it or move it.
+  /** All pages of a sheet, each with its label ("Page 2 of 4", "Answers").
+    * A click (or Enter) on a page enlarges it: see [[zoomView]]. The first
+    * page is made at once; the next pages are made one in each animation
+    * frame, so a big sheet does not stop the screen. */
+  private def pagesView[C, P](spec: Spec[C, P], sheets: Signal[Sheet[C, P]]): HtmlElement =
+    // The number of the last sheet. A fill of an older sheet stops.
+    var generation = 0
+    def fill(g: Int, i: Int, slots: IndexedSeq[Var[Option[HtmlElement]]], make: Int => HtmlElement): Unit =
+      if g == generation && i < slots.size then
+        slots(i).set(Some(make(i)))
+        val _ = dom.window.requestAnimationFrame(_ => fill(g, i + 1, slots, make))
+    div(
+      cls := "sb-pages",
+      dataAttr("testid") := spec.testId("preview"),
+      children <-- sheets.map { sh =>
+        generation += 1
+        val slots = sh.pages.indices.map(_ => Var(Option.empty[HtmlElement]))
+        fill(generation, 0, slots, printedPage(spec, sh, _))
+        sh.pages.indices.map(i => pageTile(spec, pageLabel(sh, i), slots(i).signal, i))
+      },
+      onUnmountCallback(_ => generation += 1)
+    )
+
+  /** One scaled-down page with its label. */
+  private def pageTile(spec: Spec[?, ?], label: Strings => String, page: Signal[Option[HtmlElement]], i: Int): HtmlElement =
+    val holder = div(cls := "sb-preview__page", child <-- page.map(_.getOrElse(div(cls := "sb-page__blank"))))
     var zoomed: Option[RootNode] = None
     def close(): Unit =
       zoomed.foreach(_.unmount())
       zoomed = None
+    // The enlarged view is mounted on the document body, so that no
+    // ancestor (a window, a workbook row) can clip it or move it.
     def open(): Unit =
       if zoomed.isEmpty then
-        Option(page.ref.firstElementChild).foreach { printable =>
+        Option(holder.ref.firstElementChild).filter(_.classList.contains("printable")).foreach { printable =>
           val copy = printable.cloneNode(true).asInstanceOf[dom.html.Element]
           zoomed = Some(render(dom.document.body, zoomView(copy, () => close())))
         }
     div(
-      cls := "sb-builder__preview stack",
+      cls := "sb-page",
+      dataAttr("testid") := spec.testId(s"page-$i"),
+      div(cls := "sb-page__label", dataAttr("testid") := spec.testId(s"page-label-$i"), child.text <-- s(label)),
       div(
         cls := "sb-preview",
-        dataAttr("testid") := spec.testId("preview"),
         role := "button",
         tabIndex := 0,
-        aria.label <-- s(_.printable.enlarge),
-        page,
+        aria.label <-- s(str => s"${str.printable.enlarge}: ${label(str)}"),
+        holder,
         span(cls := "sb-preview__zoom", aria.hidden := true, "🔍"),
         onClick --> (_ => open()),
         onKeyDown.filter(e => e.key == "Enter" || e.key == " ") --> { e => e.preventDefault(); open() },
         onUnmountCallback(_ => close())
-      ),
-      below
+      )
     )
 
   /** The enlarged page: a copy of the preview page (the preview stays as it
@@ -414,14 +489,83 @@ object SheetBuilder:
       )
     )
 
-  private def newButton(spec: Spec[?, ?], seed: Var[Long]): HtmlElement =
-    Components.ghost(s(spec.newLabel), seed.set(Random.nextLong())).amend(dataAttr("testid") := spec.testId("new"))
+  /** The code chip and the New button, only while the recipe uses the
+    * seed. They are not in the page otherwise. */
+  private def codeRow[C](spec: Spec[C, ?], recipe: Signal[C], code: Var[Int]): Modifier[HtmlElement] =
+    child.maybe <-- recipe.map(spec.seeded).distinct.map(on => Option.when(on)(
+      div(
+        cls := "row sb-code-row",
+        codeChip(code.signal.map(Some(_)), code.set, spec.testId("code")),
+        Components.ghost(s(spec.newLabel), code.update(PrintCode.next)).amend(dataAttr("testid") := spec.testId("new"))
+      )
+    ))
 
-  /** The New button (in `wrap`), only while the recipe uses the seed. It
-    * is not in the page otherwise. */
-  private def newButtonFor[C](spec: Spec[C, ?], recipe: Signal[C], seed: Var[Long],
-      wrap: HtmlElement => HtmlElement = identity): Modifier[HtmlElement] =
-    child.maybe <-- recipe.map(spec.seeded).distinct.map(on => Option.when(on)(wrap(newButton(spec, seed))))
+  /** "Code 7K2Q ✎" (`label` and the code; a dash for no code). A tap
+    * changes it to a field for a code from a printed page: Enter takes a
+    * good code (`set`), Esc (or a click outside it) keeps the old code. A
+    * bad code shows a message, and the field stays. */
+  def codeChip(code: Signal[Option[Int]], set: Int => Unit, testId: String,
+      label: Strings => String = _.printable.code): HtmlElement =
+    val editing = Var(false)
+    val bad = Var(false)
+    // The code now, for the first text of the field.
+    var current: Option[Int] = None
+    def take(text: String): Unit =
+      PrintCode.parse(text) match
+        case Some(k) =>
+          set(k)
+          editing.set(false)
+        case None => bad.set(true)
+    div(
+      cls := "sb-code",
+      code --> (k => current = k),
+      child <-- editing.signal.map {
+        case false =>
+          button(
+            typ := "button",
+            cls := "sb-code__chip",
+            dataAttr("testid") := testId,
+            title <-- s(_.printable.codeEdit),
+            span(cls := "sb-code__label", child.text <-- s(label)),
+            span(cls := "sb-code__value", dataAttr("testid") := s"$testId-value", child.text <-- code.map(_.fold("––––")(PrintCode.show))),
+            span(cls := "sb-code__pen", aria.hidden := true, "✎"),
+            onClick --> { _ => bad.set(false); editing.set(true) }
+          )
+        case true =>
+          input(
+            typ := "text",
+            cls := "sb-code__input",
+            cls("is-bad") <-- bad.signal,
+            dataAttr("testid") := s"$testId-input",
+            aria.label <-- s(_.printable.codeEdit),
+            aria.invalid <-- bad.signal.map(_.toString),
+            maxLength := 6,
+            autoComplete := "off",
+            spellCheck := false,
+            htmlAttr("autocapitalize", com.raquo.laminar.codecs.StringAsIsCodec) := "characters",
+            placeholder := "7K2Q",
+            defaultValue := current.fold("")(PrintCode.show),
+            onInput --> (_ => bad.set(false)),
+            inContext(el => onKeyDown --> { ev =>
+              if ev.key == "Enter" then
+                ev.preventDefault()
+                take(el.ref.value)
+              else if ev.key == "Escape" then
+                // Esc closes the field, not the window around it.
+                ev.stopPropagation()
+                editing.set(false)
+            }),
+            onBlur --> (_ => editing.set(false)),
+            onMountCallback { ctx =>
+              ctx.thisNode.ref.focus()
+              ctx.thisNode.ref.select()
+            }
+          )
+      },
+      child <-- bad.signal.map(on =>
+        if on then span(cls := "sb-code__error", role := "alert", dataAttr("testid") := s"$testId-error", child.text <-- s(_.printable.codeInvalid))
+        else emptyNode)
+    )
 
   /** The presets row. A preset is active only while the recipe is equal to
     * it (after `applyPreset`); after a change in the form, no preset is

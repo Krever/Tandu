@@ -3,13 +3,15 @@ import { guardConsole, printA4, startPrinting, stepperMinus, stepperPlus } from 
 
 // The Categories print page: the score sheet on the sheet builder, with
 // Basic / Mixed categories and 2–5 rounds; no presets row. The letter
-// roller, the timer and the rules card stay on the screen.
+// roller, the timer and the rules card stay on the screen, in the
+// "How to play" fold.
 
 guardConsole(test, expect)
 
 const mm = (px: number) => px / (96 / 25.4)
 const english = (page) => page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
 const BASIC = ["Animal", "Plant or tree", "Country", "City", "Food", "Drink", "First name", "Object at home", "Sport", "Profession"]
+const openHowTo = (page) => page.getByTestId("cat-howto").locator("summary").click()
 const categories = (loc) => loc.locator(".cgs-row:not(.cgs-row--total) .cgs-td--cat").allTextContents()
 
 test("the bare page: Basic, 3 rounds, Total row, no presets row and no New button", async ({ page }) => {
@@ -31,6 +33,7 @@ test("the bare page: Basic, 3 rounds, Total row, no presets row and no New butto
   await expect(total.locator(".cgs-td--letter")).toHaveCount(3)
   await expect(total.locator(".cgs-td--score")).toHaveText("")
   await expect(preview.locator(".printable__title")).toHaveText("Categories — score sheet")
+  await openHowTo(page)
   await expect(page.locator(".rules-card")).toBeVisible()
 })
 
@@ -39,12 +42,12 @@ test("rounds stepper: 2 to 5 letter columns; the URL follows", async ({ page }) 
   await page.goto("/activity/categories/print")
   const preview = page.getByTestId("cg-preview")
   await stepperMinus(page, "cg-rounds").click()
-  await expect(page).toHaveURL(/\/activity\/categories\/print\/basic\.r2$/)
+  await expect(page).toHaveURL(/\/print\/categories\/basic\.r2_[0-9A-Z]{4}$/)
   await expect(preview.locator(".cgs-th--letter")).toHaveCount(2)
   await expect(stepperMinus(page, "cg-rounds")).toBeDisabled()
   for (const n of [3, 4, 5]) {
     await stepperPlus(page, "cg-rounds").click()
-    await expect(page).toHaveURL(new RegExp(`/print/basic\\.r${n}$`))
+    await expect(page).toHaveURL(new RegExp(`/print/categories/basic\\.r${n}_[0-9A-Z]{4}$`))
     await expect(preview.locator(".cgs-th--letter")).toHaveCount(n)
     await expect(preview.locator(".cgs-row--total .cgs-td--letter")).toHaveCount(n)
   }
@@ -56,7 +59,7 @@ test("Mixed shows New; New makes another set; Basic hides New again", async ({ p
   await page.goto("/activity/categories/print")
   const preview = page.getByTestId("cg-preview")
   await page.getByTestId("cg-set-mixed").click()
-  await expect(page).toHaveURL(/\/print\/mixed\.r3$/)
+  await expect(page).toHaveURL(/\/print\/categories\/mixed\.r3_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("cg-new")).toHaveText("New set")
   await expect(preview.locator(".cgs-row--total")).toHaveCount(1)
   const first = await categories(preview)
@@ -65,7 +68,7 @@ test("Mixed shows New; New makes another set; Basic hides New again", async ({ p
   await page.getByTestId("cg-new").click()
   await expect.poll(() => categories(preview)).not.toEqual(first)
   await page.getByTestId("cg-set-basic").click()
-  await expect(page).toHaveURL(/\/print\/basic\.r3$/)
+  await expect(page).toHaveURL(/\/print\/categories\/basic\.r3_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("cg-new")).toHaveCount(0)
   expect(await categories(preview)).toEqual(BASIC)
 })
@@ -76,12 +79,11 @@ test("the URL recipe is read back; all pages have the same categories", async ({
   const preview = page.getByTestId("cg-preview")
   await expect(page.getByTestId("cg-set-mixed")).toHaveClass(/is-active/)
   await expect(page.getByTestId("cg-rounds")).toContainText("4")
-  await expect(page.getByTestId("cg-page-label")).toHaveText("1 / 3")
-  const first = await categories(preview)
+  await expect(preview.locator(".sb-page")).toHaveCount(3)
+  const first = await categories(page.getByTestId("cg-page-0"))
   expect(first.length).toBe(10)
-  await page.getByTestId("cg-page-next").click()
-  await expect(page.getByTestId("cg-page-label")).toHaveText("2 / 3")
-  expect(await categories(preview)).toEqual(first)
+  await expect(page.getByTestId("cg-page-1").locator(".cgs-table")).toBeVisible()
+  expect(await categories(page.getByTestId("cg-page-1"))).toEqual(first)
 
   await startPrinting(page)
   const printed = page.locator(".print-only .printable")
@@ -100,7 +102,8 @@ for (const token of ["basic.r2", "basic.r3", "mixed.r5"]) {
   test(`${token}: print equals preview, the sheet fits A4 on one page`, async ({ page }) => {
     await english(page)
     await page.goto(`/activity/categories/print/${token}.p2`)
-    const preview = page.getByTestId("cg-preview")
+    // The first page of the preview.
+    const preview = page.getByTestId("cg-page-0")
     await expect(preview.locator(".cgs-table")).toBeVisible()
     await startPrinting(page)
     const printed = page.locator(".print-only .printable")
@@ -144,6 +147,7 @@ for (const lang of ["en", "pl", "es", "fr", "de"]) {
 test("the letter roller and the timer are still on the screen", async ({ page }) => {
   await english(page)
   await page.goto("/activity/categories/print")
+  await openHowTo(page)
   const letter = page.getByTestId("cg-letter")
   await expect(letter).toHaveText(/^[A-Z]$/)
   const before = await letter.textContent()

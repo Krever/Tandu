@@ -1,14 +1,14 @@
 import { test, expect } from "@playwright/test"
 import { guardConsole } from "./helpers"
 
-// The preview of every sheet builder can be enlarged: a click opens the
-// page large, a click (or Esc) closes it.
+// Each page in the preview of a sheet panel can be enlarged: a click opens
+// the page large, a click (or Esc) closes it.
 
 guardConsole(test, expect)
 
 test("hover shows the magnifier; a click enlarges the page; a click again closes it", async ({ page }) => {
   await page.goto("/activity/sudoku/print")
-  const preview = page.getByTestId("sudoku-preview")
+  const preview = page.getByTestId("sudoku-preview").locator(".sb-preview").first()
   await expect(preview.locator(".sudoku-print-board").first()).toBeVisible()
   await expect(preview).toHaveCSS("cursor", "zoom-in")
   await preview.hover()
@@ -31,12 +31,15 @@ test("hover shows the magnifier; a click enlarges the page; a click again closes
 
 test("the keyboard opens it (Enter) and closes it (Esc)", async ({ page }) => {
   await page.goto("/activity/maze/print")
-  const preview = page.getByTestId("maze-preview")
+  const preview = page.getByTestId("maze-preview").locator(".sb-preview").first()
+  await expect(preview.locator(".printable")).toBeVisible()
   await preview.focus()
   await page.keyboard.press("Enter")
   await expect(page.locator(".sb-zoom")).toBeVisible()
+  // Esc closes the enlarged page, not the panel.
   await page.keyboard.press("Escape")
   await expect(page.locator(".sb-zoom")).toHaveCount(0)
+  await expect(page.getByTestId("cat-sheet")).toBeVisible()
 })
 
 // A sheet with no colour (only black and grey lines) has no black-and-white

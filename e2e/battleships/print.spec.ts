@@ -1,9 +1,11 @@
 import { test, expect } from "@playwright/test"
 import { guardConsole, printA4, startPrinting, stepperMinus } from "../helpers"
 
-// The Battleships print page: one game per A4 page on the sheet builder,
+// The Battleships sheet panel: one game per A4 page on the sheet builder,
 // with presets (a board with its full fleet), board, ships and "ships
-// already placed"; no name line, no rules print.
+// already placed"; no name line, no rules print. Old /activity/.../print
+// addresses open the panel at /print/battleships/...; a print code is
+// only there when the ships are placed (else the pages do not use it).
 
 guardConsole(test, expect)
 
@@ -22,6 +24,7 @@ test("presets, no New button, no Print rules, no name line; Hard is 10×10 with 
   await english(page)
   await page.goto("/activity/battleships/print/s10.n10")
   const preview = page.getByTestId("bs-preview")
+  await expect(preview.locator(".sb-page")).toHaveCount(1)
   await expect(preview.locator(".bss-half")).toHaveCount(2)
   await expect(preview.locator("svg.bss-grid")).toHaveCount(4)
   await expect(preview.locator(".bss-cut")).toHaveCount(1)
@@ -31,7 +34,10 @@ test("presets, no New button, no Print rules, no name line; Hard is 10×10 with 
   await expect(page.getByTestId("bs-preset-hard")).toHaveClass(/is-active/)
   await expect(preview.locator(".bss-head")).toHaveText(["Player 1", "Player 2"])
   await expect(page.getByTestId("bs-new")).toHaveCount(0)
+  await expect(page.getByTestId("bs-code")).toHaveCount(0)
   await expect(page.getByRole("button", { name: "Print rules" })).toHaveCount(0)
+  // The rules are in the How to play fold.
+  await page.getByTestId("cat-howto").locator("summary").click()
   await expect(page.locator(".rules-card")).toBeVisible()
   await expect(page.getByTestId("bs-board-10")).toHaveClass(/is-active/)
   await expect(page.getByTestId("bs-ships")).toContainText("10")
@@ -43,17 +49,17 @@ test("a board change clamps the ships; the URL follows", async ({ page }) => {
   await page.goto("/activity/battleships/print/s10.n10")
   const preview = page.getByTestId("bs-preview")
   await page.getByTestId("bs-board-6").click()
-  await expect(page).toHaveURL(/\/activity\/battleships\/print\/s6\.n5$/)
+  await expect(page).toHaveURL(/\/print\/battleships\/s6\.n5_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("bs-ships")).toContainText("5")
   await expect(preview.locator(".bss-fleet-ship")).toHaveCount(10)
   await expect(preview.locator(".bss-grid--own .bss-grid__coord")).toHaveCount(24)
   await page.getByTestId("bs-board-10").click()
-  await expect(page).toHaveURL(/\/print\/s10\.n5$/)
+  await expect(page).toHaveURL(/\/print\/battleships\/s10\.n5_[0-9A-Z]{4}$/)
   await stepperMinus(page, "bs-ships").click()
-  await expect(page).toHaveURL(/\/print\/s10\.n4$/)
+  await expect(page).toHaveURL(/\/print\/battleships\/s10\.n4_[0-9A-Z]{4}$/)
   await stepperMinus(page, "bs-ships").click()
   await stepperMinus(page, "bs-ships").click()
-  await expect(page).toHaveURL(/\/print\/s10\.n2$/)
+  await expect(page).toHaveURL(/\/print\/battleships\/s10\.n2_[0-9A-Z]{4}$/)
   await expect(stepperMinus(page, "bs-ships")).toBeDisabled()
   await expect(preview.locator(".bss-fleet-ship")).toHaveCount(4)
 })
@@ -63,8 +69,10 @@ test("placed ships are on both My fleet grids only; New makes new places", async
   await page.goto("/activity/battleships/print/s8.n7")
   const preview = page.getByTestId("bs-preview")
   await page.getByTestId("bs-placed").click()
-  await expect(page).toHaveURL(/\/print\/s8\.n7\.placed$/)
+  await expect(page).toHaveURL(/\/print\/battleships\/s8\.n7\.placed_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("bs-new")).toBeVisible()
+  await expect(page.getByTestId("bs-code")).toBeVisible()
+  await expect(preview.locator("[data-testid=page-mark]")).toContainText("Code")
   await expect(preview.locator(".bss-grid--own .bss-ship")).toHaveCount(14)
   await expect(preview.locator(".bss-half--p1 .bss-grid--own .bss-ship")).toHaveCount(7)
   await expect(preview.locator(".bss-grid--enemy .bss-ship")).toHaveCount(0)
@@ -72,20 +80,19 @@ test("placed ships are on both My fleet grids only; New makes new places", async
   await page.getByTestId("bs-new").click()
   await expect.poll(() => preview.locator(".bss-page").innerHTML()).not.toEqual(before)
   await page.getByTestId("bs-placed").click()
-  await expect(page).toHaveURL(/\/print\/s8\.n7$/)
+  await expect(page).toHaveURL(/\/print\/battleships\/s8\.n7_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("bs-new")).toHaveCount(0)
   await expect(preview.locator(".bss-ship")).toHaveCount(0)
 })
 
-test("the URL recipe is read back, with the pages and the pager", async ({ page }) => {
+test("the URL recipe is read back, with all its pages in the preview", async ({ page }) => {
   await english(page)
   await page.goto("/activity/battleships/print/s6.n3.placed.p3")
   await expect(page.getByTestId("bs-board-6")).toHaveClass(/is-active/)
   await expect(page.getByTestId("bs-placed")).toHaveClass(/is-on/)
-  await expect(page.getByTestId("bs-page-label")).toHaveText("1 / 3")
-  await page.getByTestId("bs-page-next").click()
-  await expect(page.getByTestId("bs-page-label")).toHaveText("2 / 3")
-  await expect(page.getByTestId("bs-preview").locator(".bss-grid--own .bss-ship")).toHaveCount(6)
+  await expect(page.getByTestId("bs-preview").locator(".sb-page")).toHaveCount(3)
+  await expect(page.getByTestId("bs-page-label-1")).toHaveText("Page 2 of 3")
+  await expect(page.getByTestId("bs-page-1").locator(".bss-grid--own .bss-ship")).toHaveCount(6)
 })
 
 test("a bad URL recipe gives a valid page", async ({ page }) => {
@@ -99,7 +106,7 @@ for (const token of ["s6.n5", "s8.n7", "s10.n10"]) {
   test(`${token}.placed: print equals preview, every page fits the preview and A4`, async ({ page }) => {
     await english(page)
     await page.goto(`/activity/battleships/print/${token}.placed.p2`)
-    const preview = page.getByTestId("bs-preview")
+    const preview = page.getByTestId("bs-page-0").locator(".sb-preview")
     await expect(preview.locator(".bss-grid--own .bss-ship").first()).toBeVisible()
     const frame = (await preview.boundingBox())!
     for (const b of await preview.locator("svg.bss-grid, .bss-fleet__ships").evaluateAll((bs) => bs.map((b) => {
@@ -174,12 +181,12 @@ test("a preset sets the board and the ships and keeps the ships placed", async (
   const preview = page.getByTestId("bs-preview")
   await page.getByTestId("bs-placed").click()
   await page.getByTestId("bs-preset-easy").click()
-  await expect(page).toHaveURL(/\/activity\/battleships\/print\/s6\.n5\.placed$/)
+  await expect(page).toHaveURL(/\/print\/battleships\/s6\.n5\.placed_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("bs-preset-easy")).toHaveClass(/is-active/)
   await expect(preview.locator(".bss-grid--own .bss-grid__coord")).toHaveCount(24)
   await expect(page.getByTestId("bs-new")).toBeVisible()
   await page.getByTestId("bs-preset-medium").click()
-  await expect(page).toHaveURL(/\/activity\/battleships\/print\/s8\.n7\.placed$/)
+  await expect(page).toHaveURL(/\/print\/battleships\/s8\.n7\.placed_[0-9A-Z]{4}$/)
   // A ship count that is not the full fleet matches no preset.
   await stepperMinus(page, "bs-ships").click()
   await expect(page.locator("[data-testid^=bs-preset-].is-active")).toHaveCount(0)

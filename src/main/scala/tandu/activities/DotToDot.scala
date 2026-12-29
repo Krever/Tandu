@@ -4,7 +4,7 @@ import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import tandu.{Page, Routing}
 import tandu.i18n.Strings
-import tandu.ui.{Components, Mode, ModeChooser, Pictures, RulesCard, SheetBuilder}
+import tandu.ui.{Components, Mode, ModeChooser, Pictures, SheetBuilder}
 import tandu.ui.Components.s
 
 import scala.collection.mutable
@@ -651,8 +651,7 @@ object DotToDot extends Activity:
               label = _.mode.offline,
               materials = List(_.offline.materials.printer, _.offline.materials.paperPen),
               hint = Some(_.offline.dotToDot.sheetHint),
-              render = () => SheetBuilder.printPage(DotToDotSheet.sheetSpec, id,
-                RulesCard.render(List(RulesCard.fromRules(_.offline.dotToDot.rules))))
+              render = () => SheetBuilder.toPanel(id)
             )
           ))
       }

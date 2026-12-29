@@ -34,35 +34,34 @@ test("the form shows the rows of the chosen game and keeps the hidden value", as
   await expect(page.getByTestId("ttt-size-10")).toBeHidden()
 
   await page.getByTestId("ttt-per-6").click()
-  await expect(page).toHaveURL(/\/activity\/tic-tac-toe\/print\/ttt\.pp6\.s10$/)
+  await expect(page).toHaveURL(/\/print\/tic-tac-toe\/ttt\.pp6\.s10_[0-9A-Z]{4}$/)
   await expect(preview.locator(".tts-board")).toHaveCount(6)
 
   await page.getByTestId("ttt-game-gomoku").click()
-  await expect(page).toHaveURL(/\/print\/gomoku\.pp6\.s10$/)
+  await expect(page).toHaveURL(/\/print\/tic-tac-toe\/gomoku\.pp6\.s10_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("ttt-per-6")).toBeHidden()
   await expect(page.getByTestId("ttt-size-10")).toBeVisible()
   await expect(preview.locator(".tts-board")).toHaveCount(2)
   await expect(preview.locator(".printable__title")).toHaveText("Gomoku")
 
   await page.getByTestId("ttt-size-15").click()
-  await expect(page).toHaveURL(/\/print\/gomoku\.pp6\.s15$/)
+  await expect(page).toHaveURL(/\/print\/tic-tac-toe\/gomoku\.pp6\.s15_[0-9A-Z]{4}$/)
   await expect(preview.locator(".tts-board")).toHaveCount(1)
 
   // Back to Tic-tac-toe: 6 boards, as before.
   await page.getByTestId("ttt-game-ttt").click()
-  await expect(page).toHaveURL(/\/print\/ttt\.pp6\.s15$/)
+  await expect(page).toHaveURL(/\/print\/tic-tac-toe\/ttt\.pp6\.s15_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("ttt-per-6")).toHaveClass(/is-active/)
   await expect(preview.locator(".tts-board")).toHaveCount(6)
 })
 
-test("the URL recipe is read back, with the pages and the pager", async ({ page }) => {
+test("the URL recipe is read back, with the pages", async ({ page }) => {
   await english(page)
   await page.goto("/activity/tic-tac-toe/print/gomoku.pp20.s15.p3")
   await expect(page.getByTestId("ttt-game-gomoku")).toHaveClass(/is-active/)
   await expect(page.getByTestId("ttt-size-15")).toHaveClass(/is-active/)
-  await expect(page.getByTestId("ttt-page-label")).toHaveText("1 / 3")
-  await page.getByTestId("ttt-page-next").click()
-  await expect(page.getByTestId("ttt-page-label")).toHaveText("2 / 3")
+  await expect(page.getByTestId("ttt-preview").locator(".sb-page")).toHaveCount(3)
+  await expect(page.getByTestId("ttt-page-label-1")).toHaveText("Page 2 of 3")
   await expect(page.getByTestId("ttt-pages")).toContainText("3")
 })
 
@@ -81,7 +80,9 @@ for (const [token, boards] of RECIPES) {
   test(`${token}: print equals preview, the boards fit the preview and A4`, async ({ page }) => {
     await english(page)
     await page.goto(`/activity/tic-tac-toe/print/${token}.p2`)
-    const preview = page.getByTestId("ttt-preview")
+    // The first page of the preview.
+    const preview = page.getByTestId("ttt-page-0").locator(".sb-preview")
+    await expect(page.getByTestId("ttt-preview").locator(".sb-page")).toHaveCount(2)
     await expect(preview.locator(".tts-board")).toHaveCount(boards)
     // The boards stay in the preview frame.
     const frame = (await preview.boundingBox())!

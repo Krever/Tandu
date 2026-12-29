@@ -1,9 +1,10 @@
 import { test, expect } from "@playwright/test"
 import { guardConsole, printA4, startPrinting } from "./helpers"
 
-// The Paper print page: blank, lined, squared or writing-line sheets on the
-// sheet builder, at /tool/paper/<token>. No presets row, no New button,
-// no black-and-white switch.
+// The Paper sheet panel: blank, lined, squared or writing-line sheets on
+// the sheet builder, at /print/paper/<token>. The old address
+// /tool/paper/<token> opens it too. No presets row, no New button, no
+// black-and-white switch, no print code.
 
 guardConsole(test, expect)
 
@@ -21,10 +22,11 @@ test("/tool/paper opens the default: lined, medium; no presets, no New, no b&w s
   await expect(page.getByTestId("paper-new")).toHaveCount(0)
   await expect(page.getByTestId("print-bw")).toHaveCount(0)
   await expect(page.getByTestId("paper-print")).toBeVisible()
-  await expect(page.locator(".header h1")).toHaveText("Paper")
+  await expect(page.getByTestId("paper-code")).toHaveCount(0)
+  await expect(page.getByTestId("cat-sheet-title")).toContainText("Paper")
   await expect(preview.locator(".printable__title")).toHaveText("Paper")
-  // The URL stays the same until the form changes.
-  await expect(page).toHaveURL(/\/tool\/paper$/)
+  // The old address is replaced by the address of the panel.
+  await expect(page).toHaveURL(/\/print\/paper\/lined\.m_[0-9A-Z]{4}$/)
 })
 
 test("the form: kind pills, the size row hidden for blank paper, the URL in step", async ({ page }) => {
@@ -39,23 +41,23 @@ test("the form: kind pills, the size row hidden for blank paper, the URL in step
   }
 
   await page.getByTestId("paper-size-s").click()
-  await expect(page).toHaveURL(/\/tool\/paper\/lined\.s$/)
+  await expect(page).toHaveURL(/\/print\/paper\/lined\.s_[0-9A-Z]{4}$/)
   await page.getByTestId("paper-kind-blank").click()
-  await expect(page).toHaveURL(/\/tool\/paper\/blank\.s$/)
+  await expect(page).toHaveURL(/\/print\/paper\/blank\.s_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("paper-size-s")).toBeHidden()
   await expect(preview.locator(".wbk-paper--blank line")).toHaveCount(0)
 
   // Back from blank paper: the size is kept.
   await page.getByTestId("paper-kind-hand").click()
-  await expect(page).toHaveURL(/\/tool\/paper\/hand\.s$/)
+  await expect(page).toHaveURL(/\/print\/paper\/hand\.s_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("paper-size-s")).toBeVisible()
   await expect(page.getByTestId("paper-size-s")).toHaveClass(/is-active/)
   await expect(preview.locator(".wbk-paper--handwriting[data-size=s]")).toHaveCount(1)
 
   // The page count goes to the URL too, and the page stays mounted.
   await page.getByTestId("paper-pages").locator("button").nth(1).click()
-  await expect(page).toHaveURL(/\/tool\/paper\/hand\.s\.p2$/)
-  await expect(page.getByTestId("paper-page-label")).toHaveText("1 / 2")
+  await expect(page).toHaveURL(/\/print\/paper\/hand\.s\.p2_[0-9A-Z]{4}$/)
+  await expect(preview.locator(".sb-page")).toHaveCount(2)
   await expect(page.getByTestId("paper-kind-hand")).toHaveClass(/is-active/)
 })
 
@@ -64,7 +66,7 @@ test("the URL recipe is read back; a bad recipe gives a valid page", async ({ pa
   await page.goto("/tool/paper/squared.l.p3")
   await expect(page.getByTestId("paper-kind-squared")).toHaveClass(/is-active/)
   await expect(page.getByTestId("paper-size-l")).toHaveClass(/is-active/)
-  await expect(page.getByTestId("paper-page-label")).toHaveText("1 / 3")
+  await expect(page.getByTestId("paper-preview").locator(".sb-page")).toHaveCount(3)
   await page.goto("/tool/paper/zzz.q")
   await expect(page.getByTestId("paper-kind-lined")).toHaveClass(/is-active/)
   await expect(page.getByTestId("paper-size-m")).toHaveClass(/is-active/)
@@ -109,7 +111,9 @@ for (const [token, kind, across, step, down] of RECIPES) {
   test(`${token}: print equals preview, the sheet fits A4 with its lines`, async ({ page }) => {
     await english(page)
     await page.goto(`/tool/paper/${token}.p2`)
-    const preview = page.getByTestId("paper-preview")
+    await expect(page.getByTestId("paper-preview").locator(".sb-page")).toHaveCount(2)
+    // The first page of the preview.
+    const preview = page.getByTestId("paper-page-0")
     await expect(preview.locator(`.wbk-paper--${kind}`)).toHaveCount(1)
 
     await startPrinting(page)
@@ -157,10 +161,10 @@ test("writing lines: top line, dashed middle line at half height, baseline, then
   }
 })
 
-test("Back goes to the print hub, also with a recipe in the URL", async ({ page }) => {
+test("Close goes to the print hub, also with a recipe in the URL", async ({ page }) => {
   await english(page)
   await page.goto("/print")
   await page.goto("/tool/paper/hand.l")
-  await page.getByTestId("header-back").click()
+  await page.getByTestId("cat-sheet-close").click()
   await expect(page).toHaveURL(/\/print$/)
 })

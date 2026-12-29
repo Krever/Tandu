@@ -4,7 +4,7 @@ import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import tandu.{AppState, Page, Routing}
 import tandu.i18n.Strings
-import tandu.ui.{Components, Mode, ModeChooser, RulesCard, SheetBuilder}
+import tandu.ui.{Components, Mode, ModeChooser, SheetBuilder}
 import tandu.ui.Components.s
 import tandu.ui.DomExt.*
 
@@ -584,9 +584,9 @@ object Maze extends Activity:
     newLabel = _.maze.newGame
   )
 
-  /** The sheet builder (see [[SheetBuilder.printPage]]). */
+  /** The print mode: it opens the sheet panel (see [[SheetBuilder.toPanel]]). */
   private def renderOffline(): HtmlElement =
-    SheetBuilder.printPage(sheetSpec, id, RulesCard.render(List(RulesCard.fromRules(_.offline.maze.rules))))
+    SheetBuilder.toPanel(id)
 
   /** The form. It reads and writes only `config`, so a different host (a
     * workbook row) can supply its own Var. */

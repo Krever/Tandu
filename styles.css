@@ -1896,7 +1896,19 @@ a.side-switch__opt:focus-visible { outline: 2px solid var(--color-primary); outl
 .printable__title { font-size: 22px; font-weight: 700; margin: 0; }
 .printable__brand { font-size: 13px; color: #666; letter-spacing: 1px; text-transform: uppercase; }
 .printable__body { font-size: 14px; }
-.printable__footer { margin-top: var(--space-4); font-size: 11px; text-align: center; border-top: 1px solid #ddd; padding-top: var(--space-2); }
+.printable__footer {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  font-size: 11px;
+  text-align: center;
+  border-top: 1px solid #ddd;
+  padding-top: var(--space-2);
+}
+/* The mark (settings, print code, page) keeps to the right; the tagline
+   then keeps to the left. */
+.printable__mark { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* Memory printable sheet: a deck of square cards on a 245 mm sheet. The
    card size (mm) and the picture size are set inline (MemorySheet). The
@@ -4003,6 +4015,43 @@ a.side-switch__opt:focus-visible { outline: 2px solid var(--color-primary); outl
 @media (prefers-reduced-motion: reduce) { .sb-zoom { animation: none; } }
 /* The page renders at the A4 body width and is zoomed down. */
 .sb-preview__page { width: 190mm; zoom: 0.33; }
+/* All pages of a sheet, each with its label. */
+.sb-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 240px);
+  justify-content: center;
+  gap: var(--space-3);
+}
+.sb-page { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sb-page__label { font-size: 13px; font-weight: 700; color: var(--color-muted); }
+.sb-page .sb-preview { width: 100%; }
+/* A page that is not made yet: the size of a page. */
+.sb-page__blank { height: 270mm; background: white; }
+/* The print code: "Code 7K2Q ✎"; a tap gives a field. */
+.sb-code-row { justify-content: center; align-items: flex-start; gap: var(--space-2); flex-wrap: wrap; }
+.sb-code { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+.sb-code__chip, .sb-code__input {
+  min-height: 40px;
+  border: 1.5px dashed var(--color-border-strong);
+  border-radius: 999px;
+  font: inherit;
+  color: var(--color-text);
+}
+.sb-code__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--space-3);
+  background: transparent;
+  cursor: pointer;
+}
+.sb-code__chip:hover, .sb-code__chip:focus-visible { border-style: solid; }
+.sb-code__label { color: var(--color-muted); font-size: 13px; font-weight: 600; }
+.sb-code__value, .sb-code__input { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 700; letter-spacing: 0.08em; }
+.sb-code__pen { color: var(--color-muted); font-size: 13px; }
+.sb-code__input { width: 10ch; padding: 0 var(--space-2); text-align: center; text-transform: uppercase; border-style: solid; background: var(--color-surface); }
+.sb-code__input.is-bad { border-color: var(--color-hit); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-hit) 30%, transparent); }
+.sb-code__error { max-width: 26ch; color: var(--color-hit); font-size: 13px; font-weight: 600; text-align: center; }
 .sb-preview .printable, .sb-zoom__page .printable { border: none; margin: 0; }
 .sb-form { flex: 1 1 300px; display: flex; flex-direction: column; gap: var(--space-3); }
 .sb-form__row {
@@ -4497,6 +4546,10 @@ a.side-switch__opt:focus-visible { outline: 2px solid var(--color-primary); outl
   margin: 0;
 }
 .wbk-cover__date { font-size: 14pt; color: #555; }
+.wbk-cover__code { font-size: 10pt; color: #555; letter-spacing: 0.05em; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+/* The print window of a book: the book code and New pages. */
+.wbk-print-code { justify-content: center; align-items: flex-start; gap: var(--space-2); flex-wrap: wrap; }
+.wbk-print-hint { font-size: 14px; margin: 0; }
 .wbk-cover__brand {
   margin-top: 14mm;
   font-size: 11pt;
@@ -4795,7 +4848,8 @@ a.side-switch__opt:focus-visible { outline: 2px solid var(--color-primary); outl
 }
 .cat-dlg:focus { outline: none; }
 .cat-dlg:focus-visible { outline: 3px solid var(--color-primary); outline-offset: 2px; }
-.cat-dlg--add { width: min(100%, 720px); }
+/* The sheet panel: the form at the left, all pages at the right. */
+.cat-dlg--sheet { width: min(100%, 1100px); height: min(100%, 920px); }
 .cat-dlg__head {
   flex: none;
   display: flex;
@@ -4852,13 +4906,47 @@ a.side-switch__opt:focus-visible { outline: 2px solid var(--color-primary); outl
 @media (max-width: 560px) {
   .cat-dlg-backdrop { padding: 0; align-items: flex-end; }
   .cat-dlg { width: 100%; max-height: 88dvh; border-radius: var(--radius-md) var(--radius-md) 0 0; border-bottom: none; }
-  .cat-dlg-backdrop--add { align-items: stretch; }
-  .cat-dlg--add { height: 100%; max-height: none; border: none; border-radius: 0; }
+  .cat-dlg-backdrop--sheet { align-items: stretch; }
+  .cat-dlg--sheet { height: 100%; max-height: none; border: none; border-radius: 0; }
   .cat-dlg__foot { padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); }
   .cat-dlg__body { padding: var(--space-3); }
   /* The main button on its own line, under the page count and the link. */
   .cat-dlg__main { flex-basis: 100%; }
-  .cat-dlg--add .cat-dlg__main { min-height: 56px; font-size: 18px; }
+  .cat-dlg--sheet .cat-dlg__main { min-height: 52px; font-size: 17px; }
+}
+.cat-dlg--sheet .cat-dlg__main { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; text-align: center; }
+.cat-sheet { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-start; }
+.cat-sheet__side { flex: 1 1 320px; min-width: 0; }
+.cat-sheet__pages { flex: 1 1 500px; min-width: 0; }
+.cat-sheet__howto { border: 1.5px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); }
+.cat-sheet__howto > summary { cursor: pointer; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
+.cat-sheet__howto-body { margin-top: var(--space-2); }
+.cat-sheet__howto .rules-card { border: none; box-shadow: none; padding: 0; }
+.cat-sheet .side-link-row { justify-content: flex-start; margin-top: 0; }
+.cat-sheet__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-3);
+}
+.cat-sheet__controls .sb-code-row { margin-left: auto; }
+.cat-sheet__actions .cat-dlg__main { flex: 1 1 220px; }
+/* A phone: the pages in a row that scrolls sideways, over the form. */
+@media (max-width: 720px) {
+  .cat-sheet__pages { order: -1; flex-basis: 100%; }
+  .cat-sheet__pages .sb-pages {
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-auto-columns: 200px;
+    justify-content: start;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: var(--space-2);
+  }
+  .cat-sheet__pages .sb-page { scroll-snap-align: start; }
+  .cat-sheet__pages .sb-preview__page { zoom: 0.275; }
+  .cat-sheet__controls .sb-code-row { margin-left: 0; }
 }
 /* The list of the book: one line for each row, as on the workbook page. */
 .cat-list { display: flex; flex-direction: column; gap: var(--space-2); }

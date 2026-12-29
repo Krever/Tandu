@@ -13,6 +13,10 @@ enum Page:
   case Play
   /** The print hub: the workbook, the print catalog and paper. */
   case Print
+  /** The print hub with the panel of one sheet open. `id` is the activity
+    * id (or "paper"); `segment` is the URL segment of the sheet (see
+    * SheetBuilder.encodeSegment), or empty for the default sheet. */
+  case PrintSheet(id: String, segment: String = "")
   case Activity(id: String, path: List[String] = Nil)
   /** A tool. `path` is the rest of the URL after the tool id: the recipe
     * token of the Paper print page, or nothing. */
@@ -71,6 +75,35 @@ object Routing:
   private val routeCatalogLegacy: Route[Page.Print.type, Unit] =
     Route.staticPartial(Page.Print, root / "catalog" / endOfSegments)
 
+  /** The sheet panel: `/print/<id>/<segment>`, or `/print/<id>` for the
+    * default sheet. */
+  private val routePrintSheet: Route[Page.PrintSheet, (String, List[String])] =
+    Route[Page.PrintSheet, (String, List[String])](
+      encode = p => (p.id, if p.segment.isEmpty then Nil else List(p.segment)),
+      decode = (id, rest) => Page.PrintSheet(id, rest.headOption.getOrElse("")),
+      pattern = root / "print" / segment[String] / remainingSegments
+    )
+
+  /** The old print page of an activity, `/activity/<id>/print/<token>`:
+    * it opens the sheet panel. Only for an activity with a sheet; for the
+    * others the activity page shows (its chooser). It never encodes: Main
+    * then replaces the address. */
+  private val routeActivityPrintLegacy: Route[Page.PrintSheet, (String, List[String])] =
+    Route.applyPF[Page.PrintSheet, (String, List[String])](
+      matchEncode = PartialFunction.empty,
+      decode = { case (id, rest) if Sides.printable(id) => Page.PrintSheet(id, rest.headOption.getOrElse("")) },
+      pattern = root / "activity" / segment[String] / Sides.PrintMode / remainingSegments
+    )
+
+  /** The old Paper print page, `/tool/paper/<token>`: it opens the sheet
+    * panel of Paper. */
+  private val routePaperLegacy: Route[Page.PrintSheet, List[String]] =
+    Route.applyPF[Page.PrintSheet, List[String]](
+      matchEncode = PartialFunction.empty,
+      decode = { case rest => Page.PrintSheet("paper", rest.headOption.getOrElse("")) },
+      pattern = root / "tool" / "paper" / remainingSegments
+    )
+
   /** The path of the old catalog address. */
   val LegacyCatalogPath: String = "/catalog"
 
@@ -85,6 +118,7 @@ object Routing:
     case Page.Home               => "h"
     case Page.Play               => "p"
     case Page.Print              => "pr"
+    case Page.PrintSheet(i, seg) => s"ps:$i/$seg"
     case Page.Activity(i, Nil)   => s"a:$i"
     case Page.Activity(i, path)  => s"a:$i/${path.mkString("/")}"
     case Page.Tool(i, Nil)       => s"t:$i"
@@ -99,6 +133,11 @@ object Routing:
     else if s == "w" then Page.Workbook(None)
     // "c" is the history state of the old catalog page.
     else if s == "pr" || s == "c" then Page.Print
+    else if s.startsWith("ps:") then
+      s.drop(3).split("/", 2).toList match
+        case id :: seg :: _ => Page.PrintSheet(id, seg)
+        case id :: Nil      => Page.PrintSheet(id)
+        case Nil            => Page.Print
     else if s.startsWith("ws:") then Page.WorkbookShared(s.drop(3))
     else if s.startsWith("w:") then Page.Workbook(Option.when(s.drop(2).nonEmpty)(s.drop(2)))
     else if s.startsWith("a:") then
@@ -113,7 +152,8 @@ object Routing:
     else Page.Home
 
   val router: Router[Page] = new Router[Page](
-    routes = List(routeHome, routePlay, routePrint, routeCatalogLegacy, routeWorkbookList, routeWorkbookShared, routeWorkbookEditor, routeActivity, routeTool),
+    routes = List(routeHome, routePlay, routePrint, routePrintSheet, routeCatalogLegacy, routeWorkbookList, routeWorkbookShared,
+      routeWorkbookEditor, routeActivityPrintLegacy, routeActivity, routePaperLegacy, routeTool),
     serializePage = serialize,
     deserializePage = deserialize,
     getPageTitle = _ => "Tandu",
@@ -132,6 +172,9 @@ object Routing:
     case Page.Home            => s.appTitle
     case Page.Play            => s"${s.sides.play} — ${s.appTitle}"
     case Page.Print           => s"${s.sides.print} — ${s.appTitle}"
+    case Page.PrintSheet(id, _) =>
+      Registry.byId(id).map(_.name(s)).orElse(Tools.byId(id).map(_.name(s)))
+        .fold(s"${s.sides.print} — ${s.appTitle}")(n => s"$n — ${s.appTitle}")
     case Page.Activity(id, _) =>
       Registry.byId(id).map(a => s"${a.name(s)} — ${s.appTitle}").getOrElse(s.appTitle)
     case Page.Tool(id, _)     =>

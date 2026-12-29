@@ -5,7 +5,7 @@ import tandu.AppState
 import tandu.activities.battleships.{Board, Domain}
 import tandu.activities.battleships.Domain.{Cell, EnemyView, Fleet, ShotResult, randomFleet}
 import tandu.i18n.Strings
-import tandu.ui.{Components, Mode, ModeChooser, RulesCard, SheetBuilder}
+import tandu.ui.{Components, Mode, ModeChooser, SheetBuilder}
 import tandu.ui.Components.s
 
 object Battleships extends Activity:
@@ -243,4 +243,4 @@ object Battleships extends Activity:
   /** The print page: the rules card on the screen, then the sheet builder
     * (board, ships, ships already placed). There is no rules print. */
   private def renderOffline(): HtmlElement =
-    SheetBuilder.printPage(BattleshipsSheet.sheetSpec, id, RulesCard.render(List(RulesCard.fromRules(_.offline.battleships.rules))))
+    SheetBuilder.toPanel(id)

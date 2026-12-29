@@ -49,10 +49,14 @@ object Printable:
     if waits.isEmpty then go()
     else DomExt.afterOrTimeout(js.Promise.all(js.Array(waits*)), DecodeTimeoutMs)(() => go())
 
+  /** One A4 page: the title, the body and the footer. `mark` is a short
+    * text at the right of the footer, for example the print code of the
+    * page ("Medium · Code 7K2Q · 2/4"); an empty mark is not shown. */
   def render(
       title: Strings => String,
       body: HtmlElement,
-      pageBreakAfter: Boolean = false
+      pageBreakAfter: Boolean = false,
+      mark: Strings => String = _ => ""
   ): HtmlElement =
     div(
       cls := "printable",
@@ -65,7 +69,9 @@ object Printable:
       div(cls := "printable__body", body),
       footerTag(
         cls := "printable__footer muted",
-        child.text <-- AppState.strings.map(s => s"${s.appTitle} — ${s.tagline}")
+        span(cls := "printable__tagline", child.text <-- AppState.strings.map(s => s"${s.appTitle} — ${s.tagline}")),
+        child <-- AppState.strings.map(mark).map(m =>
+          if m.isEmpty then emptyNode else span(cls := "printable__mark", dataAttr("testid") := "page-mark", m))
       )
     )
 

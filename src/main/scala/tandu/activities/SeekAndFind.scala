@@ -4,7 +4,7 @@ import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import tandu.{AppState, Page, Routing}
 import tandu.i18n.Strings
-import tandu.ui.{Components, Mode, ModeChooser, Pictures, RulesCard, SheetBuilder}
+import tandu.ui.{Components, Mode, ModeChooser, Pictures, SheetBuilder}
 import tandu.ui.SheetBuilder.{clamp, named, MaxPages}
 import tandu.ui.Components.s
 
@@ -677,9 +677,9 @@ object SeekAndFind extends Activity:
     newLabel = _.seekAndFind.newGame
   )
 
-  /** The sheet builder (see [[SheetBuilder.printPage]]). */
+  /** The print mode: it opens the sheet panel (see [[SheetBuilder.toPanel]]). */
   private def renderOffline(): HtmlElement =
-    SheetBuilder.printPage(sheetSpec, id, RulesCard.render(List(RulesCard.fromRules(_.offline.seekAndFind.rules))))
+    SheetBuilder.toPanel(id)
 
   // ---------- sheet builder form ----------
 

@@ -20,11 +20,11 @@ test("presets fill the form and the URL", async ({ page }) => {
   await expect(page.getByTestId("lt-size-big")).toHaveClass(/is-active/)
 
   await page.getByTestId("lt-preset-medium").click()
-  await expect(page).toHaveURL(/\/print\/t~a-\.fade\.small\.cols2$/)
+  await expect(page).toHaveURL(/\/print\/letter-tracing\/t~a-\.fade\.small\.cols2_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("lt-cols2")).toHaveAttribute("aria-pressed", "true")
 
   await page.getByTestId("lt-preset-hard").click()
-  await expect(page).toHaveURL(/\/print\/words\.write\.small$/)
+  await expect(page).toHaveURL(/\/print\/letter-tracing\/words\.write\.small_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("lt-mode-words")).toHaveClass(/is-active/)
   await expect(page.getByTestId("lt-items")).toBeHidden()
 })
@@ -38,7 +38,7 @@ test("the URL recipe is read back", async ({ page }) => {
   for (const f of ["pairs", "random"]) await expect(page.getByTestId(`lt-${f}`)).toHaveAttribute("aria-pressed", "true")
   await expect(page.getByTestId("lt-cols2")).toHaveAttribute("aria-pressed", "false")
   await expect(page.getByTestId("lt-mode-text")).toHaveClass(/is-active/)
-  await expect(page.getByTestId("lt-page-label")).toHaveText("1 / 2")
+  await expect(page.getByTestId("lt-preview").locator(".sb-page")).toHaveCount(2)
 })
 
 test("odd signs in the field survive the URL", async ({ page }) => {
@@ -55,7 +55,7 @@ test("picture words mode hides what it does not use; own text comes back after",
   await english(page)
   await page.goto("/activity/letter-tracing/print/t~m-p.trace.big")
   await page.getByTestId("lt-mode-words").click()
-  await expect(page).toHaveURL(/t~m-p\.words\.trace\.big$/)
+  await expect(page).toHaveURL(/t~m-p\.words\.trace\.big_[0-9A-Z]{4}$/)
   for (const id of ["lt-items", "lt-fill-upper", "lt-pairs", "lt-random"]) await expect(page.getByTestId(id)).toBeHidden()
   for (const id of ["lt-guide-trace", "lt-size-big", "lt-cols2"]) await expect(page.getByTestId(id)).toBeVisible()
   const rows = page.getByTestId("lt-preview").locator(".lts-row")

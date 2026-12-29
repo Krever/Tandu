@@ -105,15 +105,22 @@ class PaperSheetSpec extends AnyFunSuite:
     assert(!sheetSpec.colour)
   }
 
-  test("the print route of the tool: /tool/paper/<token>") {
-    val route = PrintRoute.Tool("paper")
-    val _ = assert(route.pageOf("hand.l") == Page.Tool("paper", List("hand.l")))
-    val _ = assert(route.tokenOf(Page.Tool("paper", List("hand.l.p2"))).contains("hand.l.p2"))
-    val _ = assert(route.tokenOf(Page.Tool("paper")).isEmpty)
-    val _ = assert(route.tokenOf(Page.Tool("dice", List("x"))).isEmpty)
-    val _ = assert(route.tokenOf(Page.Activity("paper", List("print", "x"))).isEmpty)
-    val act = PrintRoute.Activity("maze")
-    val _ = assert(act.pageOf("t") == Page.Activity("maze", List("print", "t")))
-    val _ = assert(act.tokenOf(Page.Activity("maze", List("print", "t"))).contains("t"))
-    assert(act.tokenOf(Page.Tool("maze", List("t"))).isEmpty)
+  test("the panel of a sheet: /print/<id>/<segment>, for an activity and for Paper") {
+    val _ = assert(PrintRoute.Tool("paper").pageOf("hand.l") == Page.PrintSheet("paper", "hand.l"))
+    assert(PrintRoute.Activity("maze").pageOf("t") == Page.PrintSheet("maze", "t"))
+  }
+
+  test("the URL segment of a sheet keeps the token, the page count and the code") {
+    val seg = SheetBuilder.encodeSegment("hand.l", 3, 12345)
+    val _ = assert(seg == s"hand.l.p3_${tandu.ui.PrintCode.show(12345)}")
+    val _ = assert(SheetBuilder.decodeCode(seg).contains(12345))
+    val _ = assert(SheetBuilder.withoutCode(seg) == "hand.l.p3")
+    val _ = assert(SheetBuilder.decodePages(SheetBuilder.withoutCode(seg)) == 3)
+    val _ = assert(SheetBuilder.decodeCode("hand.l.p3").isEmpty)
+    val _ = assert(SheetBuilder.decodeCode("hand.l_XYZ").isEmpty)
+    val _ = assert(SheetBuilder.encodeSegment("hand.l", 1, 0) == "hand.l_0000")
+    // A Letter Tracing token has '~': it is not the code mark.
+    val lt = SheetBuilder.encodeSegment("t~a-.fade.small", 2, 7)
+    val _ = assert(SheetBuilder.withoutCode(lt) == "t~a-.fade.small.p2")
+    assert(SheetBuilder.decodeCode(lt).contains(7))
   }

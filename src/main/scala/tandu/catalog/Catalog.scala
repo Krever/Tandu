@@ -5,7 +5,7 @@ import tandu.Page
 import tandu.activities.{BattleshipsSheet, CategoriesSheet, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, MemorySheet, Registry, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.tools.PaperSheet
-import tandu.ui.{Pictures, Printable, SheetBuilder}
+import tandu.ui.{Pictures, Printable, RulesCard, SheetBuilder}
 import tandu.workbook.Workbook
 
 /** The print catalog: one example page for each kind of printable page
@@ -23,14 +23,14 @@ object Catalog:
     def title: Strings => String
     /** The page body from the seed, in the language `lang`. */
     def body(lang: Lang, seed: Long): HtmlElement
-    /** The print page of the activity; None when the activity has none. */
+    /** The sheet panel of the activity; None when the activity has none. */
     def open: Option[Page]
     /** The workbook row with this recipe; None when the workbook has no
       * source for it. */
     def row: Option[Workbook.Row]
 
   /** A page of a sheet builder: a recipe token of `spec`. Open goes to the
-    * print page at `route` with the token; the workbook row (of the
+    * sheet panel at `route` with the token; the workbook row (of the
     * workbook source `sourceId`; None when the workbook has no source for
     * the activity) has the token too. */
   final case class Sheet[C, P](route: SheetBuilder.PrintRoute, sourceId: Option[String], spec: SheetBuilder.Spec[C, P], token: String,
@@ -87,12 +87,23 @@ object Catalog:
 
   // ---------- helpers ----------
 
-  /** The entries of one sheet builder activity (or tool). */
-  private final case class Builder[C, P](route: SheetBuilder.PrintRoute, sourceId: Option[String], spec: SheetBuilder.Spec[C, P],
-      waitFont: Boolean = false):
+  /** One sheet builder activity (or tool): the panel id and route, the
+    * workbook source (None when the workbook has no source for it), the
+    * spec, and the "How to play" part of its panel (None when it has
+    * none). */
+  final case class SheetKind[C, P](route: SheetBuilder.PrintRoute, sourceId: Option[String], spec: SheetBuilder.Spec[C, P],
+      waitFont: Boolean = false, intro: Option[() => HtmlElement] = None):
     def activityId: String = route.id
 
     def preset(presetId: String): SheetBuilder.Preset[C] = spec.presets.find(_.presetId == presetId).get
+
+    /** The token of the recipe of `token` (unknown parts dropped); for an
+      * empty token, the token of the first preset (the panel's default). */
+    def canonical(token: String): String =
+      spec.encode(if token.isEmpty then spec.presets.head.config else spec.decode(token))
+
+    /** The sheet panel parts, from a URL segment. */
+    def panel(segment: String): SheetBuilder.Panel = SheetBuilder.panel(spec, segment)
 
     /** An entry from a preset, changed by `tweak`. With `tag`, the preset
       * name is the level tag. */
@@ -104,35 +115,39 @@ object Catalog:
     def token(key: String, name: Strings => String, token: String): Entry =
       Entry(key, activityId, name, None, Sheet(route, sourceId, spec, token, waitFont))
 
-  /** The entries of the print page of an activity. */
-  private def activity[C, P](id: String, sourceId: Option[String], spec: SheetBuilder.Spec[C, P], waitFont: Boolean = false): Builder[C, P] =
-    Builder(SheetBuilder.PrintRoute.Activity(id), sourceId, spec, waitFont)
+  /** The sheet kind of the print page of an activity, with the rules card
+    * of `rules` as its "How to play". */
+  private def activity[C, P](id: String, sourceId: Option[String], spec: SheetBuilder.Spec[C, P], waitFont: Boolean = false,
+      rules: Option[Strings => Strings.Rules] = None): SheetKind[C, P] =
+    SheetKind(SheetBuilder.PrintRoute.Activity(id), sourceId, spec, waitFont,
+      rules.map(r => () => RulesCard.render(List(RulesCard.fromRules(r)))))
 
   // ---------- the entries ----------
 
   private val letters = activity("letter-tracing", Some("letter-tracing"), LetterTracingSheet.sheetSpec)
-  private val seek = activity("seek-and-find", Some("seek-and-find"), SeekAndFind.sheetSpec)
-  private val sudoku = activity("sudoku", Some("sudoku"), SudokuSheet.sheetSpec)
-  private val maze = activity("maze", Some("maze"), Maze.sheetSpec)
-  private val robot = activity("guide-robot", Some("guide-robot"), GuideRobotSheet.sheetSpec)
+  private val seek = activity("seek-and-find", Some("seek-and-find"), SeekAndFind.sheetSpec, rules = Some(_.offline.seekAndFind.rules))
+  private val sudoku = activity("sudoku", Some("sudoku"), SudokuSheet.sheetSpec, rules = Some(_.offline.sudoku.rules))
+  private val maze = activity("maze", Some("maze"), Maze.sheetSpec, rules = Some(_.offline.maze.rules))
+  private val robot = activity("guide-robot", Some("guide-robot"), GuideRobotSheet.sheetSpec, rules = Some(_.offline.guideRobot.rules))
   private val math = activity("math-practice", Some("math"), MathSheet.sheetSpec)
   private val word = activity("word-builder", Some("word-builder"), WordSheet.sheetSpec)
   /** Memory is not in the workbook: its catalog card has no workbook row. */
-  private val memory = activity("memory", None, MemorySheet.sheetSpec)
-  private val wordSearch = activity("word-search", Some("word-search"), WordSearchSheet.sheetSpec)
+  private val memory = activity("memory", None, MemorySheet.sheetSpec, rules = Some(_.offline.memory.rules))
+  private val wordSearch = activity("word-search", Some("word-search"), WordSearchSheet.sheetSpec, rules = Some(_.offline.wordSearch.rules))
   private val grids = activity("tic-tac-toe", Some("tic-tac-toe"), TicTacToeSheet.sheetSpec)
-  private val battleships = activity("battleships", Some("battleships"), BattleshipsSheet.sheetSpec)
+  private val battleships = activity("battleships", Some("battleships"), BattleshipsSheet.sheetSpec, rules = Some(_.offline.battleships.rules))
   /** Categories is not in the workbook: its catalog card has no workbook
     * row. */
-  private val categories = activity("categories", None, CategoriesSheet.sheetSpec)
+  private val categories =
+    activity("categories", None, CategoriesSheet.sheetSpec).copy(intro = Some(() => tandu.activities.Categories.printIntro()))
 
   /** Dot-to-Dot pages are traced from the picture font on a canvas: wait
     * until it can draw, or the first trace uses another font and gives
     * other dots. */
-  private val dots = activity("dot-to-dot", Some("dot-to-dot"), DotToDotSheet.sheetSpec, waitFont = true)
+  private val dots = activity("dot-to-dot", Some("dot-to-dot"), DotToDotSheet.sheetSpec, waitFont = true, rules = Some(_.offline.dotToDot.rules))
 
   /** Paper is a tool: its cards open `/tool/paper/<token>`. */
-  private val paper = Builder(SheetBuilder.PrintRoute.Tool("paper"), Some("paper"), PaperSheet.sheetSpec)
+  private val paper = SheetKind(SheetBuilder.PrintRoute.Tool("paper"), Some("paper"), PaperSheet.sheetSpec)
 
   val entries: Vector[Entry] =
     import MathSheet.PageType as M
@@ -186,10 +201,17 @@ object Catalog:
       categories.token("categories", _.categoriesGame.name, CategoriesSheet.encodeConfig(CategoriesSheet.defaultConfig)).copy(kind = Kind.ToPlay)
     )
 
+  /** The sheet kinds by panel id: each activity (and Paper) with a sheet
+    * panel. */
+  val sheets: Map[String, SheetKind[?, ?]] =
+    List(letters, seek, sudoku, maze, robot, math, word, memory, wordSearch, grids, battleships, categories, dots, paper)
+      .map(k => k.activityId -> k).toMap
+
   /** The entries with their numbers, from 1. */
   val numbered: Vector[(Int, Entry)] = entries.zipWithIndex.map((e, i) => (i + 1, e))
 
-  private def groupOf(id: String): Group =
+  /** The group header of the activity (or "paper") `id`. */
+  def groupOf(id: String): Group =
     if id == "paper" then Group("paper", "📄", "sky", _.workbook.paperName)
     else
       val a = Registry.byId(id).get

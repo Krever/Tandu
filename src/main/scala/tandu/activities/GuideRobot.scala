@@ -4,7 +4,7 @@ import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import tandu.{AppState, Page, Routing}
 import tandu.i18n.Strings
-import tandu.ui.{Components, Mode, ModeChooser, RulesCard, SheetBuilder}
+import tandu.ui.{Components, Mode, ModeChooser, SheetBuilder}
 import tandu.ui.Components.s
 import tandu.ui.DomExt.*
 
@@ -231,11 +231,7 @@ object GuideRobot extends Activity:
         label = _.mode.offline,
         materials = List(_.offline.materials.printer, _.offline.materials.paperPen),
         hint = Some(_.offline.guideRobot.sheetHint),
-        render = () => SheetBuilder.printPage(
-          GuideRobotSheet.sheetSpec,
-          id,
-          RulesCard.render(List(RulesCard.fromRules(_.offline.guideRobot.rules)))
-        )
+        render = () => SheetBuilder.toPanel(id)
       )
     ))
 

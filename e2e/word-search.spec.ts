@@ -19,7 +19,7 @@ test("presets fill the form, the preview follows, print matches it", async ({ pa
   await page.getByTestId("ws-preset-hard").click()
   await expect(grids).toHaveCount(1)
   expect(await cells(grids.first())).toHaveLength(169)
-  await expect(page).toHaveURL(/\/print\/pp1\.s13\.w10\.diag\.back$/)
+  await expect(page).toHaveURL(/\/print\/word-search\/pp1\.s13\.w10\.diag\.back_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("ws-diagonal")).toHaveClass(/is-active/)
   await expect(page.getByTestId("ws-backwards")).toHaveClass(/is-active/)
   // The print copies are the preview (same seed).
@@ -46,19 +46,19 @@ test("the URL recipe is read back", async ({ page }) => {
   await expect(page.getByTestId("ws-backwards")).not.toHaveClass(/is-active/)
   await expect(page.getByTestId("ws-answers")).toHaveAttribute("aria-pressed", "true")
   // Two puzzle pages and one answer page.
-  await expect(page.getByTestId("ws-page-label")).toHaveText("1 / 3")
+  await expect(page.getByTestId("ws-preview").locator(".sb-page")).toHaveCount(3)
 })
 
 test("answers: off by default; on adds an answer page with every word marked", async ({ page }) => {
   await page.goto("/activity/word-search/print")
   const preview = page.getByTestId("ws-preview")
-  await expect(page.getByTestId("ws-page-label")).toBeHidden()
+  await expect(preview.locator(".sb-page")).toHaveCount(1)
   await page.getByTestId("ws-answers").click()
-  await expect(page.getByTestId("ws-page-label")).toHaveText("1 / 2")
-  const first = await cells(preview.locator(".word-search-print-grid").first())
-  const firstWords = await words(preview.locator(".word-search-print-board").first())
-  await page.getByTestId("ws-page-next").click()
-  const answers = preview.locator(".sb-answer")
+  await expect(preview.locator(".sb-page")).toHaveCount(2)
+  const puzzles = page.getByTestId("ws-page-0")
+  const first = await cells(puzzles.locator(".word-search-print-grid").first())
+  const firstWords = await words(puzzles.locator(".word-search-print-board").first())
+  const answers = page.getByTestId("ws-page-1").locator(".sb-answer")
   await expect(answers).toHaveCount(4)
   await expect(answers.first().locator(".sb-answer__label")).toHaveText("1·1")
   // The same grid, with one mark for each word.
@@ -70,7 +70,7 @@ test("pages with answers print the puzzle pages and the answer page", async ({ p
   await page.goto("/activity/word-search/print")
   await page.getByTestId("ws-answers").click()
   await stepperPlus(page, "ws-pages").click()
-  await expect(page.getByTestId("ws-page-label")).toHaveText("1 / 3")
+  await expect(page.getByTestId("ws-preview").locator(".sb-page")).toHaveCount(3)
   await startPrinting(page)
   await expect(page.locator(".print-only .word-search-print-sheet")).toHaveCount(2)
   await expect(page.locator(".print-only .sb-answer")).toHaveCount(8)
@@ -82,15 +82,17 @@ test("a change of the app language makes new pages in that language", async ({ p
   const board = page.getByTestId("ws-preview").locator(".word-search-print-board").first()
   const before = await words(board)
   expect(before.length).toBe(6)
-  await page.locator(".corner-menu__toggle").click()
-  await page.locator('.corner-menu__lang[aria-label="Polski"]').click()
+  // The sheet panel is a modal window over the corner menu: the clicks go
+  // to the menu buttons directly.
+  await page.locator(".corner-menu__toggle").dispatchEvent("click")
+  await page.locator('.corner-menu__lang[aria-label="Polski"]').dispatchEvent("click")
   await expect.poll(async () => (await words(board)).join(",")).not.toBe(before.join(","))
   await expect(page.getByTestId("ws-preview").locator(".printable__title")).not.toHaveText(/Word Search/)
 })
 
 test("a full answer page (20 answers) fits on one A4 sheet", async ({ page }) => {
   await page.goto("/activity/word-search/print/pp4.s12.w12.diag.back.ans.p5")
-  await expect(page.getByTestId("ws-page-label")).toHaveText("1 / 6")
+  await expect(page.getByTestId("ws-preview").locator(".sb-page")).toHaveCount(6)
   await startPrinting(page)
   await printA4(page)
   const answerPage = page.locator(".print-only .printable").last()

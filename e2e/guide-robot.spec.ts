@@ -30,7 +30,7 @@ test("presets fill the form, the preview follows, print matches it", async ({ pa
   await expect(preview.locator(".robot-print-item--stop")).toHaveCount(0)
   await expect(preview.locator(".robot-print-key").first()).toContainText("↺")
   await expect(preview.locator(".robot-print-key").first()).toContainText("↻")
-  await expect(page).toHaveURL(/\/print\/write\.pp4\.s6\.turns\.w6\.l8$/)
+  await expect(page).toHaveURL(/\/print\/guide-robot\/write\.pp4\.s6\.turns\.w6\.l8_[0-9A-Z]{4}$/)
   // The print copies are the preview (same seed).
   await startPrinting(page)
   expect(await cells(page.locator(".print-only .robot-print-board").first()))
@@ -54,23 +54,23 @@ test("the URL recipe is read back", async ({ page }) => {
   await expect(page.getByTestId("gr-commands-turns")).toHaveClass(/is-active/)
   await expect(page.getByTestId("gr-answers")).toHaveAttribute("aria-pressed", "true")
   // Two pages of boards and one answer page.
-  await expect(page.getByTestId("gr-page-label")).toHaveText("1 / 3")
+  await expect(page.getByTestId("gr-preview").locator(".sb-page")).toHaveCount(3)
 })
 
 test("answers: Write answers show a program, Stop answers mark the end cell", async ({ page }) => {
   await page.goto("/activity/guide-robot/print")
   await page.getByTestId("gr-answers").click()
-  await page.getByTestId("gr-page-next").click()
-  const answers = page.getByTestId("gr-preview").locator(".sb-answer")
+  const answerPage = page.getByTestId("gr-page-1")
+  const answers = answerPage.locator(".sb-answer")
   await expect(answers).toHaveCount(4)
   await expect(answers.first().locator(".sb-answer__label")).toHaveText("1·1")
-  await expect(page.getByTestId("gr-preview").locator(".robot-answer-program")).toHaveCount(2)
-  await expect(page.getByTestId("gr-preview").locator(".robot-answer-end")).toHaveCount(2)
+  await expect(answerPage.locator(".robot-answer-program")).toHaveCount(2)
+  await expect(answerPage.locator(".robot-answer-end")).toHaveCount(2)
 })
 
 test("a full answer page (16 answers) fits on one A4 sheet", async ({ page }) => {
   await page.goto("/activity/guide-robot/print/write.pp4.s6.turns.w6.l8.ans.p4")
-  await expect(page.getByTestId("gr-page-label")).toHaveText("1 / 5")
+  await expect(page.getByTestId("gr-preview").locator(".sb-page")).toHaveCount(5)
   await startPrinting(page)
   await printA4(page)
   const answerPage = page.locator(".print-only .printable").last()

@@ -32,21 +32,20 @@ object Categories extends Activity:
         label = _.mode.offline,
         materials = List(_.offline.materials.printer, _.offline.materials.paperPen),
         hint = Some(_.offline.categories.curatedNote),
-        render = () => renderOffline()
+        render = () => SheetBuilder.toPanel(id)
       )
     ))
 
-  /** The print page: the rules card, the letter roller and the timer (for
-    * the game on paper) on the screen, then the sheet builder (categories
-    * and rounds). */
-  private def renderOffline(): HtmlElement =
+  /** The "How to play" part of the sheet panel: the rules card, the letter
+    * roller and the timer, for the game on paper. */
+  def printIntro(): HtmlElement =
     val letterRoller = new Roller[Char]
     val letter: Var[Char] = Var(letterRoller.next(CategoryBank.lettersFor(AppState.lang.now())))
 
     def nextLetter(): Unit =
       letter.set(letterRoller.next(CategoryBank.lettersFor(AppState.lang.now())))
 
-    val intro = div(
+    div(
       cls := "stack-lg",
       AppState.lang.signal.changes --> (_ => nextLetter()),
       RulesCard.render(List(RulesCard.fromRules(_.offline.categories.rules))),
@@ -66,7 +65,6 @@ object Categories extends Activity:
       ),
       Timer.render(180)
     )
-    SheetBuilder.printPage(CategoriesSheet.sheetSpec, id, intro)
 
   private def renderInApp(): HtmlElement =
     val promptRoller = new Roller[String]

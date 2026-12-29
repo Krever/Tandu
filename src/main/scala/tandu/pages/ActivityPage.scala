@@ -41,7 +41,7 @@ object ActivityPage:
       child <-- onPrint.map {
         case _ if !printable => emptyNode
         case true  => Components.crossLink(_.sides.alsoPlayable, Page.Activity(a.id), "also-playable")
-        case false => Components.crossLink(_.sides.alsoPrintable, Page.Activity(a.id, List(Sides.PrintMode)), "also-printable")
+        case false => Components.crossLink(_.sides.alsoPrintable, Page.PrintSheet(a.id), "also-printable")
       },
       a.render(),
       // "Suggest another" is for play; a print page has none.

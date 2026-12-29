@@ -5,6 +5,7 @@ import org.scalajs.dom
 import tandu.{AppState, Page, Routing, Storage}
 import tandu.catalog.{Cart, Catalog}
 import tandu.catalog.Catalog.{Entry, Filter, Group, Kind}
+import tandu.activities.Registry
 import tandu.ui.{Components, Pictures, Printable, SheetBuilder}
 import tandu.ui.Components.s
 import tandu.workbook.Workbook
@@ -13,10 +14,10 @@ import tandu.workbook.Workbook.{Codec, Recipe, Row}
 
 
 /** The print catalog page: the filter chips, then the examples in groups,
-  * each with its number. A tap on an example opens its print page; a small
-  * button under it opens the add window, which adds the sheet to the
-  * current book. The book bar at the bottom shows the current book. The
-  * numbers are the same on the screen and on paper, with each filter. */
+  * each with its number. A tap on an example opens its sheet panel: the
+  * settings, all pages that will print, Print and Add to book. The book
+  * bar at the bottom shows the current book. The numbers are the same on
+  * the screen and on paper, with each filter. */
 object CatalogPage:
 
   /** A thumbnail is drawn when it comes this near the screen. */
@@ -27,6 +28,8 @@ object CatalogPage:
   def body(): HtmlElement =
     // The current book, the saved books and the open windows.
     val cart = CartState()
+    // The sheet panel that the address opens.
+    val sheet = SheetState()
     // The print copies exist only while printing, so the screen page
     // stays light.
     val printing = Var(false)
@@ -34,13 +37,15 @@ object CatalogPage:
     val filter = Var(Storage.loadCatalogFilter().fold(Filter.All)(Filter.decode))
     // The group sections are made once and stay in the page: a change of
     // the filter only shows or hides them, so their drawn pages stay.
-    val sections = Catalog.groups.map((g, es) => (g, es.head._2.kind, group(g, es, cart)))
+    val sections = Catalog.groups.map((g, es) => (g, es.head._2.kind, group(g, es, cart, sheet)))
     val playHead = kindHead(dataAttr("testid") := "cat-play-head", cls := "cat-kind-head no-print")
     sectionTag(
       cls := "stack-lg cat-body",
-      // Ctrl+P and the browser menu print too, not only the button.
-      windowEvents(_.onBeforePrint) --> (_ => printing.set(true)),
+      // Ctrl+P and the browser menu print too, not only the button. While
+      // a sheet panel is open, they print the sheet (the panel does it).
+      windowEvents(_.onBeforePrint) --> (_ => if sheet.open.now().isEmpty then printing.set(true)),
       windowEvents(_.onAfterPrint) --> (_ => printing.set(false)),
+      Routing.router.currentPageSignal --> (sheet.follow(_)),
       div(
         cls := "cat-head no-print",
         h2(cls := "h2", child.text <-- s(_.catalog.title)),
@@ -54,7 +59,9 @@ object CatalogPage:
           printing.set(true)
           Printable.print()
         }).amend(dataAttr("testid") := "cat-print"),
-        Pictures.bwToggle()
+        // While a sheet panel is open, its own switch is the one: one
+        // switch for the same setting in the page.
+        child <-- sheet.open.signal.map(_.isEmpty).distinct.map(on => if on then Pictures.bwToggle() else emptyNode)
       ),
       div(
         cls := "cat-filter no-print",
@@ -78,7 +85,9 @@ object CatalogPage:
         else Vector(shown)
       },
       bookBar(cart),
-      layersView(cart),
+      // Before the windows: the choice of book opens over the panel.
+      child <-- sheet.open.signal.distinct.map(_.fold(emptyNode)(sheetPanel(cart, sheet, _))),
+      layersView(cart, sheet),
       div(
         cls := "print-only",
         // Distinct: the beforeprint of the Print button's own dialog sets
@@ -91,7 +100,7 @@ object CatalogPage:
   private def kindHead(mods: Modifier[HtmlElement]*): HtmlElement =
     h2(mods, child.text <-- s(str => s"✂️ ${str.catalog.toPlay}"))
 
-  private def group(g: Group, entries: Vector[(Int, Entry)], cart: CartState): HtmlElement =
+  private def group(g: Group, entries: Vector[(Int, Entry)], cart: CartState, sheet: SheetState): HtmlElement =
     sectionTag(
       cls := "cat-group no-print",
       h2(
@@ -99,14 +108,13 @@ object CatalogPage:
         span(cls := s"cat-group__glyph activity-card--${g.tint}", aria.hidden := true, g.glyph),
         span(cls := "cat-group__title", child.text <-- s(g.name))
       ),
-      div(cls := "cat-grid", entries.map((n, e) => card(n, e, cart)))
+      div(cls := "cat-grid", entries.map((n, e) => card(n, e, cart, sheet)))
     )
 
-  /** One example: a link to its print page (the page picture, the number
-    * and the name), then the "Add to workbook" button, outside the link,
-    * and the badge when the current book has the sheet. An entry with no
-    * print page has a card that is not a link. */
-  private def card(n: Int, e: Entry, cart: CartState): HtmlElement =
+  /** One example: a link to its sheet panel (the page picture, the number
+    * and the name), then the badge when the current book has the sheet. An
+    * entry with no panel has a card that is not a link. */
+  private def card(n: Int, e: Entry, cart: CartState, sheet: SheetState): HtmlElement =
     val body = Seq(thumb(e, lazyDraw = true), caption(n, e, opens = e.source.open.isDefined))
     div(
       cls := "cat-card",
@@ -122,24 +130,12 @@ object CatalogPage:
             // (a new tab) is the browser's.
             onClick.filter(ev => ev.button == 0 && !(ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey)) --> { ev =>
               ev.preventDefault()
-              Routing.go(p)
+              sheet.openFrom(p)
             },
             body
           )
         case None => div(cls := "cat-card__body", body),
-      e.source.row.map(row =>
-        div(
-          cls := "cat-card__actions",
-          button(
-            typ := "button",
-            cls := "cat-add",
-            dataAttr("testid") := s"cat-add-$n",
-            htmlAttr("aria-haspopup", com.raquo.laminar.codecs.StringAsIsCodec) := "dialog",
-            child.text <-- s(str => s"＋ ${str.catalog.addToWorkbook}"),
-            onClick --> (_ => cart.open(Layer.Add(n, e)))
-          ),
-          badge(n, row, cart)
-        ))
+      e.source.row.map(row => div(cls := "cat-card__actions", badge(n, row, cart)))
     )
 
   /** "✓ in book", or "✓ ×2" for two rows: the rows of the current book
@@ -297,8 +293,6 @@ object CatalogPage:
     case Book
     /** The choice of the current book: the saved books and "New book". */
     case Chooser
-    /** The add window of the example `e` with the number `n`. */
-    case Add(n: Int, e: Entry)
 
   /** The book cart of one visit of the catalog: the saved books, the
     * current book and the open windows. Each change saves the books at
@@ -356,6 +350,9 @@ object CatalogPage:
     /** The name of the current book as it is typed (not trimmed). */
     val currentName: Signal[String] = current.map(_.fold("")(_.name))
 
+    /** True when a sheet panel is open under the windows. */
+    def overPanel(): Boolean = dom.document.querySelector(".cat-dlg--sheet") != null
+
   private def bookName(b: Recipe): tandu.i18n.Strings => String =
     str => if b.name.trim.nonEmpty then b.name.trim else str.workbook.unnamedBook
 
@@ -388,7 +385,7 @@ object CatalogPage:
   /** The open windows, and the key and the scroll rules for them: Esc
     * closes the window on top (not when an enlarged preview page is open:
     * Esc closes that page), and the page under a window does not scroll. */
-  private def layersView(cart: CartState): Modifier[HtmlElement] =
+  private def layersView(cart: CartState, sheet: SheetState): Modifier[HtmlElement] =
     def lock(on: Boolean): Unit =
       val _ = dom.document.documentElement.classList.toggle("cat-modal-open", on)
     Seq(
@@ -396,15 +393,15 @@ object CatalogPage:
         l match
           case Layer.Book    => bookList(cart)
           case Layer.Chooser => chooser(cart)
-          case Layer.Add(n, e) => addWindow(cart, n, e)
       },
       // This handler starts with the catalog. The Esc handler of an
       // enlarged page starts later, so it runs after this one: at this
       // time the enlarged page is still in the document.
-      documentEvents(_.onKeyDown).filter(ev => ev.key == "Escape" && cart.layers.now().nonEmpty) --> { _ =>
-        if dom.document.querySelector(".sb-zoom") == null then cart.close()
+      documentEvents(_.onKeyDown).filter(ev => ev.key == "Escape" && (cart.layers.now().nonEmpty || sheet.open.now().isDefined)) --> { _ =>
+        if dom.document.querySelector(".sb-zoom") == null then
+          if cart.layers.now().nonEmpty then cart.close() else sheet.close()
       },
-      cart.layers.signal.map(_.nonEmpty).distinct --> (on => lock(on)),
+      cart.layers.signal.combineWith(sheet.open.signal).map((ls, o) => ls.nonEmpty || o.isDefined).distinct --> (on => lock(on)),
       onUnmountCallback(_ => lock(false))
     )
 
@@ -412,14 +409,14 @@ object CatalogPage:
     * foot. It gets the focus when it opens. A click on the dimmed screen
     * around it closes it (a press that starts in the window and ends
     * outside it does not). */
-  private def dialog(cart: CartState, kind: String, testId: String, title: Modifier[HtmlElement], body: Modifier[HtmlElement],
+  private def dialog(close: () => Unit, kind: String, testId: String, title: Modifier[HtmlElement], body: Modifier[HtmlElement],
       foot: Modifier[HtmlElement]): HtmlElement =
     val titleId = s"cat-dlg-title-$kind"
     var pressedOutside = false
     div(
       cls := s"cat-dlg-backdrop cat-dlg-backdrop--$kind no-print",
       onMouseDown --> (ev => pressedOutside = ev.target == ev.currentTarget),
-      onClick.filter(ev => ev.target == ev.currentTarget && pressedOutside) --> (_ => cart.close()),
+      onClick.filter(ev => ev.target == ev.currentTarget && pressedOutside) --> (_ => close()),
       div(
         cls := s"cat-dlg cat-dlg--$kind",
         dataAttr("testid") := testId,
@@ -437,7 +434,7 @@ object CatalogPage:
             dataAttr("testid") := s"$testId-close",
             aria.label <-- s(_.common.close),
             "✕",
-            onClick --> (_ => cart.close())
+            onClick --> (_ => close())
           )
         ),
         div(cls := "cat-dlg__body", body),
@@ -530,7 +527,7 @@ object CatalogPage:
     def change(f: (Vector[Recipe], String) => Vector[Recipe]): Unit =
       cart.currentId.foreach(id => failed.set(!cart.save(f(cart.books.now(), id))))
     dialog(
-      cart, "list", "cat-list",
+      () => cart.close(), "list", "cat-list",
       title = Seq[Modifier[HtmlElement]](
         span(cls := "cat-dlg__emoji", aria.hidden := true, child.text <-- cart.current.map(_.fold("📖")(_.coverEmoji))),
         // The name of the book is a field: a new book gets its name here.
@@ -624,7 +621,7 @@ object CatalogPage:
       cart.choose(id)
       cart.close()
     dialog(
-      cart, "books", "cat-books",
+      () => cart.close(), "books", "cat-books",
       title = span(child.text <-- s(_.catalog.chooseBook)),
       body = div(
         cls := "cat-books",
@@ -654,9 +651,9 @@ object CatalogPage:
             if cart.save(next) then
               pick(id)
               // From the bar, the list opens, so the new book gets its name
-              // at once. Over the list or an add window, that window shows
+              // at once. Over the list or a sheet panel, that window shows
               // the name field of the new book.
-              if cart.layers.now().isEmpty then cart.open(Layer.Book)
+              if cart.layers.now().isEmpty && !cart.overPanel() then cart.open(Layer.Book)
             else failed.set(true)
           }
         )
@@ -664,76 +661,172 @@ object CatalogPage:
       foot = child <-- failed.signal.map(on => if on then p(cls := "cat-dlg__error", child.text <-- s(_.workbook.saveFailed)) else emptyNode)
     )
 
-  /** The add window of an example: its settings in the workbook form, with
-    * a live preview (they start from the example's settings), the number
-    * of pages, and "Add to <book>". The add puts the row at the end of the
-    * current book (of a new book when there is none) and closes the
-    * window. When the save fails, the window stays open. */
-  private def addWindow(cart: CartState, n: Int, e: Entry): HtmlElement =
-    val base = e.source.row.getOrElse(Row("", 1))
-    val settings = Workbook.byId(base.sourceId).flatMap(_._2.settings)
-    val token = Var(base.params.orElse(settings.map(_.default)).getOrElse(""))
-    val pages = Var(1)
+  // ---------- the sheet panel ----------
+
+  /** The sheet panel that is open: the panel id, the URL segment that
+    * opened it, and a number that is new for each opened panel. */
+  private final case class OpenSheet(id: String, segment: String, n: Int)
+
+  /** The sheet panel of the address: `/print/<id>/<segment>` opens it,
+    * `/print` closes it. The panel writes its own segment to the address
+    * on each change; that does not open a new panel. */
+  private final class SheetState:
+    val open: Var[Option[OpenSheet]] = Var(None)
+    /** The last segment that the panel wrote to the address. */
+    private var written: Option[String] = None
+    /** True when the panel opened with a new history entry (a tap on a
+      * card): then Close goes back in the history. */
+    private var pushed = false
+    /** The element with the focus when the panel opened. */
+    private var opener: Option[dom.HTMLElement] = None
+    private var count = 0
+
+    def follow(page: Page): Unit = page match
+      case Page.PrintSheet(id, seg) if Catalog.sheets.contains(id) =>
+        if !open.now().exists(o => o.id == id && (written.contains(seg) || o.segment == seg)) then
+          count += 1
+          written = None
+          open.set(Some(OpenSheet(id, seg, count)))
+      // No sheet with that id: the print hub.
+      case Page.PrintSheet(_, _) => Routing.replace(Page.Print)
+      case _ =>
+        pushed = false
+        written = None
+        if open.now().isDefined then
+          open.set(None)
+          opener.filter(el => dom.document.body.contains(el)).foreach(_.focus())
+          opener = None
+
+    /** Open the panel of `p` (a tap on a card). */
+    def openFrom(p: Page): Unit =
+      opener = Option(dom.document.activeElement).collect { case h: dom.HTMLElement => h }
+      pushed = true
+      Routing.go(p)
+
+    /** Keep the segment of the open panel in the address. Replace, not
+      * push: each change must not add a history entry. */
+    def write(id: String, seg: String): Unit =
+      written = Some(seg)
+      Routing.replace(Page.PrintSheet(id, seg))
+
+    def close(): Unit =
+      if pushed then
+        pushed = false
+        dom.window.history.back()
+      else Routing.replace(Page.Print)
+
+  /** The sheet panel: the "How to play" fold, the link to play on the
+    * screen, the presets and the form, all pages that will print; under
+    * them, the page count, black and white, the code and New, Print, and
+    * Add to book (when the workbook has the sheet). Add puts the sheet (its
+    * settings, page count and code, thus the same pages) at the end of the
+    * current book (of a new book when there is none) and closes the panel.
+    * When the save fails, the panel stays open. */
+  private def sheetPanel(cart: CartState, sheet: SheetState, o: OpenSheet): HtmlElement =
+    val kind = Catalog.sheets(o.id)
+    val panel = kind.panel(o.segment)
+    val g = Catalog.groupOf(o.id)
+    val token = kind.canonical(SheetBuilder.withoutCode(o.segment))
+    // The catalog example of the same settings, for its name.
+    val entry = Catalog.entries.find(_.source match
+      case sh: Catalog.Sheet[?, ?] => sh.activityId == o.id && sh.canonical == token)
     val failed = Var(false)
     /** The name of the new book, when there is no current book. */
     val newName = Var("")
-    def add(): Unit =
-      val row = base.copy(count = pages.now(), params = settings.map(_ => token.now()).orElse(base.params))
+    def add(): Unit = kind.sourceId.foreach { src =>
+      val row = Row(src, panel.count(), Some(panel.token()), panel.currentCode())
       val (next, id) = Cart.add(cart.books.now(), cart.currentId, row, newName.now())
       if cart.save(next) then
         cart.choose(id)
         cart.adds.update(_ + 1)
-        cart.close()
+        sheet.close()
       else failed.set(true)
-    val g = groupOf(n)
-    dialog(
-      cart, "add", "cat-add-window",
-      title = Seq[Modifier[HtmlElement]](
-        span(cls := s"cat-group__glyph activity-card--${g.tint}", aria.hidden := true, g.glyph),
-        span(
-          cls := "cat-dlg__titles",
-          span(cls := "cat-dlg__kicker", child.text <-- s(g.name)),
-          span(child.text <-- s(st => e.level.fold(e.name(st))(l => s"${e.name(st)} · ${l(st)}")))
-        )
-      ),
-      body = settings.fold(div(cls := "cat-dlg__thumb", thumb(e, lazyDraw = false)))(st => div(cls := "cat-dlg__editor", st.editor(token))),
-      foot = Seq[Modifier[HtmlElement]](
-        child <-- failed.signal.map(on =>
-          if on then p(cls := "cat-dlg__error", dataAttr("testid") := "cat-add-failed", child.text <-- s(_.workbook.saveFailed)) else emptyNode),
-        // A book with no name (a new book, or an untitled current book)
-        // gets its name here. The field stays while the window shows the
-        // same book, also after the first letter.
-        child <-- cart.current.map(_.map(_.id)).distinct.map { cur =>
-          if cur.exists(id => !cart.unnamed(id)) then emptyNode
-          else
-            label(
-              cls := "cat-dlg__name",
-              span(cls := "cat-dlg__label", child.text <-- s(_.workbook.namePlaceholder)),
-              cur match
-                case Some(id) => nameField(cart.currentName, n => failed.set(!cart.rename(id, n)), "cat-add-name", focus = false, enter = _ => add())
-                case None     => nameField(newName.signal, newName.set, "cat-add-name", focus = false, enter = _ => add())
+    }
+    div(
+      // The address keeps the sheet: settings, pages and code.
+      panel.segment --> (seg => sheet.write(o.id, seg)),
+      // Ctrl+P and the browser menu print the sheet too.
+      windowEvents(_.onBeforePrint) --> (_ => panel.printing.set(true)),
+      windowEvents(_.onAfterPrint) --> (_ => panel.printing.set(false)),
+      dialog(
+        () => sheet.close(), "sheet", "cat-sheet",
+        title = Seq[Modifier[HtmlElement]](
+          span(cls := s"cat-group__glyph activity-card--${g.tint}", aria.hidden := true, g.glyph),
+          span(
+            cls := "cat-dlg__titles",
+            span(cls := "cat-dlg__kicker", child.text <-- s(g.name)),
+            span(
+              dataAttr("testid") := "cat-sheet-title",
+              child.text <-- panel.title.combineWith(panel.settings, AppState.strings).map { (t, set, str) =>
+                s"${entry.fold(t)(_.name)(str)} · ${set(str)}"
+              }
             )
-        },
-        div(
-          cls := "cat-dlg__actions",
+          )
+        ),
+        body = div(
+          cls := "cat-sheet",
           div(
-            cls := "cat-dlg__pages",
-            span(cls := "cat-dlg__label", child.text <-- s(_.printable.pages)),
-            Components.stepper(pages.signal, pages.signal.map(_ > 1), pages.signal.map(_ < Workbook.MaxCount),
-              () => pages.update(_ - 1), () => pages.update(_ + 1), testId = "cat-add-pages")
+            cls := "cat-sheet__side stack",
+            kind.intro.map(intro =>
+              detailsTag(
+                cls := "cat-sheet__howto",
+                dataAttr("testid") := "cat-howto",
+                summaryTag(child.text <-- s(_.printable.howToPlay)),
+                div(cls := "cat-sheet__howto-body", intro())
+              )),
+            when(Registry.byId(o.id).isDefined)(Components.crossLink(_.sides.alsoPlayable, Page.Activity(o.id), "also-playable")),
+            panel.form
           ),
-          changeLink(cart, "cat-add-change"),
-          button(
-            typ := "button",
-            cls := "btn btn--lg cat-dlg__main",
-            dataAttr("testid") := "cat-add-go",
-            child.text <-- cart.current.combineWith(newName.signal, AppState.strings).map { (b, typed, str) =>
-              b.map(bookName(_)(str)).orElse(Option(typed.trim).filter(_.nonEmpty)) match
-                case Some(name) => str.catalog.addTo.replace("{}", name)
-                case None       => str.catalog.addToNewBook
-            },
-            onClick --> (_ => add())
+          div(cls := "cat-sheet__pages", panel.pages)
+        ),
+        foot = Seq[Modifier[HtmlElement]](
+          child <-- failed.signal.map(on =>
+            if on then p(cls := "cat-dlg__error", dataAttr("testid") := "cat-add-failed", child.text <-- s(_.workbook.saveFailed)) else emptyNode),
+          div(
+            cls := "cat-sheet__controls",
+            div(
+              cls := "cat-dlg__pages",
+              span(cls := "cat-dlg__label", child.text <-- s(_.printable.pages)),
+              panel.pageCount
+            ),
+            if panel.colour then Pictures.bwToggle() else emptyNode,
+            panel.code
+          ),
+          // A book with no name (a new book, or an untitled current book)
+          // gets its name here. The field stays while the panel shows the
+          // same book, also after the first letter.
+          when(kind.sourceId.isDefined)(
+            child <-- cart.current.map(_.map(_.id)).distinct.map { cur =>
+              if cur.exists(id => !cart.unnamed(id)) then emptyNode
+              else
+                label(
+                  cls := "cat-dlg__name",
+                  span(cls := "cat-dlg__label", child.text <-- s(_.workbook.namePlaceholder)),
+                  cur match
+                    case Some(id) => nameField(cart.currentName, n => failed.set(!cart.rename(id, n)), "cat-add-name", focus = false, enter = _ => add())
+                    case None     => nameField(newName.signal, newName.set, "cat-add-name", focus = false, enter = _ => add())
+                )
+            }
+          ),
+          div(
+            cls := "cat-dlg__actions cat-sheet__actions",
+            panel.print.amend(cls := "btn--lg cat-dlg__main cat-sheet__print"),
+            when(kind.sourceId.isDefined)(
+              changeLink(cart, "cat-add-change"),
+              button(
+                typ := "button",
+                cls := "btn btn--lg cat-dlg__main cat-sheet__add",
+                dataAttr("testid") := "cat-add-go",
+                child.text <-- cart.current.combineWith(newName.signal, AppState.strings).map { (b, typed, str) =>
+                  b.map(bookName(_)(str)).orElse(Option(typed.trim).filter(_.nonEmpty)) match
+                    case Some(name) => str.catalog.addTo.replace("{}", name)
+                    case None       => str.catalog.addToNewBook
+                },
+                onClick --> (_ => add())
+              )
+            )
           )
         )
-      )
+      ),
+      panel.printCopies
     )

@@ -34,16 +34,21 @@ const LOOP_TIMEOUT = 240_000
 // A full page load fetches hundreds of small modules; in a loop over all
 // activities that is slow and can stall the dev server. This changes the
 // route in the open app, as a tap on a link does.
-async function visit(page, path: string) {
+// A print address (`/activity/<id>/print`, `/tool/paper`) moves on to
+// the sheet panel; give its new address as `url`.
+async function visit(page, path: string, url?: RegExp) {
   if (!page.url().startsWith("http")) await page.goto("/")
   await page.evaluate((p) => {
     history.pushState(null, "", p)
     window.dispatchEvent(new PopStateEvent("popstate"))
   }, path)
-  await expect(page).toHaveURL(new RegExp(`${path.replace(/[/]/g, "\\/")}$`))
+  await expect(page).toHaveURL(url ?? new RegExp(`${path.replace(/[/]/g, "\\/")}$`))
 }
 
-const printButton = (page) => page.getByRole("button", { name: /^Print/ }).first()
+/** The Print button of the sheet panel. */
+const printButton = (page) => page.getByTestId("cat-sheet").getByRole("button", { name: /^Print/ }).first()
+/** The panel address of a sheet, with any recipe and a print code. */
+const panelUrl = (id: string) => new RegExp(`/print/${id}/[^/]*_[0-9A-Z]{4}$`)
 
 // ---------- the chooser on the play side ----------
 
@@ -90,11 +95,11 @@ test("memory opens straight into its variants and a variant opens", async ({ pag
   await expect(page.locator("[data-testid^=variant-]")).toHaveCount(0)
 })
 
-test("the print path still opens the print page", async ({ page }) => {
+test("the old print path opens the sheet panel", async ({ page }) => {
   test.setTimeout(LOOP_TIMEOUT)
   await english(page)
   for (const id of PRINTABLE) {
-    await visit(page, `/activity/${id}/print`)
+    await visit(page, `/activity/${id}/print`, panelUrl(id))
     await expect(printButton(page), id).toBeVisible()
     await expect(page.getByTestId("mode-in-app"), id).toHaveCount(0)
   }
@@ -126,6 +131,10 @@ test("the old catalog address opens the print hub, with no extra history entry",
 test("old links to print pages, modes and the workbook still work", async ({ page }) => {
   await english(page)
   await page.goto("/activity/math-practice/print/pyramids.n20")
+  await expect(page).toHaveURL(/\/print\/math-practice\/pyramids\.n20_[0-9A-Z]{4}$/)
+  await expect(printButton(page)).toBeVisible()
+  await page.goto("/tool/paper/hand.l")
+  await expect(page).toHaveURL(/\/print\/paper\/hand\.l_[0-9A-Z]{4}$/)
   await expect(printButton(page)).toBeVisible()
   await page.goto("/activity/chess/board")
   await expect(page.locator(".rules-card")).toBeVisible()
@@ -142,18 +151,18 @@ test("the workbook list links to the print hub", async ({ page }) => {
 
 // ---------- cross links ----------
 
-test("a printable activity links to its print page and back", async ({ page }) => {
+test("a printable activity links to its sheet panel and back", async ({ page }) => {
   test.setTimeout(LOOP_TIMEOUT)
   await english(page)
   for (const id of PRINTABLE) {
     await visit(page, `/activity/${id}`)
     await expect(page.getByTestId("also-printable"), id).toContainText("Also printable")
     await page.getByTestId("also-printable").click()
-    await expect(page, id).toHaveURL(new RegExp(`/activity/${id}/print$`))
+    await expect(page, id).toHaveURL(panelUrl(id))
     await expect(printButton(page), id).toBeVisible()
     await expect(page.getByTestId("also-playable"), id).toContainText("Also playable")
     await expect(page.getByTestId("also-printable"), id).toHaveCount(0)
-    // No "Suggest another" on a print page.
+    // No "Suggest another" on the print side.
     await expect(page.locator(".activity-bar"), id).toHaveCount(0)
     await page.getByTestId("also-playable").click()
     await expect(page, id).toHaveURL(new RegExp(`/activity/${id}$`))
@@ -182,13 +191,9 @@ const BACK: [string, RegExp][] = [
   ["/activity/chess", /\/play$/],
   ["/activity/chess/in-app", /\/play$/],
   ["/activity/i-spy", /\/play$/],
-  ["/activity/maze/print", /\/print$/],
-  ["/activity/math-practice/print/pyramids.n20", /\/print$/],
   ["/tool/dice", /\/play$/],
   ["/tool/timer", /\/play$/],
   ["/tool/paint", /\/play$/],
-  ["/tool/paper", /\/print$/],
-  ["/tool/paper/hand.l", /\/print$/],
   ["/workbook", /\/print$/],
 ]
 
@@ -200,6 +205,16 @@ test("back goes to the side of the page", async ({ page }) => {
     await expect(page.getByTestId("header-back"), from).toHaveAccessibleName("Back")
     await page.getByTestId("header-back").click()
     await expect(page, from).toHaveURL(to)
+  }
+})
+
+test("Close on a sheet panel goes to the print hub", async ({ page }) => {
+  await english(page)
+  for (const [from, id] of [["/activity/maze/print", "maze"], ["/activity/math-practice/print/pyramids.n20", "math-practice"], ["/tool/paper", "paper"], ["/tool/paper/hand.l", "paper"]]) {
+    await visit(page, from, panelUrl(id))
+    await page.getByTestId("cat-sheet-close").click()
+    await expect(page, from).toHaveURL(/\/print$/)
+    await expect(page.getByTestId("cat-sheet"), from).toHaveCount(0)
   }
 })
 
@@ -302,25 +317,25 @@ test("the print hub: the workbook card first, the catalog, paper last among the 
   await expect(page.getByTestId("cat-print")).toBeVisible()
   // Paper (blank, lined, squared, writing lines) is the last worksheet
   // group, right before the pages to play with; a card opens the Paper
-  // page with its recipe.
+  // panel with its recipe.
   const paper = page.locator(".cat-group:has(+ .cat-kind-head)")
   await expect(page.locator(".cat-group").last().locator(".cat-group__title")).toHaveText("Categories")
   await expect(paper.locator(".cat-group__title")).toHaveText("Paper")
   await expect(paper.locator(".cat-card")).toHaveCount(4)
   await paper.locator(".cat-card__open").first().click()
-  await expect(page).toHaveURL(/\/tool\/paper\/blank\.m$/)
+  await expect(page).toHaveURL(/\/print\/paper\/blank\.m_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("paper-kind-blank")).toHaveClass(/is-active/)
-  await page.getByTestId("header-back").click()
+  await page.getByTestId("cat-sheet-close").click()
   await expect(page).toHaveURL(/\/print$/)
 })
 
-test("the print hub: an example opens its print page; the workbook card opens the books", async ({ page }) => {
+test("the print hub: an example opens its sheet panel; the workbook card opens the books", async ({ page }) => {
   await english(page)
   await page.goto("/print")
   await page.getByTestId("cat-open-21").click()
-  await expect(page).toHaveURL(/\/activity\/math-practice\/print\/pyramids\.n20$/)
+  await expect(page).toHaveURL(/\/print\/math-practice\/pyramids\.n20_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("also-playable")).toBeVisible()
-  await page.getByTestId("header-back").click()
+  await page.getByTestId("cat-sheet-close").click()
   await expect(page).toHaveURL(/\/print$/)
   await page.locator(".workbook-hero").click()
   await expect(page).toHaveURL(/\/workbook$/)
@@ -346,7 +361,7 @@ test("a print page exists exactly for the printable activities", async ({ page }
   test.setTimeout(LOOP_TIMEOUT)
   await english(page)
   for (const id of ALL) {
-    await visit(page, `/activity/${id}/print`)
+    await visit(page, `/activity/${id}/print`, PRINTABLE.includes(id) ? panelUrl(id) : undefined)
     await expect(page.locator(".header h1")).toBeVisible()
     if (PRINTABLE.includes(id)) await expect(printButton(page), id).toBeVisible()
     else await expect(page.getByTestId("also-playable"), id).toHaveCount(0)

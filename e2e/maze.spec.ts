@@ -87,7 +87,7 @@ test("print mode: the style changes the maze and is kept in the URL", async ({ p
   const before = await walls(first)
 
   await page.getByTestId("maze-style-branchy").click()
-  await expect(page).toHaveURL(/\/print\/s11\.branchy\.few\.pp4\.square$/)
+  await expect(page).toHaveURL(/\/print\/maze\/s11\.branchy\.few\.pp4\.square_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("maze-preset-easy")).not.toHaveClass(/is-active/)
   expect(await walls(first)).not.toBe(before)
 
@@ -119,7 +119,7 @@ test("print mode: the recipe is kept in the URL", async ({ page }) => {
   await page.goto("/activity/maze/print")
   await page.getByTestId("maze-preset-medium").click()
   await page.getByTestId("maze-loops-few").click()
-  await expect(page).toHaveURL(/\/print\/s13\.balanced\.few\.pp4$/)
+  await expect(page).toHaveURL(/\/print\/maze\/s13\.balanced\.few\.pp4_[0-9A-Z]{4}$/)
 
   // Opening the link restores the form.
   await page.goto(page.url())
@@ -150,22 +150,23 @@ test("print mode: several pages, each with new mazes", async ({ page }) => {
   const plus = stepperPlus(page, "maze-pages")
   await plus.click()
   await plus.click()
-  await expect(page).toHaveURL(/\.p3$/)
-  await expect(page.getByTestId("maze-page-label")).toHaveText("1 / 3")
-  await page.getByTestId("maze-page-next").click()
-  await expect(page.getByTestId("maze-page-label")).toHaveText("2 / 3")
-  expect(await walls(preview.locator(".maze-print-board").first())).not.toBe(first)
+  await expect(page).toHaveURL(/\.p3_[0-9A-Z]{4}$/)
+  await expect(preview.locator(".sb-page")).toHaveCount(3)
+  await expect(page.getByTestId("maze-page-label-1")).toHaveText(/2/)
+  const second = page.getByTestId("maze-page-1").locator(".maze-print-board").first()
+  await expect(second).toBeVisible()
+  expect(await walls(second)).not.toBe(first)
 
   await startPrinting(page)
   await expect(page.locator(".print-only .maze-print-board")).toHaveCount(12)
   // Adding pages keeps page 1.
   expect(await walls(page.locator(".print-only .maze-print-board").first())).toBe(first)
 
-  // Back to one page from page 2: the preview moves to the page that is left.
+  // Back to one page: the preview has only the page that is left.
   const minus = stepperMinus(page, "maze-pages")
   await minus.click()
   await minus.click()
-  await expect(page.getByTestId("maze-page-label")).toHaveText("1 / 1")
+  await expect(preview.locator(".sb-page")).toHaveCount(1)
   await expect(preview.locator(".maze-print-board")).toHaveCount(4)
 })
 
@@ -183,10 +184,10 @@ test("print mode: shapes are a multi-select, pages go through them", async ({ pa
   }
 
   await page.getByTestId("maze-shape-hex").click()
-  await expect(page).toHaveURL(/\.square-circle$/)
+  await expect(page).toHaveURL(/\.square-circle_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("maze-shape-all")).not.toHaveClass(/is-active/)
   await page.getByTestId("maze-shape-square").click()
-  await expect(page).toHaveURL(/\.circle$/)
+  await expect(page).toHaveURL(/\.circle_[0-9A-Z]{4}$/)
   await expect(preview.locator(".maze-print-board--circle").first()).toBeVisible()
 
   // The last shape stays on.
@@ -199,10 +200,12 @@ test("print mode: shapes are a multi-select, pages go through them", async ({ pa
   const plus = stepperPlus(page, "maze-pages")
   await plus.click()
   await plus.click()
+  await expect(preview.locator(".sb-page")).toHaveCount(3)
   const shapes: string[] = []
   for (let i = 0; i < 3; i++) {
-    shapes.push((await shapeOf(preview))!)
-    if (i < 2) await page.getByTestId("maze-page-next").click()
+    const tile = page.getByTestId(`maze-page-${i}`)
+    await expect(tile.locator(".maze-print-sheet")).toBeVisible()
+    shapes.push((await shapeOf(tile))!)
   }
   expect(new Set(shapes).size).toBe(3)
 
@@ -249,5 +252,5 @@ test("print mode: a preset sets all shapes", async ({ page }) => {
   await page.getByTestId("maze-preset-hard").click()
   await expect(page.getByTestId("maze-shape-all")).toHaveClass(/is-active/)
   await expect(page.getByTestId("maze-shape-hex")).toHaveClass(/is-active/)
-  await expect(page).toHaveURL(/\.pp1$/)
+  await expect(page).toHaveURL(/\.pp1_[0-9A-Z]{4}$/)
 })

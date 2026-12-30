@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test"
-import { guardConsole, printA4, startPrinting, stepperMinus } from "./helpers"
+import { guardConsole, openSettings, printA4, startPrinting, stepperMinus } from "./helpers"
 
 // The Guide Robot print page is a sheet builder: presets fill a form, a
 // live preview shows the page, and the print matches the preview.
@@ -42,6 +42,7 @@ test("presets fill the form, the preview follows, print matches it", async ({ pa
 test("a smaller grid clamps the walls", async ({ page }) => {
   await page.goto("/activity/guide-robot/print/write.pp4.s8.arrows.w16.l5")
   await expect(page.getByTestId("gr-walls")).toContainText("16")
+  await openSettings(page, "gr")
   for (let i = 0; i < 4; i++) await stepperMinus(page, "gr-size").click()
   await expect(page.getByTestId("gr-size")).toContainText("4")
   await expect(page.getByTestId("gr-walls")).toContainText("4")
@@ -59,6 +60,7 @@ test("the URL recipe is read back", async ({ page }) => {
 
 test("answers: Write answers show a program, Stop answers mark the end cell", async ({ page }) => {
   await page.goto("/activity/guide-robot/print")
+  await openSettings(page, "gr")
   await page.getByTestId("gr-answers").click()
   const answerPage = page.getByTestId("gr-page-1")
   const answers = answerPage.locator(".sb-answer")

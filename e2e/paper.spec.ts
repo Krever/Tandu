@@ -18,7 +18,7 @@ test("/tool/paper opens the default: lined, medium; no presets, no New, no b&w s
   await expect(preview.locator(".wbk-paper--lined[data-size=m]")).toHaveCount(1)
   await expect(page.getByTestId("paper-kind-lined")).toHaveClass(/is-active/)
   await expect(page.getByTestId("paper-size-m")).toHaveClass(/is-active/)
-  await expect(page.locator(".sb-presets")).toHaveCount(0)
+  await expect(page.locator(".sb-level")).toHaveCount(0)
   await expect(page.getByTestId("paper-new")).toHaveCount(0)
   await expect(page.getByTestId("print-bw")).toHaveCount(0)
   await expect(page.getByTestId("paper-print")).toBeVisible()

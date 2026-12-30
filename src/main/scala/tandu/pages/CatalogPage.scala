@@ -48,20 +48,21 @@ object CatalogPage:
       Routing.router.currentPageSignal --> (sheet.follow(_)),
       div(
         cls := "cat-head no-print",
-        h2(cls := "h2", child.text <-- s(_.catalog.title)),
+        div(
+          cls := "cat-head__row",
+          h2(cls := "h2", child.text <-- s(_.catalog.title)),
+          // A quiet button: the print of the catalog is not the main
+          // action of the page. It opens the print window.
+          button(
+            typ := "button",
+            cls := "btn btn--ghost cat-head__print",
+            dataAttr("testid") := "cat-print",
+            span(cls := "cat-head__print-icon", aria.hidden := true, "🖨️"),
+            span(child.text <-- s(_.catalog.printCatalog)),
+            onClick --> (_ => cart.open(Layer.Print))
+          )
+        ),
         p(cls := "muted", child.text <-- s(_.catalog.intro))
-      ),
-      div(
-        cls := "row cat-toolbar no-print",
-        Components.primary(s(_.catalog.printCatalog), {
-          // Mounted synchronously, so the pages are there before the
-          // print snapshot.
-          printing.set(true)
-          Printable.print()
-        }).amend(dataAttr("testid") := "cat-print"),
-        // While a sheet panel is open, its own switch is the one: one
-        // switch for the same setting in the page.
-        child <-- sheet.open.signal.map(_.isEmpty).distinct.map(on => if on then Pictures.bwToggle() else emptyNode)
       ),
       div(
         cls := "cat-filter no-print",
@@ -87,7 +88,7 @@ object CatalogPage:
       bookBar(cart),
       // Before the windows: the choice of book opens over the panel.
       child <-- sheet.open.signal.distinct.map(_.fold(emptyNode)(sheetPanel(cart, sheet, _))),
-      layersView(cart, sheet),
+      layersView(cart, sheet, printing),
       div(
         cls := "print-only",
         // Distinct: the beforeprint of the Print button's own dialog sets
@@ -293,6 +294,8 @@ object CatalogPage:
     case Book
     /** The choice of the current book: the saved books and "New book". */
     case Chooser
+    /** The print window of the catalog: black and white, and Print. */
+    case Print
 
   /** The book cart of one visit of the catalog: the saved books, the
     * current book and the open windows. Each change saves the books at
@@ -385,7 +388,7 @@ object CatalogPage:
   /** The open windows, and the key and the scroll rules for them: Esc
     * closes the window on top (not when an enlarged preview page is open:
     * Esc closes that page), and the page under a window does not scroll. */
-  private def layersView(cart: CartState, sheet: SheetState): Modifier[HtmlElement] =
+  private def layersView(cart: CartState, sheet: SheetState, printing: Var[Boolean]): Modifier[HtmlElement] =
     def lock(on: Boolean): Unit =
       val _ = dom.document.documentElement.classList.toggle("cat-modal-open", on)
     Seq(
@@ -393,6 +396,7 @@ object CatalogPage:
         l match
           case Layer.Book    => bookList(cart)
           case Layer.Chooser => chooser(cart)
+          case Layer.Print   => printWindow(cart, printing)
       },
       // This handler starts with the catalog. The Esc handler of an
       // enlarged page starts later, so it runs after this one: at this
@@ -439,6 +443,36 @@ object CatalogPage:
         ),
         div(cls := "cat-dlg__body", body),
         div(cls := "cat-dlg__foot", foot)
+      )
+    )
+
+  /** The print window of the catalog: what prints, the black-and-white
+    * switch (one setting for all printing), Close and Print. Print closes
+    * the window first, so the window is not in the print. */
+  private def printWindow(cart: CartState, printing: Var[Boolean]): HtmlElement =
+    dialog(
+      () => cart.close(), "print", "cat-print-window",
+      title = span(child.text <-- s(_.catalog.printCatalog)),
+      body = div(
+        cls := "cat-printwin stack",
+        div(
+          cls := "cat-printwin__sheets",
+          aria.hidden := true,
+          (1 to 3).map(_ => div(cls := "cat-printwin__sheet", (1 to 9).map(i => span(cls := s"cat-printwin__cell cat-printwin__cell--${i % 3}"))))
+        ),
+        p(cls := "muted cat-printwin__text", child.text <-- s(_.catalog.printCatalogText)),
+        Pictures.bwToggle(hint = true).amend(cls := "cat-printwin__bw")
+      ),
+      foot = div(
+        cls := "cat-dlg__actions cat-printwin__actions",
+        button(typ := "button", cls := "btn btn--ghost", dataAttr("testid") := "cat-print-close", child.text <-- s(_.common.close), onClick --> (_ => cart.close())),
+        Components.primary(s(_.printable.print), {
+          cart.close()
+          // Mounted synchronously, so the pages are there before the
+          // print snapshot.
+          printing.set(true)
+          Printable.print()
+        }).amend(dataAttr("testid") := "cat-print-go")
       )
     )
 
@@ -767,6 +801,7 @@ object CatalogPage:
           cls := "cat-sheet",
           div(
             cls := "cat-sheet__side stack",
+            panel.form,
             kind.intro.map(intro =>
               detailsTag(
                 cls := "cat-sheet__howto",
@@ -774,8 +809,7 @@ object CatalogPage:
                 summaryTag(child.text <-- s(_.printable.howToPlay)),
                 div(cls := "cat-sheet__howto-body", intro())
               )),
-            when(Registry.byId(o.id).isDefined)(Components.crossLink(_.sides.alsoPlayable, Page.Activity(o.id), "also-playable")),
-            panel.form
+            when(Registry.byId(o.id).isDefined)(Components.crossLink(_.sides.alsoPlayable, Page.Activity(o.id), "also-playable"))
           ),
           div(cls := "cat-sheet__pages", panel.pages)
         ),

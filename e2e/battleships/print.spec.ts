@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test"
-import { guardConsole, printA4, startPrinting, stepperMinus } from "../helpers"
+import { guardConsole, openSettings, printA4, startPrinting, stepperMinus } from "../helpers"
 
 // The Battleships sheet panel: one game per A4 page on the sheet builder,
 // with presets (a board with its full fleet), board, ships and "ships
@@ -48,6 +48,7 @@ test("a board change clamps the ships; the URL follows", async ({ page }) => {
   await english(page)
   await page.goto("/activity/battleships/print/s10.n10")
   const preview = page.getByTestId("bs-preview")
+  await openSettings(page, "bs")
   await page.getByTestId("bs-board-6").click()
   await expect(page).toHaveURL(/\/print\/battleships\/s6\.n5_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("bs-ships")).toContainText("5")
@@ -68,6 +69,7 @@ test("placed ships are on both My fleet grids only; New makes new places", async
   await english(page)
   await page.goto("/activity/battleships/print/s8.n7")
   const preview = page.getByTestId("bs-preview")
+  await openSettings(page, "bs")
   await page.getByTestId("bs-placed").click()
   await expect(page).toHaveURL(/\/print\/battleships\/s8\.n7\.placed_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("bs-new")).toBeVisible()
@@ -179,6 +181,7 @@ test("a preset sets the board and the ships and keeps the ships placed", async (
   await english(page)
   await page.goto("/activity/battleships/print")
   const preview = page.getByTestId("bs-preview")
+  await openSettings(page, "bs")
   await page.getByTestId("bs-placed").click()
   await page.getByTestId("bs-preset-easy").click()
   await expect(page).toHaveURL(/\/print\/battleships\/s6\.n5\.placed_[0-9A-Z]{4}$/)
@@ -187,7 +190,9 @@ test("a preset sets the board and the ships and keeps the ships placed", async (
   await expect(page.getByTestId("bs-new")).toBeVisible()
   await page.getByTestId("bs-preset-medium").click()
   await expect(page).toHaveURL(/\/print\/battleships\/s8\.n7\.placed_[0-9A-Z]{4}$/)
-  // A ship count that is not the full fleet matches no preset.
+  // A ship count that is not the full fleet matches no preset: the
+  // Custom mark shows.
   await stepperMinus(page, "bs-ships").click()
-  await expect(page.locator("[data-testid^=bs-preset-].is-active")).toHaveCount(0)
+  await expect(page.locator("button[data-testid^=bs-preset-].is-active")).toHaveCount(0)
+  await expect(page.getByTestId("bs-preset-custom")).toBeVisible()
 })

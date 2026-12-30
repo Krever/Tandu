@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test"
-import { guardConsole, printA4, startPrinting } from "./helpers"
+import { guardConsole, openSettings, printA4, startPrinting } from "./helpers"
 
 // The Letter Tracing print page is a sheet builder with one kind of page:
 // ruled rows that fill the page. A "What to trace" field (ranges, letters,
@@ -44,6 +44,7 @@ test("the URL recipe is read back", async ({ page }) => {
 test("odd signs in the field survive the URL", async ({ page }) => {
   await english(page)
   await page.goto("/activity/letter-tracing/print")
+  await openSettings(page, "lt")
   await page.getByTestId("lt-items").fill("a.b / 100%, Zoë")
   await expect(page).toHaveURL(/t~a%252Eb/)
   await page.reload()
@@ -54,6 +55,7 @@ test("odd signs in the field survive the URL", async ({ page }) => {
 test("picture words mode hides what it does not use; own text comes back after", async ({ page }) => {
   await english(page)
   await page.goto("/activity/letter-tracing/print/t~m-p.trace.big")
+  await openSettings(page, "lt")
   await page.getByTestId("lt-mode-words").click()
   await expect(page).toHaveURL(/t~m-p\.words\.trace\.big_[0-9A-Z]{4}$/)
   for (const id of ["lt-items", "lt-fill-upper", "lt-pairs", "lt-random"]) await expect(page.getByTestId(id)).toBeHidden()
@@ -71,6 +73,7 @@ test("quick-fill buttons add the language sets", async ({ page }) => {
   await page.goto("/activity/letter-tracing/print/.trace.big")
   await expect(page.getByTestId("lt-items")).toHaveValue("")
   await expect(page.getByTestId("lt-fill-upper")).toHaveText("A–Ż")
+  await openSettings(page, "lt")
   await page.getByTestId("lt-fill-upper").click()
   await expect(page.getByTestId("lt-items")).toHaveValue("A-")
   await page.getByTestId("lt-fill-digits").click()
@@ -146,6 +149,7 @@ test("the in-app mode still shows the canvas", async ({ page }) => {
 test("form controls keep to the right, also when they wrap below the label", async ({ page }) => {
   await polish(page)
   await page.goto("/activity/letter-tracing/print/t~a-.fade.small.cols2")
+  await openSettings(page, "lt")
   await expect(page.getByTestId("lt-guide-fade")).toBeVisible()
   const off = await page.locator(".sb-form__row").evaluateAll((rows) =>
     rows

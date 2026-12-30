@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test"
-import { guardConsole, printA4, startPrinting, stepperMinus, stepperPlus } from "./helpers"
+import { guardConsole, openSettings, printA4, startPrinting, stepperMinus, stepperPlus } from "./helpers"
 
 // The print catalog: every kind of printable page as a numbered example.
 // A tap on an example opens its sheet panel (Print and Add to book, for
@@ -20,6 +20,12 @@ const CATEGORIES = 40
 const mm = (px: number) => px / (96 / 25.4)
 const english = (page) => page.addInitScript(() => localStorage.setItem("tandu.lang", "en"))
 const card = (page, n: number) => page.getByTestId(`cat-card-${n}`)
+/** Print the catalog: the print button opens the print window, and its
+  * Print button prints. */
+async function printCatalog(page) {
+  await page.getByTestId("cat-print").click()
+  await page.getByTestId("cat-print-go").click()
+}
 
 test("the page shows every entry with its number, and no number chips", async ({ page }) => {
   await english(page)
@@ -306,6 +312,7 @@ test("the panel shows the card's settings in the form and the preview; a changed
   await expect(win.getByTestId(PAGES)).toContainText("1")
   await expect(stepperMinus(page, PAGES)).toBeDisabled()
   // A change of the settings and of the pages.
+  await openSettings(page, "sudoku")
   await win.getByTestId("sudoku-size-9").click()
   await expect(win.getByTestId("sudoku-preview").locator(".sudoku-print-board--4")).toHaveCount(0)
   await stepperPlus(page, PAGES).click()
@@ -651,7 +658,7 @@ test("black and white: the printed cell icons use the mono picture font", async 
   await english(page)
   await page.addInitScript(() => localStorage.setItem("tandu.printBw", "true"))
   await page.goto("/print")
-  await page.getByTestId("cat-print").click()
+  await printCatalog(page)
   await printA4(page)
   const glyph = page.locator(".print-only .cat-cell__glyph").first()
   expect(await glyph.evaluate((el) => getComputedStyle(el).fontFamily)).toContain("Tandu Pictures Mono")
@@ -660,7 +667,7 @@ test("black and white: the printed cell icons use the mono picture font", async 
 test("a printed cell names the activity and the kind of page", async ({ page }) => {
   await english(page)
   await page.goto("/print")
-  await page.getByTestId("cat-print").click()
+  await printCatalog(page)
   const cells = page.locator(".print-only .cat-cell")
   const label = async (i: number) => [
     (await cells.nth(i).locator(".cat-cell__activity").textContent())!.trim(),
@@ -696,7 +703,7 @@ async function pagesFit(page, n: number) {
 test("printing under All: 9 examples per page, the games last under their heading, every page fits", async ({ page }) => {
   await english(page)
   await page.goto("/print")
-  await page.getByTestId("cat-print").click()
+  await printCatalog(page)
   const pages = page.locator(".print-only .cat-print-page")
   await expect(pages).toHaveCount(5)
   const printed = await printedNumbers(page)
@@ -723,7 +730,7 @@ test("printing under To play with: only the games, on one page", async ({ page }
   await english(page)
   await page.goto("/print")
   await page.getByTestId("cat-filter-play").click()
-  await page.getByTestId("cat-print").click()
+  await printCatalog(page)
   expect(await printedNumbers(page)).toEqual([range(MEMORY, N)])
   await expect(page.locator(".print-only .cat-print__title")).toHaveCount(1)
   await expect(page.getByTestId("cat-print-play-head")).toHaveCount(0)
@@ -734,7 +741,7 @@ test("printing under Worksheets: 35 examples on 4 pages", async ({ page }) => {
   await english(page)
   await page.goto("/print")
   await page.getByTestId("cat-filter-worksheets").click()
-  await page.getByTestId("cat-print").click()
+  await printCatalog(page)
   const printed = await printedNumbers(page)
   expect(printed.map((p) => p.length)).toEqual([9, 9, 9, 8])
   expect(printed.flat()).toEqual(range(1, PAPER))
@@ -773,7 +780,7 @@ test("desktop width: three cards in a row", async ({ page }) => {
 test("the print dialog does not build the print pages a second time", async ({ page }) => {
   await english(page)
   await page.goto("/print")
-  await page.getByTestId("cat-print").click()
+  await printCatalog(page)
   const first = page.locator(".print-only .cat-print-page").first()
   await expect(first).toBeAttached()
   await first.evaluate((el) => el.setAttribute("data-mark", "1"))

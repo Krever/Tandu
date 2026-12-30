@@ -36,13 +36,20 @@ object Pictures:
     val _ = dom.document.documentElement.classList.toggle("print-bw", on)
   }(using unsafeWindowOwner)
 
-  /** The switch for black-and-white print. Put it adjacent to a print button. */
-  def bwToggle(): HtmlElement =
+  /** The switch for black-and-white print. Put it adjacent to a print
+    * button. With `hint`, a second line under the label tells that the
+    * switch is one setting for all printing. */
+  def bwToggle(hint: Boolean = false): HtmlElement =
     val label = AppState.strings.map(_.printable.blackAndWhite)
     // A <label> element: a click on the text also operates the switch.
     L.label(
       cls := "no-print print-setting",
-      span(cls := "print-setting__label", child.text <-- label),
+      cls("print-setting--hint") := hint,
+      span(
+        cls := "print-setting__text",
+        span(cls := "print-setting__label", child.text <-- label),
+        when(hint)(span(cls := "print-setting__hint", child.text <-- AppState.strings.map(_.printable.blackAndWhiteHint)))
+      ),
       Components.switch(printBw.signal, label, () => printBw.update(!_), testId = "print-bw")
     )
 

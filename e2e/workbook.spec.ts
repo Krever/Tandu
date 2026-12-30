@@ -188,7 +188,7 @@ test("a Paper row has its own settings form: kind and size; they save and print"
   await expect(paperRow.getByTestId("wbk-row-summary")).toHaveText("Writing lines · Large")
   await expect(paperRow.getByTestId("paper-preview").locator(".wbk-paper--handwriting")).toHaveCount(1)
   // No presets row and no New button in the row.
-  await expect(paperRow.locator(".sb-presets")).toHaveCount(0)
+  await expect(paperRow.locator(".sb-level")).toHaveCount(0)
   await expect(paperRow.getByTestId("paper-new")).toHaveCount(0)
 
   // Saved: a reload keeps the settings.
@@ -833,7 +833,7 @@ test("a Tic-tac-toe row has its own settings form; they save and print", async (
   // The summary unfolds the form, with no presets row and no New button.
   await row.getByTestId("wbk-row-summary").click()
   await expect(row.getByTestId("ttt-preview").locator(".tts-board")).toHaveCount(20)
-  await expect(row.locator(".sb-presets")).toHaveCount(0)
+  await expect(row.locator(".sb-level")).toHaveCount(0)
   await expect(row.getByTestId("ttt-new")).toHaveCount(0)
   await row.getByTestId("ttt-per-6").click()
   await expect(row.getByTestId("wbk-row-summary")).toHaveText("Classic · 6 boards")

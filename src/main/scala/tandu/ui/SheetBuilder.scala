@@ -334,7 +334,7 @@ object SheetBuilder:
       .map((c, n, k, lang) => sheetOf(spec, c, n, k, lang))
     val total = sheets.map(_.pages.size).distinct
     Panel(
-      form = div(cls := "stack sb-builder__form", when(showsPresets(spec))(presetPills(spec, config)), spec.form(config)),
+      form = panelForm(spec, config),
       pages = pagesView(spec, sheets),
       pageCount = Components.stepper(
         pages.signal,
@@ -386,7 +386,7 @@ object SheetBuilder:
     div(
       cls := "sb-builder sb-builder--embedded",
       div(cls := "sb-builder__preview stack", pagesView(spec, sheets), codeRow(spec, recipe, code)),
-      div(cls := "stack sb-builder__form", when(showsPresets(spec))(presetPills(spec, config)), spec.form(config))
+      div(cls := "stack sb-builder__form", when(showsPresets(spec))(levelChoice(spec, config)), spec.form(config))
     )
 
   /** All `n` pages of a workbook row as they print, from the row's code:
@@ -567,18 +567,52 @@ object SheetBuilder:
         else emptyNode)
     )
 
-  /** The presets row. A preset is active only while the recipe is equal to
-    * it (after `applyPreset`); after a change in the form, no preset is
-    * active. */
-  private def presetPills[C](spec: Spec[C, ?], config: Var[C]): HtmlElement =
+  /** The form of the sheet panel. With levels (more than one preset):
+    * the level choice first, then all the settings in a fold. The fold is
+    * closed when the panel opens on a level, and open when it opens on
+    * settings that are not a level. */
+  private def panelForm[C](spec: Spec[C, ?], config: Var[C]): HtmlElement =
+    if !showsPresets(spec) then div(cls := "stack sb-builder__form", spec.form(config))
+    else
+      val custom = config.signal.map(presetName(spec, _).isEmpty).distinct
+      div(
+        cls := "stack sb-builder__form",
+        levelChoice(spec, config),
+        detailsTag(
+          cls := "sb-settings",
+          dataAttr("testid") := spec.testId("settings"),
+          htmlAttr("open", com.raquo.laminar.codecs.BooleanAsAttrPresenceCodec) := presetName(spec, config.now()).isEmpty,
+          summaryTag(
+            cls := "sb-settings__head",
+            span(cls := "sb-settings__title", child.text <-- s(_.printable.changeSettings)),
+            child <-- custom.map(on =>
+              if on then span(cls := "sb-settings__note", child.text <-- s(_.printable.ownSettings)) else emptyNode)
+          ),
+          div(cls := "sb-settings__body", spec.form(config))
+        )
+      )
+
+  /** The level choice: one pill for each preset. A preset is active only
+    * while the recipe is equal to it (after `applyPreset`); after a change
+    * in the settings, no preset is active and a "Custom" mark shows at the
+    * end of the pills. */
+  private def levelChoice[C](spec: Spec[C, ?], config: Var[C]): HtmlElement =
+    val active = config.signal.map(c => spec.presets.find(pr => spec.applyPreset(c, pr.config) == c).map(_.presetId))
     div(
-      cls := "sb-presets",
-      span(cls := "sb-form__label", child.text <-- s(_.printable.startFrom)),
+      cls := "sb-level",
+      span(cls := "sb-level__label", child.text <-- s(_.printable.level)),
       pills[Option[String]](
         spec.testId("preset"),
-        config.signal.map(c => spec.presets.find(pr => spec.applyPreset(c, pr.config) == c).map(_.presetId)),
+        active,
         spec.presets.map(pr => (Some(pr.presetId), pr.presetId, s(pr.name))),
         id => spec.presets.find(pr => id.contains(pr.presetId)).foreach(pr => config.update(c => spec.applyPreset(c, pr.config)))
+      ).amend(
+        cls := "sb-level__pills",
+        child <-- active.map(_.isEmpty).distinct.map(on =>
+          if on then
+            span(cls := "pill-btn is-active sb-level__custom", dataAttr("testid") := spec.testId("preset-custom"),
+              child.text <-- s(_.printable.custom))
+          else emptyNode)
       )
     )
 

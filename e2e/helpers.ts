@@ -30,3 +30,10 @@ export function guardConsole(test, expect) {
     expect(consoleErrors).toEqual([])
   })
 }
+
+/** The settings fold of a sheet panel: open it (no change when it is
+  * open). Only sheets with more than one preset have this fold. */
+export async function openSettings(page, prefix: string) {
+  const fold = page.getByTestId(`${prefix}-settings`)
+  if ((await fold.getAttribute("open")) === null) await fold.locator("summary").click()
+}

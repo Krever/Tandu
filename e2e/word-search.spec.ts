@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test"
-import { guardConsole, printA4, startPrinting, stepperPlus } from "./helpers"
+import { guardConsole, openSettings, printA4, startPrinting, stepperPlus } from "./helpers"
 
 // The Word Search print page is a sheet builder: presets fill a form, a
 // live preview shows the page, and the print matches the preview.
@@ -31,6 +31,7 @@ test("presets fill the form, the preview follows, print matches it", async ({ pa
 
 test("the size limit follows puzzles per page", async ({ page }) => {
   await page.goto("/activity/word-search/print")
+  await openSettings(page, "ws")
   await page.getByTestId("ws-per-page-1").click()
   for (let i = 8; i < 15; i++) await stepperPlus(page, "ws-size").click()
   await expect(page.getByTestId("ws-size")).toContainText("15")
@@ -53,6 +54,7 @@ test("answers: off by default; on adds an answer page with every word marked", a
   await page.goto("/activity/word-search/print")
   const preview = page.getByTestId("ws-preview")
   await expect(preview.locator(".sb-page")).toHaveCount(1)
+  await openSettings(page, "ws")
   await page.getByTestId("ws-answers").click()
   await expect(preview.locator(".sb-page")).toHaveCount(2)
   const puzzles = page.getByTestId("ws-page-0")
@@ -68,6 +70,7 @@ test("answers: off by default; on adds an answer page with every word marked", a
 
 test("pages with answers print the puzzle pages and the answer page", async ({ page }) => {
   await page.goto("/activity/word-search/print")
+  await openSettings(page, "ws")
   await page.getByTestId("ws-answers").click()
   await stepperPlus(page, "ws-pages").click()
   await expect(page.getByTestId("ws-preview").locator(".sb-page")).toHaveCount(3)

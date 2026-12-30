@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test"
-import { guardConsole, printA4, startPrinting, stepperPlus } from "./helpers"
+import { guardConsole, openSettings, printA4, startPrinting, stepperPlus } from "./helpers"
 
 // The Memory print page: decks of pairs to cut out, on the sheet builder,
 // with an optional back page after each card page.
@@ -21,9 +21,11 @@ test("presets fill the form and the URL; a preset keeps the back side as it is",
   await expect(page).toHaveURL(/\/print\/memory\/n12_[0-9A-Z]{4}$/)
   await expect(preview.locator(".ms-card")).toHaveCount(24)
 
+  await openSettings(page, "mem")
   await stepperPlus(page, "mem-pairs").click()
   await expect(page).toHaveURL(/\/print\/memory\/n13_[0-9A-Z]{4}$/)
-  await expect(page.locator("[data-testid^=mem-preset-].is-active")).toHaveCount(0)
+  await expect(page.locator("button[data-testid^=mem-preset-].is-active")).toHaveCount(0)
+  await expect(page.getByTestId("mem-preset-custom")).toBeVisible()
   await page.getByTestId("mem-back").click()
   await expect(page).toHaveURL(/\/print\/memory\/n13\.back_[0-9A-Z]{4}$/)
   await expect(preview.locator(".sb-page")).toHaveCount(2)

@@ -427,6 +427,16 @@ select { font-family: inherit; font-size: inherit; }
   cursor: pointer;
 }
 .print-setting__label { font-size: 14px; font-weight: 600; }
+.print-setting__text { display: flex; flex-direction: column; gap: 2px; }
+/* With its hint: a box with the text at the left and the switch at the right. */
+.print-setting--hint {
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+.print-setting__hint { font-size: 13px; color: var(--color-muted); }
 
 .corner-menu { position: relative; }
 .corner-menu__backdrop {
@@ -1469,6 +1479,10 @@ a.side-switch__opt:focus-visible { outline: 2px solid var(--color-primary); outl
 }
 /* The heading of the catalog on the print hub, under the workbook card. */
 .cat-head { display: flex; flex-direction: column; gap: var(--space-1); }
+/* The title, and at its end the quiet button that opens the print window. */
+.cat-head__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); flex-wrap: wrap; }
+.cat-head__print { min-height: 40px; padding: var(--space-1) var(--space-3); font-size: 15px; }
+.cat-head__print-icon { font-size: 17px; line-height: 1; }
 .cat-head .h2 { margin: 0; }
 .cat-head p { margin: 0; }
 .home-side {
@@ -3945,7 +3959,48 @@ a.side-switch__opt:focus-visible { outline: 2px solid var(--color-primary); outl
 /* Sheet builder (print mode): presets, form and a live preview. On narrow
    screens the preview is above the form; on wide screens it is at the
    right and stays in view while the form scrolls. */
-.sb-presets { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+/* The level choice: the presets of a sheet, in a tinted band over the
+   settings, with bigger pills than the settings rows. */
+.sb-level {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tint-sky) 32%, var(--color-surface));
+}
+.sb-level__label { font-weight: 700; font-size: 16px; }
+.sb-level .pill-toggle .pill-btn { min-height: 46px; padding: var(--space-2) var(--space-4); font-size: 17px; font-weight: 700; }
+.sb-level .pill-toggle .sb-level__custom { display: inline-flex; align-items: center; font-style: italic; cursor: default; }
+/* All the settings of a sheet with levels, in a fold under the levels. */
+.sb-settings { border: 1.5px solid var(--color-border); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); }
+.sb-settings__head {
+  cursor: pointer;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+  list-style: none;
+}
+.sb-settings__head::-webkit-details-marker { display: none; }
+.sb-settings__title { flex: 1 1 auto; }
+.sb-settings__note { font-size: 13px; font-weight: 600; color: var(--color-muted); }
+.sb-settings__head::after {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: 0 4px 4px 0;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+.sb-settings[open] > .sb-settings__head::after { transform: rotate(-135deg); margin-bottom: -4px; }
+.sb-settings__body { margin-top: var(--space-3); }
 .sb-builder {
   display: flex;
   flex-wrap: wrap;
@@ -4932,6 +4987,50 @@ a.side-switch__opt:focus-visible { outline: 2px solid var(--color-primary); outl
 }
 .cat-sheet__controls .sb-code-row { margin-left: auto; }
 .cat-sheet__actions .cat-dlg__main { flex: 1 1 220px; }
+/* A phone: all the panel scrolls, the Print and Add buttons stay at the
+   bottom. The page count, black and white, the code and the book name come
+   after the form, in a box. */
+@media (max-width: 560px) {
+  .cat-dlg--sheet { display: block; overflow-y: auto; overscroll-behavior: contain; }
+  .cat-dlg--sheet .cat-dlg__head { position: sticky; top: 0; z-index: 2; background: var(--color-surface); }
+  .cat-dlg--sheet .cat-dlg__body { overflow: visible; }
+  .cat-dlg--sheet .cat-dlg__foot { display: contents; }
+  .cat-dlg--sheet .cat-dlg__error { margin: 0 var(--space-3) var(--space-2); }
+  .cat-dlg--sheet .cat-sheet__controls {
+    margin: 0 var(--space-3) var(--space-3);
+    padding: var(--space-3);
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-sm);
+  }
+  .cat-dlg--sheet .cat-dlg__name { margin: 0 var(--space-3) var(--space-3); flex-wrap: wrap; }
+  .cat-dlg--sheet .cat-sheet__actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: "link link" "print add";
+    gap: var(--space-1) var(--space-2);
+    padding: var(--space-2) var(--space-3) calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+    border-top: 1.5px solid var(--color-border);
+    background: var(--color-surface);
+  }
+  .cat-dlg--sheet .cat-sheet__actions > .cat-dlg__link { grid-area: link; justify-self: end; min-height: 32px; }
+  .cat-dlg--sheet .cat-sheet__print { grid-area: print; }
+  .cat-dlg--sheet .cat-sheet__print:only-child { grid-column: 1 / -1; }
+  .cat-dlg--sheet .cat-sheet__add { grid-area: add; }
+  /* Two short lines for a long book name, not a cut name. */
+  .cat-dlg--sheet .cat-sheet__actions .cat-dlg__main {
+    min-height: 56px;
+    padding: var(--space-2);
+    font-size: 16px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
 /* A phone: the pages in a row that scrolls sideways, over the form. */
 @media (max-width: 720px) {
   .cat-sheet__pages { order: -1; flex-basis: 100%; }
@@ -5053,7 +5152,24 @@ a.side-switch__opt:focus-visible { outline: 2px solid var(--color-primary); outl
   .cat-grid { grid-template-columns: repeat(auto-fill, 189px); }
   .cat-card { --cat-zoom: 0.2507; }
 }
-.cat-toolbar { justify-content: center; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+/* The print window of the catalog: three small sheets of 3 × 3 pages. */
+.cat-printwin__sheets { display: flex; justify-content: center; gap: var(--space-2); }
+.cat-printwin__sheet {
+  display: grid;
+  grid-template-columns: repeat(3, 14px);
+  gap: 3px;
+  padding: 6px;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: var(--shadow-stamp-sm);
+}
+.cat-printwin__cell { height: 19px; border-radius: 2px; background: var(--tint-sky); }
+.cat-printwin__cell--1 { background: var(--tint-mustard); }
+.cat-printwin__cell--2 { background: var(--tint-rose); }
+html.print-bw .cat-printwin__cell { background: #c9c9c9; }
+.cat-printwin__text { margin: 0; }
+.cat-printwin__actions { justify-content: flex-end; }
 /* The filter chips: one is active at a time. */
 .cat-filter { display: flex; justify-content: center; }
 /* The heading of the pages to play with (under the filter All). */

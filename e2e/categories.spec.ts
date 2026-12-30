@@ -18,7 +18,7 @@ test("the bare page: Basic, 3 rounds, Total row, no presets row and no New butto
   await english(page)
   await page.goto("/activity/categories/print")
   const preview = page.getByTestId("cg-preview")
-  await expect(page.locator(".sb-presets")).toHaveCount(0)
+  await expect(page.locator(".sb-level")).toHaveCount(0)
   await expect(page.getByTestId("cg-new")).toHaveCount(0)
   await expect(page.getByTestId("cg-set-basic")).toHaveClass(/is-active/)
   await expect(page.getByTestId("cg-rounds")).toContainText("3")

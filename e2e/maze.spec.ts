@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test"
-import { guardConsole, startPrinting, stepperMinus, stepperPlus } from "./helpers"
+import { guardConsole, openSettings, startPrinting, stepperMinus, stepperPlus } from "./helpers"
 
 // The Maze print page is a sheet builder: presets fill a form, a live
 // preview shows the page, and the print matches the preview.
@@ -12,6 +12,7 @@ const viewBox = (board) => board.locator("svg").getAttribute("viewBox")
 
 /** Presets use all shapes. Tests that read square walls keep square only. */
 const squareOnly = async (page) => {
+  await openSettings(page, "maze")
   await page.getByTestId("maze-shape-circle").click()
   await page.getByTestId("maze-shape-hex").click()
 }
@@ -45,6 +46,7 @@ test("print mode: presets fill the form, the preview follows, print matches it",
   expect(await walls(printed.first())).toBe(await walls(boards.first()))
 
   // 2 per page: the slot is wide, so the maze is 16 wide and 10 high.
+  await openSettings(page, "maze")
   await page.getByTestId("maze-per-page-2").click()
   await expect(boards).toHaveCount(2)
   expect(await viewBox(boards.first())).toBe("0 0 180 110")
@@ -61,6 +63,7 @@ test("print mode: presets fill the form, the preview follows, print matches it",
 
 test("print mode: size is limited by mazes per page", async ({ page }) => {
   await page.goto("/activity/maze/print")
+  await openSettings(page, "maze")
   // Shapes come first (they say what kind of maze), then mazes per page
   // (it limits the size).
   const rows = page.locator(".sb-form__row")
@@ -86,6 +89,7 @@ test("print mode: the style changes the maze and is kept in the URL", async ({ p
   await squareOnly(page)
   const before = await walls(first)
 
+  await openSettings(page, "maze")
   await page.getByTestId("maze-style-branchy").click()
   await expect(page).toHaveURL(/\/print\/maze\/s11\.branchy\.few\.pp4\.square_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("maze-preset-easy")).not.toHaveClass(/is-active/)
@@ -118,6 +122,7 @@ test("print mode: walls have the same line width at every maze size", async ({ p
 test("print mode: the recipe is kept in the URL", async ({ page }) => {
   await page.goto("/activity/maze/print")
   await page.getByTestId("maze-preset-medium").click()
+  await openSettings(page, "maze")
   await page.getByTestId("maze-loops-few").click()
   await expect(page).toHaveURL(/\/print\/maze\/s13\.balanced\.few\.pp4_[0-9A-Z]{4}$/)
 
@@ -183,6 +188,7 @@ test("print mode: shapes are a multi-select, pages go through them", async ({ pa
     await expect(page.getByTestId(`maze-shape-${s}`)).toHaveClass(/is-active/)
   }
 
+  await openSettings(page, "maze")
   await page.getByTestId("maze-shape-hex").click()
   await expect(page).toHaveURL(/\.square-circle_[0-9A-Z]{4}$/)
   await expect(page.getByTestId("maze-shape-all")).not.toHaveClass(/is-active/)
@@ -248,6 +254,7 @@ test("print mode: a circle at 2 per page is round and fits", async ({ page }) =>
 
 test("print mode: a preset sets all shapes", async ({ page }) => {
   await page.goto("/activity/maze/print")
+  await openSettings(page, "maze")
   await page.getByTestId("maze-shape-hex").click()
   await page.getByTestId("maze-preset-hard").click()
   await expect(page.getByTestId("maze-shape-all")).toHaveClass(/is-active/)

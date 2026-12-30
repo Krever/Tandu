@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test"
-import { guardConsole, printA4, startPrinting, stepperPlus } from "./helpers"
+import { guardConsole, openSettings, printA4, startPrinting, stepperPlus } from "./helpers"
 
 // Solve an n×n sudoku with boxRows×boxCols boxes by backtracking.
 // Small grids (4×4, 6×6) solve instantly.
@@ -157,6 +157,7 @@ test.describe("print", () => {
 
   test("9×9 disables Shapes and switches to digits", async ({ page }) => {
     await page.goto("/activity/sudoku/print")
+    await openSettings(page, "sudoku")
     await page.getByTestId("sudoku-size-9").click()
     await expect(page.getByTestId("sudoku-symbols-shapes")).toBeDisabled()
     await expect(page.getByTestId("sudoku-symbols-digits")).toHaveClass(/is-active/)
@@ -167,6 +168,7 @@ test.describe("print", () => {
   test("both symbol kinds: puzzles alternate on the page", async ({ page }) => {
     await page.goto("/activity/sudoku/print")
     const preview = page.getByTestId("sudoku-preview")
+    await openSettings(page, "sudoku")
     await page.getByTestId("sudoku-symbols-digits").click()
     await expect(page.getByTestId("sudoku-symbols-shapes")).toHaveClass(/is-active/)
     await expect(page.getByTestId("sudoku-symbols-digits")).toHaveClass(/is-active/)
@@ -204,6 +206,7 @@ test.describe("print", () => {
     const pages = preview.locator(".sb-page")
     // One page.
     await expect(pages).toHaveCount(1)
+    await openSettings(page, "sudoku")
     await page.getByTestId("sudoku-answers").click()
     await expect(pages).toHaveCount(2)
     // The givens of puzzle 1 are in answer 1, at the same cells.
@@ -225,6 +228,7 @@ test.describe("print", () => {
 
   test("pages: 3 pages with answers print 3 puzzle pages and 1 answer page", async ({ page }) => {
     await page.goto("/activity/sudoku/print")
+    await openSettings(page, "sudoku")
     await page.getByTestId("sudoku-answers").click()
     await stepperPlus(page, "sudoku-pages").click()
     await stepperPlus(page, "sudoku-pages").click()

@@ -14,7 +14,7 @@ test("no presets row, no New button; the default is 20 Tic-tac-toe boards", asyn
   await page.goto("/activity/tic-tac-toe/print")
   const preview = page.getByTestId("ttt-preview")
   await expect(preview.locator(".tts-board")).toHaveCount(20)
-  await expect(page.locator(".sb-presets")).toHaveCount(0)
+  await expect(page.locator(".sb-level")).toHaveCount(0)
   await expect(page.getByTestId("ttt-new")).toHaveCount(0)
   await expect(page.getByTestId("ttt-print")).toBeVisible()
   await expect(page.getByTestId("ttt-game-ttt")).toHaveClass(/is-active/)
@@ -22,7 +22,7 @@ test("no presets row, no New button; the default is 20 Tic-tac-toe boards", asyn
   await expect(preview.locator(".printable__title")).toHaveText("Tic-tac-toe")
   // Other builders keep their presets row.
   await page.goto("/activity/memory/print")
-  await expect(page.locator(".sb-presets")).toHaveCount(1)
+  await expect(page.locator(".sb-level")).toHaveCount(1)
   await expect(page.getByTestId("mem-new")).toBeVisible()
 })
 

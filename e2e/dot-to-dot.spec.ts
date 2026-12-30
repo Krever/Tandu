@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test"
-import { guardConsole, printA4, startPrinting } from "./helpers"
+import { guardConsole, openSettings, printA4, startPrinting } from "./helpers"
 
 // The generator traces real emoji glyphs at runtime, so these tests double as
 // a smoke check that the trace→simplify pipeline yields a playable puzzle on
@@ -47,6 +47,7 @@ test.describe("print sheet", () => {
     await expect(page.getByTestId("dtd-preview").locator(".dts-board")).toHaveCount(2, { timeout: 60_000 })
 
     // Scene is a layout: it goes with any dot level.
+    await openSettings(page, "dtd")
     await page.getByTestId("dtd-per-scene").click()
     await expect(page).toHaveURL(/\/print\/dot-to-dot\/d30\.scene_[0-9A-Z]{4}$/)
     await expect(page.getByTestId("dtd-level-d30")).toHaveClass(/is-active/)

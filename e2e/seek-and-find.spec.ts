@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test"
-import { stepperPlus, startPrinting } from "./helpers"
+import { openSettings, startPrinting, stepperPlus } from "./helpers"
 
 // The scene is generated at runtime from themed emoji pools, so these tests
 // double as a smoke check that the dealer keeps its promises: exact target
@@ -92,6 +92,7 @@ test("print mode: presets fill the form, the preview follows, print matches it",
   expect(await scene(printed)).toEqual(await scene(preview))
 
   // A change in the form updates the preview and clears the active preset.
+  await openSettings(page, "snf")
   await page.getByTestId("snf-show-counts").click()
   await expect(preview.locator(".snf-print-chip").first()).not.toContainText("×")
   await expect(page.getByTestId("snf-preset-easy")).not.toHaveClass(/is-active/)
@@ -140,6 +141,7 @@ test("print mode: presets fill the form, the preview follows, print matches it",
 test("print mode: the recipe is kept in the URL", async ({ page }) => {
   await page.goto("/activity/seek-and-find/print")
   await page.getByTestId("snf-preset-medium").click()
+  await openSettings(page, "snf")
   await page.getByTestId("snf-task-count").click()
   await page.getByTestId("snf-answer-write").click()
   await page.getByTestId("snf-theme-ocean").click()
@@ -195,6 +197,7 @@ test("print mode: look-alikes put similar pictures next to the target, in every 
     await page.goto(`/activity/seek-and-find/print/find.${theme}.k1.n5-7.x70.tidy.la1.sc1.circle`)
     await expect(preview.locator(".snf-print-field image").first()).toBeAttached()
     const themeOn = await sumOverScenes()
+    await openSettings(page, "snf")
     await page.getByTestId("snf-look-alikes").click()
     const themeOff = await sumOverScenes()
     // A theme without look-alike groups gives the same scene both ways.
@@ -247,6 +250,7 @@ test("print mode: several pages, each with a different scene", async ({ page }) 
 
 test("print mode: themes are a multi-select, pages go through them in rounds", async ({ page }) => {
   await page.goto("/activity/seek-and-find/print")
+  await openSettings(page, "snf")
   const all = page.getByTestId("snf-theme-all")
   await expect(all).toHaveClass(/is-active/)
 

@@ -164,7 +164,15 @@ object Strings:
   final case class Printable(
       print: String,
       blackAndWhite: String,
-      startFrom: String,
+      /** The hint of the black-and-white switch in the print window of the
+        * catalog: the switch is one setting for all printing. */
+      blackAndWhiteHint: String,
+      /** The label of the level choice (the presets) of a sheet. */
+      level: String,
+      /** The fold with all the settings of a sheet in the sheet panel, and
+        * its note when the settings are not a level. */
+      changeSettings: String,
+      ownSettings: String,
       pages: String,
       custom: String,
       answers: String,
@@ -1124,6 +1132,8 @@ object Strings:
       /** The title on the first printed page, for the child. */
       printTitle: String,
       printCatalog: String,
+      /** The text of the print window of the catalog. */
+      printCatalogText: String,
       open: String,
       addToWorkbook: String,
       newBook: String,
@@ -1365,7 +1375,10 @@ object Strings:
     printable = Printable(
       print = "Print",
       blackAndWhite = "Black and white",
-      startFrom = "Start from",
+      blackAndWhiteHint = "Also for all other printing",
+      level = "Level",
+      changeSettings = "Change the settings",
+      ownSettings = "Your own settings",
       pages = "Pages",
       custom = "Custom",
       answers = "Answers",
@@ -2124,6 +2137,7 @@ object Strings:
       intro = "Everything Tandu can print. Tap a page to open it.",
       printTitle = "What would you like to print?",
       printCatalog = "Print the catalog",
+      printCatalogText = "All example pages, 9 on each A4 sheet, each with its number. Choose with your child on paper, then find the number here.",
       open = "Open",
       addToWorkbook = "Add to workbook",
       newBook = "New book",
@@ -2353,7 +2367,10 @@ object Strings:
     printable = Printable(
       print = "Drukuj",
       blackAndWhite = "Czarno-białe",
-      startFrom = "Zacznij od",
+      blackAndWhiteHint = "Dotyczy też wszystkich innych wydruków",
+      level = "Poziom",
+      changeSettings = "Zmień ustawienia",
+      ownSettings = "Własne ustawienia",
       pages = "Strony",
       custom = "Własne",
       answers = "Rozwiązania",
@@ -3112,6 +3129,7 @@ object Strings:
       intro = "Wszystko, co Tandu może wydrukować. Dotknij strony, aby ją otworzyć.",
       printTitle = "Co chcesz wydrukować?",
       printCatalog = "Drukuj katalog",
+      printCatalogText = "Wszystkie przykładowe strony, po 9 na kartce A4, każda ze swoim numerem. Wybierz z dzieckiem na papierze, a potem znajdź tu numer.",
       open = "Otwórz",
       addToWorkbook = "Dodaj do książeczki",
       newBook = "Nowa książeczka",
@@ -3341,7 +3359,10 @@ object Strings:
     printable = Printable(
       print = "Imprimir",
       blackAndWhite = "Blanco y negro",
-      startFrom = "Empezar con",
+      blackAndWhiteHint = "También para todo lo demás que imprimas",
+      level = "Nivel",
+      changeSettings = "Cambiar los ajustes",
+      ownSettings = "Tus propios ajustes",
       pages = "Páginas",
       custom = "Personalizado",
       answers = "Soluciones",
@@ -4100,6 +4121,7 @@ object Strings:
       intro = "Todo lo que Tandu puede imprimir. Toca una página para abrirla.",
       printTitle = "¿Qué te gustaría imprimir?",
       printCatalog = "Imprimir el catálogo",
+      printCatalogText = "Todas las páginas de ejemplo, 9 en cada hoja A4, cada una con su número. Elige con tu hijo en papel y luego busca aquí el número.",
       open = "Abrir",
       addToWorkbook = "Añadir al cuadernillo",
       newBook = "Cuadernillo nuevo",
@@ -4329,7 +4351,10 @@ object Strings:
     printable = Printable(
       print = "Imprimer",
       blackAndWhite = "Noir et blanc",
-      startFrom = "Partir de",
+      blackAndWhiteHint = "Aussi pour toutes les autres impressions",
+      level = "Niveau",
+      changeSettings = "Modifier les réglages",
+      ownSettings = "Vos propres réglages",
       pages = "Pages",
       custom = "Personnalisé",
       answers = "Solutions",
@@ -5088,6 +5113,7 @@ object Strings:
       intro = "Tout ce que Tandu peut imprimer. Touchez une page pour l'ouvrir.",
       printTitle = "Qu'aimerais-tu imprimer ?",
       printCatalog = "Imprimer le catalogue",
+      printCatalogText = "Toutes les pages d'exemple, 9 par feuille A4, chacune avec son numéro. Choisissez sur papier avec votre enfant, puis retrouvez le numéro ici.",
       open = "Ouvrir",
       addToWorkbook = "Ajouter au cahier",
       newBook = "Nouveau cahier",
@@ -5317,7 +5343,10 @@ object Strings:
     printable = Printable(
       print = "Drucken",
       blackAndWhite = "Schwarz-weiß",
-      startFrom = "Vorlage",
+      blackAndWhiteHint = "Gilt auch für alle anderen Ausdrucke",
+      level = "Stufe",
+      changeSettings = "Einstellungen ändern",
+      ownSettings = "Eigene Einstellungen",
       pages = "Seiten",
       custom = "Eigene",
       answers = "Lösungen",
@@ -6076,6 +6105,7 @@ object Strings:
       intro = "Alles, was Tandu drucken kann. Tippe auf eine Seite, um sie zu öffnen.",
       printTitle = "Was möchtest du drucken?",
       printCatalog = "Katalog drucken",
+      printCatalogText = "Alle Beispielseiten, 9 auf jedem A4-Blatt, jede mit ihrer Nummer. Wähle mit deinem Kind auf Papier aus und suche dann hier die Nummer.",
       open = "Öffnen",
       addToWorkbook = "Zum Rätselheft hinzufügen",
       newBook = "Neues Heft",

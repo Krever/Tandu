@@ -5265,3 +5265,12 @@ html.print-bw .cat-printwin__cell { background: #c9c9c9; }
 .c4s-hole { fill: #fff; stroke: #111; stroke-width: 0.045; }
 .c4s-feet { fill: none; stroke: #111; stroke-width: 0.07; stroke-linecap: round; }
 .c4s-num { font-size: 0.42px; font-weight: 700; fill: #555; text-anchor: middle; font-family: var(--font-body, sans-serif); }
+
+/* Dots and boxes: square grids of dots. */
+.dab-page { display: flex; flex-direction: column; align-items: center; gap: 4mm; padding-top: 1mm; }
+.dab-note { margin: 0; font-size: 11pt; line-height: 1.35; text-align: center; max-width: 170mm; }
+.dab-grid { display: grid; justify-content: center; justify-items: center; align-content: start; width: 100%; }
+.dab-board { max-width: 100%; }
+.dab-svg { display: block; width: 100%; height: auto; }
+.dab-dot { fill: #111; }
+.dab-frame { fill: none; stroke: #999; stroke-width: 0.03; }

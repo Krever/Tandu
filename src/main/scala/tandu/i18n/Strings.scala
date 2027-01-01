@@ -17,6 +17,7 @@ final case class Strings(
     offline: Strings.Offline,
     ticTacToe: Strings.TicTacToe,
     rollAndDraw: Strings.RollAndDraw,
+    dotsAndBoxes: Strings.DotsAndBoxes,
     fourInARow: Strings.FourInARow,
     battleships: Strings.Battleships,
     wordAssociation: Strings.WordAssociation,
@@ -520,6 +521,10 @@ object Strings:
   /** The texts of one theme: its name in the form, the sheet title, the
     * label of the drawing frame and the start of the name line. */
   final case class RollTheme(name: String, title: String, frame: String, named: String)
+
+  /** Dots and boxes: a print-only sheet of blank boards. `note` is the
+    * rules line over the boards. */
+  final case class DotsAndBoxes(name: String, note: String, rules: Rules)
 
   final case class TicTacToe(
       name: String,
@@ -1723,6 +1728,16 @@ object Strings:
         "At the end, colour your creature and give it a name."
       ))
     ),
+    dotsAndBoxes = DotsAndBoxes(
+      name = "Dots and boxes",
+      note = "Take turns to join two dots next to each other. Close a box: write your initial in it and go again. Most boxes wins.",
+      rules = Rules("How to play", List(
+        "You need a pen each (two colours help). 2 players.",
+        "Take turns to draw one line between two dots next to each other, across or down (not slanted).",
+        "If your line closes the fourth side of a box, write your initial in the box and draw one more line.",
+        "When all boxes are closed, count them. The player with more boxes wins."
+      ))
+    ),
     fourInARow = FourInARow(
       name = "Four in a Row",
       description = "Drop discs and line up four before your opponent does.",
@@ -2731,6 +2746,16 @@ object Strings:
         "Rzucaj znowu dla każdego następnego rzędu i dorysuj tę część.",
         "Szare przerywane kształty pokazują tylko, gdzie część łączy się z ciałem. Nie rysuj ich.",
         "Na koniec pokoloruj swoją postać i nadaj jej imię."
+      ))
+    ),
+    dotsAndBoxes = DotsAndBoxes(
+      name = "Kropki i kwadraty",
+      note = "Na zmianę łączcie dwie sąsiednie kropki. Kto zamknie kwadrat, wpisuje w nim swoją literę i rysuje jeszcze raz. Wygrywa ten, kto ma więcej kwadratów.",
+      rules = Rules("Jak grać", List(
+        "Każdy gracz potrzebuje długopisu (najlepiej w innym kolorze). 2 graczy.",
+        "Na zmianę rysujcie jedną kreskę między dwiema sąsiednimi kropkami, poziomo lub pionowo (nie na ukos).",
+        "Jeśli twoja kreska zamyka czwarty bok kwadratu, wpisz w nim swoją literę i narysuj jeszcze jedną kreskę.",
+        "Gdy wszystkie kwadraty są zamknięte, policzcie je. Wygrywa gracz, który ma ich więcej."
       ))
     ),
     fourInARow = FourInARow(
@@ -3743,6 +3768,16 @@ object Strings:
         "Al final, colorea tu criatura y ponle un nombre."
       ))
     ),
+    dotsAndBoxes = DotsAndBoxes(
+      name = "Puntos y cajas",
+      note = "Por turnos, une dos puntos vecinos. Si cierras una caja, escribe tu inicial dentro y vuelve a jugar. Gana quien tenga más cajas.",
+      rules = Rules("Cómo se juega", List(
+        "Cada jugador necesita un bolígrafo (mejor de colores distintos). 2 jugadores.",
+        "Por turnos, dibuja una línea entre dos puntos vecinos, en horizontal o en vertical (no en diagonal).",
+        "Si tu línea cierra el cuarto lado de una caja, escribe tu inicial dentro y dibuja otra línea.",
+        "Cuando todas las cajas estén cerradas, contadlas. Gana quien tenga más."
+      ))
+    ),
     fourInARow = FourInARow(
       name = "Cuatro en raya",
       description = "Deja caer fichas y alinea cuatro antes que tu rival.",
@@ -4753,6 +4788,16 @@ object Strings:
         "À la fin, colorie ta créature et donne-lui un nom."
       ))
     ),
+    dotsAndBoxes = DotsAndBoxes(
+      name = "Petits carrés",
+      note = "Chacun son tour, reliez deux points voisins. Qui ferme un carré écrit son initiale dedans et rejoue. Le plus de carrés gagne.",
+      rules = Rules("Comment jouer", List(
+        "Chaque joueur a un stylo (de couleurs différentes, c'est mieux). 2 joueurs.",
+        "Chacun son tour, tracez un trait entre deux points voisins, à l'horizontale ou à la verticale (pas en biais).",
+        "Si ton trait ferme le quatrième côté d'un carré, écris ton initiale dedans et trace un autre trait.",
+        "Quand tous les carrés sont fermés, comptez-les. Celui qui en a le plus gagne."
+      ))
+    ),
     fourInARow = FourInARow(
       name = "Quatre en ligne",
       description = "Lâche tes jetons et aligne-en quatre avant ton adversaire.",
@@ -5761,6 +5806,16 @@ object Strings:
         "Würfle für jede nächste Reihe wieder und male diesen Teil dazu.",
         "Die grauen gestrichelten Formen zeigen nur, wo ein Teil am Körper sitzt. Male sie nicht.",
         "Zum Schluss malst du dein Wesen bunt an und gibst ihm einen Namen."
+      ))
+    ),
+    dotsAndBoxes = DotsAndBoxes(
+      name = "Käsekästchen",
+      note = "Verbindet abwechselnd zwei benachbarte Punkte. Wer ein Kästchen schließt, schreibt seinen Anfangsbuchstaben hinein und ist noch einmal dran. Die meisten Kästchen gewinnen.",
+      rules = Rules("So wird gespielt", List(
+        "Jeder braucht einen Stift (am besten in zwei Farben). 2 Spieler.",
+        "Zeichnet abwechselnd einen Strich zwischen zwei benachbarten Punkten, waagerecht oder senkrecht (nicht schräg).",
+        "Schließt dein Strich die vierte Seite eines Kästchens, schreib deinen Anfangsbuchstaben hinein und zeichne noch einen Strich.",
+        "Sind alle Kästchen zu, zählt sie. Wer mehr hat, gewinnt."
       ))
     ),
     fourInARow = FourInARow(

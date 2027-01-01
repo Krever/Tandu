@@ -8,7 +8,7 @@ import { guardConsole, openSettings, printA4, startPrinting, stepperMinus, stepp
 
 guardConsole(test, expect)
 
-const N = 44
+const N = 45
 // The last worksheet (handwriting paper); the games ("to play with") come after it.
 const PAPER = 35
 // Squared paper, 5 mm: the card before the handwriting paper.
@@ -159,7 +159,7 @@ test("three filter chips: To play with shows the 5 games with their own numbers"
   await page.getByTestId("cat-filter-play").click()
   await expect(page.getByTestId("cat-filter-play")).toHaveClass(/is-active/)
   await expect(page.getByTestId("cat-filter-all")).not.toHaveClass(/is-active/)
-  await expect(shownCards(page)).toHaveCount(9)
+  await expect(shownCards(page)).toHaveCount(10)
   expect(await shownNumbers(page)).toEqual(range(MEMORY, N))
   await expect(head).toBeHidden()
   // The cards keep their Open links.
@@ -705,9 +705,9 @@ test("printing under All: 9 examples per page, the games last under their headin
   await page.goto("/print")
   await printCatalog(page)
   const pages = page.locator(".print-only .cat-print-page")
-  await expect(pages).toHaveCount(5)
+  await expect(pages).toHaveCount(6)
   const printed = await printedNumbers(page)
-  expect(printed.map((p) => p.length)).toEqual([9, 9, 9, 8, 9])
+  expect(printed.map((p) => p.length)).toEqual([9, 9, 9, 8, 9, 1])
   expect(printed.flat()).toEqual(range(1, N))
   await expect(page.locator(".print-only .cat-cell .printable")).toHaveCount(N)
   await expect(page.locator(".print-only .cat-print__title")).toHaveCount(1)
@@ -723,18 +723,18 @@ test("printing under All: 9 examples per page, the games last under their headin
   const firstGame = page.locator(".print-only .cat-cell").filter({ has: page.locator(".cat-num", { hasText: new RegExp(`^${MEMORY}$`) }) })
   expect(headY).toBeLessThan((await firstGame.boundingBox())!.y)
   // Last: the PDF print ends the print (afterprint) and removes the pages.
-  await pagesFit(page, 5)
+  await pagesFit(page, 6)
 })
 
-test("printing under To play with: only the games, on one page", async ({ page }) => {
+test("printing under To play with: only the games, 9 on the first page", async ({ page }) => {
   await english(page)
   await page.goto("/print")
   await page.getByTestId("cat-filter-play").click()
   await printCatalog(page)
-  expect(await printedNumbers(page)).toEqual([range(MEMORY, N)])
+  expect(await printedNumbers(page)).toEqual([range(MEMORY, N - 1), [N]])
   await expect(page.locator(".print-only .cat-print__title")).toHaveCount(1)
   await expect(page.getByTestId("cat-print-play-head")).toHaveCount(0)
-  await pagesFit(page, 1)
+  await pagesFit(page, 2)
 })
 
 test("printing under Worksheets: 35 examples on 4 pages", async ({ page }) => {

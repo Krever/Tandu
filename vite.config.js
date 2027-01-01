@@ -33,6 +33,10 @@ export default defineConfig({
         // never use). Instead they're cached at runtime, on first play, so the
         // feature still works offline afterwards.
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+        // The app bundle is over the default 2 MiB limit (the pictures of
+        // the print sheets are in it). A file over the limit is not
+        // precached, so the app would not open offline.
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
           {
             urlPattern: ({ request }) => request.destination === "audio",

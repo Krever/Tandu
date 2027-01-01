@@ -16,6 +16,7 @@ final case class Strings(
     paint: Strings.Paint,
     offline: Strings.Offline,
     ticTacToe: Strings.TicTacToe,
+    rollAndDraw: Strings.RollAndDraw,
     fourInARow: Strings.FourInARow,
     battleships: Strings.Battleships,
     wordAssociation: Strings.WordAssociation,
@@ -493,6 +494,32 @@ object Strings:
   )
 
   final case class TttVariant(name: String, description: String)
+
+  /** Roll and draw: a print-only sheet. The child rolls a real die for
+    * each row of a chart and draws the part with the same number. */
+  final case class RollAndDraw(
+      name: String,
+      /** The label of the theme row in the form. */
+      theme: String,
+      /** The header of the column of row names, over the die faces. */
+      roll: String,
+      /** The line over the chart on the sheet. */
+      note: String,
+      /** The button that makes new charts. */
+      newChart: String,
+      rows: RollRows,
+      monster: RollTheme,
+      robot: RollTheme,
+      alien: RollTheme,
+      rules: Rules
+  )
+
+  /** The names of the rows of the chart. */
+  final case class RollRows(body: String, eyes: String, mouth: String, arms: String, legs: String, top: String)
+
+  /** The texts of one theme: its name in the form, the sheet title, the
+    * label of the drawing frame and the start of the name line. */
+  final case class RollTheme(name: String, title: String, frame: String, named: String)
 
   final case class TicTacToe(
       name: String,
@@ -1678,6 +1705,24 @@ object Strings:
       gomoku = TttVariant("Gomoku", "10×10 board, get 5 in a row. Harder strategy."),
       form = TttForm("Game", "Tic-tac-toe (3×3)", "Gomoku (five in a row)", "Boards per page", "Board", "boards")
     ),
+    rollAndDraw = RollAndDraw(
+      name = "Roll and draw",
+      theme = "Theme",
+      roll = "Roll",
+      note = "Roll the die once for each row and draw the part with the same number. Then roll again for the next row!",
+      newChart = "New charts",
+      rows = RollRows("Body", "Eyes", "Mouth", "Arms", "Legs", "On top"),
+      monster = RollTheme("Monster", "Roll a monster", "Draw your monster here", "My monster is called"),
+      robot = RollTheme("Robot", "Roll a robot", "Draw your robot here", "My robot is called"),
+      alien = RollTheme("Alien", "Roll an alien", "Draw your alien here", "My alien is called"),
+      rules = Rules("How to play", List(
+        "You need a die, a pencil and crayons. Each child gets a sheet.",
+        "Roll the die for the first row, the body. Find the column with the same number of dots and draw that body in the big frame.",
+        "Roll again for each next row and add that part to your drawing.",
+        "The dashed grey shapes only show where a part joins the body. Do not draw them.",
+        "At the end, colour your creature and give it a name."
+      ))
+    ),
     fourInARow = FourInARow(
       name = "Four in a Row",
       description = "Drop discs and line up four before your opponent does.",
@@ -2669,6 +2714,24 @@ object Strings:
       classic = TttVariant("Klasyk", "Plansza 3×3, 3 w rzędzie wygrywa. Szybkie i proste."),
       gomoku = TttVariant("Gomoku", "Plansza 10×10, 5 w rzędzie. Trudniejsza strategia."),
       form = TttForm("Gra", "Kółko i krzyżyk (3×3)", "Gomoku (pięć w rzędzie)", "Plansze na stronie", "Plansza", "plansz")
+    ),
+    rollAndDraw = RollAndDraw(
+      name = "Rzuć i rysuj",
+      theme = "Motyw",
+      roll = "Rzut",
+      note = "Rzuć kostką raz dla każdego rzędu i narysuj część z tą samą liczbą. Potem rzuć znowu dla następnego rzędu!",
+      newChart = "Nowe tabele",
+      rows = RollRows("Ciało", "Oczy", "Buzia", "Ręce", "Nogi", "Na głowie"),
+      monster = RollTheme("Potwór", "Wylosuj potwora", "Tu narysuj swojego potwora", "Mój potwór ma na imię"),
+      robot = RollTheme("Robot", "Wylosuj robota", "Tu narysuj swojego robota", "Mój robot ma na imię"),
+      alien = RollTheme("Kosmita", "Wylosuj kosmitę", "Tu narysuj swojego kosmitę", "Mój kosmita ma na imię"),
+      rules = Rules("Jak grać", List(
+        "Potrzebujesz kostki do gry, ołówka i kredek. Każde dziecko dostaje swoją kartkę.",
+        "Rzuć kostką dla pierwszego rzędu, czyli ciała. Znajdź kolumnę z taką samą liczbą oczek i narysuj to ciało w dużej ramce.",
+        "Rzucaj znowu dla każdego następnego rzędu i dorysuj tę część.",
+        "Szare przerywane kształty pokazują tylko, gdzie część łączy się z ciałem. Nie rysuj ich.",
+        "Na koniec pokoloruj swoją postać i nadaj jej imię."
+      ))
     ),
     fourInARow = FourInARow(
       name = "Cztery w rzędzie",
@@ -3662,6 +3725,24 @@ object Strings:
       gomoku = TttVariant("Gomoku", "Tablero 10×10, 5 en línea. Estrategia más difícil."),
       form = TttForm("Juego", "Tres en raya (3×3)", "Gomoku (cinco en línea)", "Tableros por página", "Tablero", "tableros")
     ),
+    rollAndDraw = RollAndDraw(
+      name = "Tira y dibuja",
+      theme = "Tema",
+      roll = "Tirada",
+      note = "Tira el dado una vez por cada fila y dibuja la parte con el mismo número. ¡Luego tira otra vez para la fila siguiente!",
+      newChart = "Tablas nuevas",
+      rows = RollRows("Cuerpo", "Ojos", "Boca", "Brazos", "Piernas", "Arriba"),
+      monster = RollTheme("Monstruo", "Tira un monstruo", "Dibuja aquí tu monstruo", "Mi monstruo se llama"),
+      robot = RollTheme("Robot", "Tira un robot", "Dibuja aquí tu robot", "Mi robot se llama"),
+      alien = RollTheme("Extraterrestre", "Tira un extraterrestre", "Dibuja aquí tu extraterrestre", "Mi extraterrestre se llama"),
+      rules = Rules("Cómo se juega", List(
+        "Necesitas un dado, un lápiz y ceras. Cada niño recibe una hoja.",
+        "Tira el dado para la primera fila, el cuerpo. Busca la columna con el mismo número de puntos y dibuja ese cuerpo en el marco grande.",
+        "Tira otra vez para cada fila siguiente y añade esa parte a tu dibujo.",
+        "Las formas grises de rayas solo muestran dónde se une una parte al cuerpo. No las dibujes.",
+        "Al final, colorea tu criatura y ponle un nombre."
+      ))
+    ),
     fourInARow = FourInARow(
       name = "Cuatro en raya",
       description = "Deja caer fichas y alinea cuatro antes que tu rival.",
@@ -4654,6 +4735,24 @@ object Strings:
       gomoku = TttVariant("Gomoku", "Plateau 10×10, 5 en ligne. Stratégie plus difficile."),
       form = TttForm("Jeu", "Morpion (3×3)", "Gomoku (cinq en ligne)", "Grilles par page", "Grille", "grilles")
     ),
+    rollAndDraw = RollAndDraw(
+      name = "Lance et dessine",
+      theme = "Thème",
+      roll = "Lancer",
+      note = "Lance le dé une fois pour chaque ligne et dessine la partie qui a le même nombre. Puis relance pour la ligne suivante !",
+      newChart = "Nouveaux tableaux",
+      rows = RollRows("Corps", "Yeux", "Bouche", "Bras", "Jambes", "Sur la tête"),
+      monster = RollTheme("Monstre", "Lance un monstre", "Dessine ton monstre ici", "Mon monstre s'appelle"),
+      robot = RollTheme("Robot", "Lance un robot", "Dessine ton robot ici", "Mon robot s'appelle"),
+      alien = RollTheme("Extraterrestre", "Lance un extraterrestre", "Dessine ton extraterrestre ici", "Mon extraterrestre s'appelle"),
+      rules = Rules("Comment jouer", List(
+        "Il faut un dé, un crayon et des crayons de couleur. Chaque enfant a sa feuille.",
+        "Lance le dé pour la première ligne, le corps. Trouve la colonne avec le même nombre de points et dessine ce corps dans le grand cadre.",
+        "Relance pour chaque ligne suivante et ajoute cette partie à ton dessin.",
+        "Les formes grises en pointillé montrent seulement où une partie rejoint le corps. Ne les dessine pas.",
+        "À la fin, colorie ta créature et donne-lui un nom."
+      ))
+    ),
     fourInARow = FourInARow(
       name = "Quatre en ligne",
       description = "Lâche tes jetons et aligne-en quatre avant ton adversaire.",
@@ -5645,6 +5744,24 @@ object Strings:
       classic = TttVariant("Klassisch", "3×3 Brett, 3 in einer Reihe. Schnell und einfach."),
       gomoku = TttVariant("Gomoku", "10×10 Brett, 5 in einer Reihe. Anspruchsvollere Strategie."),
       form = TttForm("Spiel", "Tic-Tac-Toe (3×3)", "Gomoku (fünf in einer Reihe)", "Spielfelder pro Seite", "Spielfeld", "Spielfelder")
+    ),
+    rollAndDraw = RollAndDraw(
+      name = "Würfeln und malen",
+      theme = "Thema",
+      roll = "Wurf",
+      note = "Würfle einmal für jede Reihe und male den Teil mit derselben Zahl. Dann würfle noch einmal für die nächste Reihe!",
+      newChart = "Neue Tabellen",
+      rows = RollRows("Körper", "Augen", "Mund", "Arme", "Beine", "Oben drauf"),
+      monster = RollTheme("Monster", "Würfle ein Monster", "Male hier dein Monster", "Mein Monster heißt"),
+      robot = RollTheme("Roboter", "Würfle einen Roboter", "Male hier deinen Roboter", "Mein Roboter heißt"),
+      alien = RollTheme("Außerirdischer", "Würfle einen Außerirdischen", "Male hier deinen Außerirdischen", "Mein Außerirdischer heißt"),
+      rules = Rules("So wird gespielt", List(
+        "Du brauchst einen Würfel, einen Bleistift und Buntstifte. Jedes Kind bekommt ein Blatt.",
+        "Würfle für die erste Reihe, den Körper. Suche die Spalte mit gleich vielen Punkten und male diesen Körper in den großen Rahmen.",
+        "Würfle für jede nächste Reihe wieder und male diesen Teil dazu.",
+        "Die grauen gestrichelten Formen zeigen nur, wo ein Teil am Körper sitzt. Male sie nicht.",
+        "Zum Schluss malst du dein Wesen bunt an und gibst ihm einen Namen."
+      ))
     ),
     fourInARow = FourInARow(
       name = "Vier in einer Reihe",

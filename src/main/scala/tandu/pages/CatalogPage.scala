@@ -792,7 +792,7 @@ object CatalogPage:
             span(
               dataAttr("testid") := "cat-sheet-title",
               child.text <-- panel.title.combineWith(panel.settings, AppState.strings).map { (t, set, str) =>
-                s"${entry.fold(t)(_.name)(str)} · ${set(str)}"
+                List(entry.fold(t)(_.name)(str), set(str)).filter(_.nonEmpty).mkString(" · ")
               }
             )
           )

@@ -5236,3 +5236,22 @@ html.print-bw .cat-printwin__cell { background: #c9c9c9; }
 @media print {
   .cat-print-page + .cat-print-page { break-before: page; page-break-before: always; }
 }
+
+/* Roll and draw: a chart of die faces × creature parts, then a big frame
+   to draw in. Sizes in mm fit one A4 page body (about 250 mm). */
+.rd-page { display: flex; flex-direction: column; gap: 3mm; padding-top: 1mm; }
+.rd-note { margin: 0; font-size: 3.8mm; line-height: 1.3; text-align: center; }
+.rd-chart { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.rd-chart th, .rd-chart td { border: 0.35mm solid #444; padding: 1mm; text-align: center; vertical-align: middle; }
+.rd-chart__corner, .rd-chart__row { width: 24mm; font-size: 3.8mm; font-weight: 700; text-align: left !important; padding-left: 2mm !important; overflow-wrap: anywhere; }
+.rd-chart thead th { height: 13mm; background: #f0f0f0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.rd-die { display: block; width: 10mm; height: 10mm; margin: auto; }
+.rd-die__face { fill: #fff; stroke: #111; stroke-width: 5; }
+.rd-die__pip { fill: #111; }
+.rd-chart__cell { height: 22mm; }
+.rd-part { display: block; width: 100%; max-height: 20mm; margin: auto; }
+.rd-part .stub { stroke: #b4b4b4; stroke-dasharray: 4 4; stroke-width: 2; fill: none; }
+.rd-frame { position: relative; height: 96mm; border: 0.6mm solid #222; border-radius: 5mm; }
+.rd-frame__label { position: absolute; left: 4mm; top: 3mm; color: #999; font-size: 4mm; }
+.rd-frame__name { position: absolute; left: 4mm; right: 4mm; bottom: 4mm; margin: 0; display: flex; align-items: baseline; gap: 2mm; font-size: 4.2mm; }
+.rd-frame__line { flex: 1; border-bottom: 0.35mm solid #333; }

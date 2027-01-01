@@ -5,6 +5,7 @@ import tandu.Page
 import tandu.activities.{BattleshipsSheet, CategoriesSheet, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, MemorySheet, Registry, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.tools.PaperSheet
+import tandu.prints.RollAndDrawSheet
 import tandu.ui.{Pictures, Printable, RulesCard, SheetBuilder}
 import tandu.workbook.Workbook
 
@@ -149,6 +150,19 @@ object Catalog:
   /** Paper is a tool: its cards open `/tool/paper/<token>`. */
   private val paper = SheetKind(SheetBuilder.PrintRoute.Tool("paper"), Some("paper"), PaperSheet.sheetSpec)
 
+  /** Roll and draw is only on the Print side: it has no activity. */
+  private val rollAndDraw = SheetKind(SheetBuilder.PrintRoute.PrintOnly("roll-and-draw"), Some("roll-and-draw"),
+    RollAndDrawSheet.sheetSpec, intro = Some(() => RulesCard.render(List(RulesCard.fromRules(_.rollAndDraw.rules)))))
+
+  /** The groups of the sheets that are only on the Print side, by id. */
+  private val printOnlyGroups: Map[String, Group] = Map(
+    "roll-and-draw" -> Group("roll-and-draw", "🎲", "plum", _.rollAndDraw.name)
+  )
+
+  /** The name of a sheet that is only on the Print side, for the page
+    * title. */
+  def printOnlyName(id: String): Option[Strings => String] = printOnlyGroups.get(id).map(_.name)
+
   val entries: Vector[Entry] =
     import MathSheet.PageType as M
     import WordSheet.PageType as W
@@ -198,13 +212,18 @@ object Catalog:
       grids.token("tic-tac-toe", _.ticTacToe.name, "ttt.pp20.s10").copy(kind = Kind.ToPlay),
       grids.token("gomoku", _.ticTacToe.gomoku.name, "gomoku.pp20.s10").copy(kind = Kind.ToPlay),
       battleships.token("battleships", _.battleships.name, BattleshipsSheet.encodeConfig(BattleshipsSheet.defaultConfig)).copy(kind = Kind.ToPlay),
-      categories.token("categories", _.categoriesGame.name, CategoriesSheet.encodeConfig(CategoriesSheet.defaultConfig)).copy(kind = Kind.ToPlay)
+      categories.token("categories", _.categoriesGame.name, CategoriesSheet.encodeConfig(CategoriesSheet.defaultConfig)).copy(kind = Kind.ToPlay),
+      // New entries go at the end: the numbers of a printed catalog do not
+      // change.
+      rollAndDraw.token("roll-monster", RollAndDrawSheet.themeOf(RollAndDrawSheet.Theme.Monster)(_).name, "monster").copy(kind = Kind.ToPlay),
+      rollAndDraw.token("roll-robot", RollAndDrawSheet.themeOf(RollAndDrawSheet.Theme.Robot)(_).name, "robot").copy(kind = Kind.ToPlay),
+      rollAndDraw.token("roll-alien", RollAndDrawSheet.themeOf(RollAndDrawSheet.Theme.Alien)(_).name, "alien").copy(kind = Kind.ToPlay)
     )
 
   /** The sheet kinds by panel id: each activity (and Paper) with a sheet
     * panel. */
   val sheets: Map[String, SheetKind[?, ?]] =
-    List(letters, seek, sudoku, maze, robot, math, word, memory, wordSearch, grids, battleships, categories, dots, paper)
+    List(letters, seek, sudoku, maze, robot, math, word, memory, wordSearch, grids, battleships, categories, dots, paper, rollAndDraw)
       .map(k => k.activityId -> k).toMap
 
   /** The entries with their numbers, from 1. */
@@ -213,6 +232,7 @@ object Catalog:
   /** The group header of the activity (or "paper") `id`. */
   def groupOf(id: String): Group =
     if id == "paper" then Group("paper", "📄", "sky", _.workbook.paperName)
+    else if printOnlyGroups.contains(id) then printOnlyGroups(id)
     else
       val a = Registry.byId(id).get
       Group(id, a.glyph, a.tint, a.name)

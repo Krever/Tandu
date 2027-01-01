@@ -2,6 +2,7 @@ package tandu.workbook
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
+import tandu.prints.RollAndDrawSheet
 import tandu.activities.{BattleshipsSheet, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.tools.PaperSheet
@@ -220,6 +221,11 @@ object Workbook:
     Group("battleships", "⊕", "vermilion", _.battleships.name, List(
       sheetSource("battleships", _.battleships.name, BattleshipsSheet.sheetSpec, BattleshipsSheet.tokenSummary,
         default = Some(BattleshipsSheet.defaultConfig))
+    )),
+    // Roll and draw: a print-only sheet. One source with its own form:
+    // the theme.
+    Group("roll-and-draw", "🎲", "plum", _.rollAndDraw.name, List(
+      sheetSource("roll-and-draw", _.rollAndDraw.name, RollAndDrawSheet.sheetSpec, RollAndDrawSheet.tokenSummary)
     )),
     // Generic paper: drawing, free writing, own sums. One source with its
     // own form (the print page's form): kind and size. A row without

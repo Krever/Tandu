@@ -51,6 +51,9 @@ object SheetBuilder:
     *   - `seeded`: false for a recipe whose pages do not use the seed (for
     *     example blank game boards). Then the button that makes new pages
     *     does not show, because it would change nothing.
+    *   - `namesSettings`: false for a sheet whose settings are not levels
+    *     (for example only a theme). Then the panel title and the page
+    *     footer show no settings name, not "Custom".
     *   - `colour`: false for a sheet with no colour (only black and grey
     *     lines and text). Then the black-and-white switch does not show,
     *     because it would change nothing.
@@ -70,7 +73,8 @@ object SheetBuilder:
       pageTitle: Option[(C, P) => Strings => String] = None,
       applyPreset: (C, C) => C = (_: C, preset: C) => preset,
       seeded: C => Boolean = (_: C) => true,
-      colour: Boolean = true
+      colour: Boolean = true,
+      namesSettings: Boolean = true
   ):
     /** The title of page `p`. */
     def pageTitleOf(c: C, p: P): Strings => String = pageTitle.fold(title(c))(_(c, p))
@@ -197,18 +201,21 @@ object SheetBuilder:
 
   // ---------- the address of a sheet ----------
 
-  /** The id of the panel of a sheet: an activity id, or a tool id (Paper).
+  /** The id of the panel of a sheet: an activity id, a tool id (Paper), or
+    * the id of a sheet that is only on the Print side (Roll and draw).
     * Before the panel, these were the print page of an activity
     * (`/activity/<id>/print/<token>`) and of a tool (`/tool/<id>/<token>`);
     * those addresses now open the panel. */
   enum PrintRoute:
     case Activity(activityId: String)
     case Tool(toolId: String)
+    case PrintOnly(sheetId: String)
 
-    /** The activity id or the tool id. */
+    /** The activity id, the tool id or the sheet id. */
     def id: String = this match
-      case Activity(a) => a
-      case Tool(t)     => t
+      case Activity(a)  => a
+      case Tool(t)      => t
+      case PrintOnly(p) => p
 
     /** The panel of this sheet with the URL segment `segment` (see
       * [[encodeSegment]]); an empty segment gives the default sheet. */
@@ -246,9 +253,11 @@ object SheetBuilder:
     Sheet(c, n, code, spec.pagesOf(c, n, PrintCode.seed(code), lang))
 
   /** The name of the settings of `c`: the name of the preset that is
-    * active for it, or "Custom". */
+    * active for it, or "Custom". Empty when the spec does not name its
+    * settings (see `namesSettings`). */
   def settingsName[C](spec: Spec[C, ?], c: C): Strings => String =
-    presetName(spec, c).getOrElse(_.printable.custom)
+    if !spec.namesSettings then _ => ""
+    else presetName(spec, c).getOrElse(_.printable.custom)
 
   /** The text in the footer of page `i` (from 0) of a sheet: the settings
     * name, the code (when the pages use it) and the page number (for
@@ -256,7 +265,7 @@ object SheetBuilder:
   def footerMark[C](spec: Spec[C, ?], sh: Sheet[C, ?], i: Int): Strings => String = str =>
     val total = sh.pages.size
     List(
-      Some(settingsName(spec, sh.config)(str)),
+      Some(settingsName(spec, sh.config)(str)).filter(_.nonEmpty),
       Option.when(spec.seeded(sh.config))(s"${str.printable.code} ${PrintCode.show(sh.code)}"),
       Option.when(total > 1)(s"${i + 1}/$total")
     ).flatten.mkString(" · ")

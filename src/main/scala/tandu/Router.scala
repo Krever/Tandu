@@ -174,6 +174,7 @@ object Routing:
     case Page.Print           => s"${s.sides.print} — ${s.appTitle}"
     case Page.PrintSheet(id, _) =>
       Registry.byId(id).map(_.name(s)).orElse(Tools.byId(id).map(_.name(s)))
+        .orElse(tandu.catalog.Catalog.printOnlyName(id).map(_(s)))
         .fold(s"${s.sides.print} — ${s.appTitle}")(n => s"$n — ${s.appTitle}")
     case Page.Activity(id, _) =>
       Registry.byId(id).map(a => s"${a.name(s)} — ${s.appTitle}").getOrElse(s.appTitle)

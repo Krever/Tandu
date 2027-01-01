@@ -22,14 +22,15 @@ class CatalogSpec extends AnyFunSuite:
   private def entry(key: String): Entry = entries.find(_.key == key).get
 
   test("numbers are 1…N with no gaps; keys are distinct") {
-    val _ = assert(entries.size == 40)
+    val _ = assert(entries.size == 43)
     val _ = assert(numbered.map(_._1) == (1 to entries.size).toVector)
     val _ = assert(numbered.map(_._2) == entries)
     assert(entries.map(_.key).distinct.size == entries.size)
   }
 
   test("every printable activity has an entry") {
-    val groupIds = entries.map(_.groupId).toSet - "paper"
+    // Paper is a tool and Roll and draw is only on the Print side.
+    val groupIds = entries.map(_.groupId).toSet - "paper" - "roll-and-draw"
     val _ = assert((groupIds intersect NotPrintable).isEmpty, groupIds intersect NotPrintable)
     assert(groupIds ++ NotPrintable == Registry.all.map(_.id).toSet,
       Registry.all.map(_.id).toSet -- groupIds -- NotPrintable)
@@ -48,7 +49,7 @@ class CatalogSpec extends AnyFunSuite:
   }
 
   test("every sheet token decodes to a recipe that encodes back to the same token") {
-    val _ = assert(sheets.size == 40)
+    val _ = assert(sheets.size == 43)
     for (e, s) <- sheets do
       val _ = assert(s.canonical == s.token, e.key)
   }
@@ -89,6 +90,9 @@ class CatalogSpec extends AnyFunSuite:
     val _ = assert(entry("paper-handwriting").source.row.map(_.copy(code = 0)).contains(tandu.workbook.Workbook.Row("paper", 1, Some("hand.m"), 0)))
     val _ = assert(entries.filter(_.groupId == "paper").map(_.key) ==
       Vector("paper-blank", "paper-lined", "paper-squared", "paper-handwriting"))
+    val _ = assert(entry("roll-robot").source.open.contains(tandu.Page.PrintSheet("roll-and-draw", "robot")))
+    val _ = assert(entry("roll-alien").source.row.map(_.copy(code = 0)).contains(tandu.workbook.Workbook.Row("roll-and-draw", 1, Some("alien"), 0)))
+    val _ = assert(groupOf("roll-and-draw").name(Strings.en) == "Roll and draw")
     assert(entry("memory").source.open.contains(tandu.Page.PrintSheet("memory", "n12")))
   }
 
@@ -107,7 +111,7 @@ class CatalogSpec extends AnyFunSuite:
     val _ = assert(groups.map(_._1.id).distinct.size == groups.size)
     for (g, es) <- groups do
       val _ = assert(es.forall(_._2.groupId == g.id), g.id)
-    val _ = assert(groups.head._1.id == "letter-tracing" && groups.last._1.id == "categories")
+    val _ = assert(groups.head._1.id == "letter-tracing" && groups.last._1.id == "roll-and-draw")
     val ids = groups.map(_._1.id)
     assert(ids(ids.indexOf("memory") - 1) == "paper")
   }
@@ -115,9 +119,10 @@ class CatalogSpec extends AnyFunSuite:
   // ---------- kinds and the filter ----------
 
   test("to play with entries are last, after all worksheets") {
-    val _ = assert(entries.size == 40)
+    val _ = assert(entries.size == 43)
     val _ = assert(numbered.filter(_._2.kind == Kind.ToPlay).map((n, e) => (n, e.key)) ==
-      Vector(36 -> "memory", 37 -> "tic-tac-toe", 38 -> "gomoku", 39 -> "battleships", 40 -> "categories"))
+      Vector(36 -> "memory", 37 -> "tic-tac-toe", 38 -> "gomoku", 39 -> "battleships", 40 -> "categories",
+        41 -> "roll-monster", 42 -> "roll-robot", 43 -> "roll-alien"))
     val _ = assert(numbered.take(35).forall(_._2.kind == Kind.Worksheet))
     assert(numbered(34)._2.key == "paper-handwriting")
   }
@@ -128,7 +133,7 @@ class CatalogSpec extends AnyFunSuite:
   }
 
   test("filters keep the numbers") {
-    val _ = assert(groupsOf(Filter.ToPlay).flatMap(_._2).map(_._1) == (36 to 40).toVector)
+    val _ = assert(groupsOf(Filter.ToPlay).flatMap(_._2).map(_._1) == (36 to 43).toVector)
     val _ = assert(groupsOf(Filter.Worksheets).flatMap(_._2).map(_._1) == (1 to 35).toVector)
     val _ = assert(groupsOf(Filter.All).flatMap(_._2) == numbered)
     // Group names are functions: compare the ids.
@@ -151,14 +156,14 @@ class CatalogSpec extends AnyFunSuite:
 
   test("printed pages under All: the games last, under the heading") {
     val ps = printPages(Filter.All)
-    val _ = assert(cellsPerPage(ps) == Vector(9, 9, 9, 8, 5))
+    val _ = assert(cellsPerPage(ps) == Vector(9, 9, 9, 8, 8))
     val _ = assert(ps.map(_.title) == Vector(true, false, false, false, false))
-    val _ = assert(numbersOf(ps) == (1 to 40).toVector)
+    val _ = assert(numbersOf(ps) == (1 to 43).toVector)
     val _ = assert(ps.forall(_.blocks.forall(b => b.cells.nonEmpty && b.cells.size <= RowCells)))
     val headed = ps.flatMap(_.blocks).filter(_.heading)
     val _ = assert(headed.size == 1)
     val _ = assert(ps(4).blocks.head.heading)
-    assert(ps(4).blocks.flatMap(_.cells.map(_._1)) == (36 to 40).toVector)
+    assert(ps(4).blocks.flatMap(_.cells.map(_._1)) == (36 to 43).toVector)
   }
 
   test("printed pages under Worksheets and To play with") {
@@ -168,7 +173,7 @@ class CatalogSpec extends AnyFunSuite:
     val _ = assert(!ws.exists(_.blocks.exists(_.heading)))
     val play = printPages(Filter.ToPlay)
     val _ = assert(play.size == 1 && play.head.title)
-    val _ = assert(numbersOf(play) == (36 to 40).toVector)
+    val _ = assert(numbersOf(play) == (36 to 43).toVector)
     assert(!play.head.blocks.exists(_.heading))
   }
 

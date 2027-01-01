@@ -97,7 +97,7 @@ object TicTacToeSheet:
   def tokenSummary(token: String): Strings => String =
     val c = decodeConfig(token)
     str => c.game match
-      case Game.TicTacToe => s"${str.ticTacToe.classic.name} · ${c.perPage} ${str.ticTacToe.form.boards}"
+      case Game.TicTacToe => s"${str.ticTacToe.classic.name} · ${str.ticTacToe.form.boardCount(c.perPage)}"
       case Game.Gomoku    => s"${str.ticTacToe.gomoku.name} ${c.size}×${c.size}"
 
   // ---------- body ----------

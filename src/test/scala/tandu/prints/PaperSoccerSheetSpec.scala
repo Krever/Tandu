@@ -36,3 +36,11 @@ class PaperSoccerSheetSpec extends AnyFunSuite:
   test("workbook label") {
     assert(tokenSummary("6x8")(tandu.i18n.Strings.en) == "Paper soccer · 6×8 · 4 boards")
   }
+
+  test("workbook label: the plural of boards (Polish: 1 plansza, 4 plansze, 6 plansz)") {
+    val pl = tandu.i18n.Strings.pl
+    val _ = assert(tokenSummary("6x8")(pl) == "Piłkarzyki · 6×8 · 4 plansze")
+    val _ = assert(DotsAndBoxesSheet.tokenSummary("9x9")(pl) == "Kropki i kwadraty · 9×9 · 1 plansza")
+    val _ = assert(tandu.activities.FourInARowSheet.tokenSummary("7x6.pp6")(pl).endsWith(" · 7×6 · 6 plansz"))
+    assert(DotsAndBoxesSheet.tokenSummary("9x9")(tandu.i18n.Strings.en).endsWith(" · 9×9 · 1 board"))
+  }

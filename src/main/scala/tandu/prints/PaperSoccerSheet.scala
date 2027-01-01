@@ -79,7 +79,7 @@ object PaperSoccerSheet:
   /** The workbook row label, for example "Paper soccer · 8×10 · 4 boards". */
   def tokenSummary(token: String): Strings => String =
     val c = decodeConfig(token)
-    str => s"${str.paperSoccer.name} · ${c.size.label} · ${c.size.perPage} ${str.ticTacToe.form.boards}"
+    str => s"${str.paperSoccer.name} · ${c.size.label} · ${str.ticTacToe.form.boardCount(c.size.perPage)}"
 
   // ---------- body ----------
 

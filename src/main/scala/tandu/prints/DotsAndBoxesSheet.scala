@@ -77,7 +77,7 @@ object DotsAndBoxesSheet:
   /** The workbook row label, for example "Dots and boxes · 7×7 · 4 boards". */
   def tokenSummary(token: String): Strings => String =
     val c = decodeConfig(token)
-    str => s"${str.dotsAndBoxes.name} · ${c.size.label} · ${c.size.perPage} ${str.ticTacToe.form.boards}"
+    str => s"${str.dotsAndBoxes.name} · ${c.size.label} · ${str.ticTacToe.form.boardCount(c.size.perPage)}"
 
   // ---------- body ----------
 

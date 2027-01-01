@@ -89,7 +89,7 @@ object FourInARowSheet:
   /** The workbook row label, for example "Four in a Row · 7×6 · 6 boards". */
   def tokenSummary(token: String): Strings => String =
     val c = decodeConfig(token)
-    str => s"${str.fourInARow.name} · ${c.size.label} · ${c.perPage} ${str.ticTacToe.form.boards}"
+    str => s"${str.fourInARow.name} · ${c.size.label} · ${str.ticTacToe.form.boardCount(c.perPage)}"
 
   // ---------- body ----------
 

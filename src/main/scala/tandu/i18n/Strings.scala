@@ -543,15 +543,16 @@ object Strings:
       form: TttForm
   )
 
-  /** The labels of the Tic-tac-toe / Gomoku sheet form. `boards` follows a
-    * number (6, 12 or 20) in the workbook row label. */
+  /** The labels of the Tic-tac-toe / Gomoku sheet form, also used by the
+    * other board sheets. `boardCount` is "4 boards" in the workbook row
+    * label, with the plural form of the language. */
   final case class TttForm(
       game: String,
       ticTacToe: String,
       gomoku: String,
       boardsPerPage: String,
       board: String,
-      boards: String
+      boardCount: Int => String
   )
 
   final case class FourInARow(
@@ -1713,7 +1714,7 @@ object Strings:
       changeVariant = "Change game",
       classic = TttVariant("Classic", "3×3 board, get 3 in a row. Quick and simple."),
       gomoku = TttVariant("Gomoku", "10×10 board, get 5 in a row. Harder strategy."),
-      form = TttForm("Game", "Tic-tac-toe (3×3)", "Gomoku (five in a row)", "Boards per page", "Board", "boards")
+      form = TttForm("Game", "Tic-tac-toe (3×3)", "Gomoku (five in a row)", "Boards per page", "Board", counted("board", "boards"))
     ),
     rollAndDraw = RollAndDraw(
       name = "Roll and draw",
@@ -2744,7 +2745,7 @@ object Strings:
       changeVariant = "Zmień grę",
       classic = TttVariant("Klasyk", "Plansza 3×3, 3 w rzędzie wygrywa. Szybkie i proste."),
       gomoku = TttVariant("Gomoku", "Plansza 10×10, 5 w rzędzie. Trudniejsza strategia."),
-      form = TttForm("Gra", "Kółko i krzyżyk (3×3)", "Gomoku (pięć w rzędzie)", "Plansze na stronie", "Plansza", "plansz")
+      form = TttForm("Gra", "Kółko i krzyżyk (3×3)", "Gomoku (pięć w rzędzie)", "Plansze na stronie", "Plansza", countedPl("plansza", "plansze", "plansz"))
     ),
     rollAndDraw = RollAndDraw(
       name = "Rzuć i rysuj",
@@ -2766,23 +2767,23 @@ object Strings:
     ),
     dotsAndBoxes = DotsAndBoxes(
       name = "Kropki i kwadraty",
-      note = "Na zmianę łączcie dwie sąsiednie kropki. Kto zamknie kwadrat, wpisuje w nim swoją literę i rysuje jeszcze raz. Wygrywa ten, kto ma więcej kwadratów.",
+      note = "Na zmianę łączcie kreską dwie sąsiednie kropki. Kto domknie kwadrat, wpisuje w nim swój inicjał i rysuje jeszcze raz. Wygrywa ten, kto ma więcej kwadratów.",
       rules = Rules("Jak grać", List(
-        "Każdy gracz potrzebuje długopisu (najlepiej w innym kolorze). 2 graczy.",
-        "Na zmianę rysujcie jedną kreskę między dwiema sąsiednimi kropkami, poziomo lub pionowo (nie na ukos).",
-        "Jeśli twoja kreska zamyka czwarty bok kwadratu, wpisz w nim swoją literę i narysuj jeszcze jedną kreskę.",
-        "Gdy wszystkie kwadraty są zamknięte, policzcie je. Wygrywa gracz, który ma ich więcej."
+        "Grają dwie osoby. Każda ma swój długopis, najlepiej w innym kolorze.",
+        "Na zmianę rysujcie kreskę między dwiema sąsiednimi kropkami: w poziomie albo w pionie, nie po skosie.",
+        "Kto domknie czwarty bok kwadratu, wpisuje w nim swój inicjał i rysuje kolejną kreskę.",
+        "Gdy wszystkie kwadraty są zamknięte, policzcie je. Wygrywa ten, kto ma ich więcej."
       ))
     ),
     paperSoccer = PaperSoccer(
       name = "Piłkarzyki",
       field = "Boisko",
-      note = "Rysuj jedną kreskę do sąsiedniej kropki (także na ukos). Nie po kresce i nie wzdłuż bandy. Piłka na użytej kropce lub przy bandzie: ruszasz jeszcze raz. Strzel gola rywalowi. Brak ruchu: przegrywasz.",
+      note = "Ruch to kreska do sąsiedniej kropki, także po skosie. Nie rysuj po kreskach ani wzdłuż bandy. Piłka odbija się od bandy i od kropek, przez które już przeszła: wtedy ruszasz jeszcze raz. Strzel gola rywalowi. Kto nie ma ruchu, przegrywa.",
       rules = Rules("Jak grać", List(
-        "Piłka startuje z dużej kropki. Przesuń ją o jedną kropkę w dowolnym z 8 kierunków.",
-        "Nie rysuj po kresce, która już jest, ani wzdłuż bandy.",
-        "Jeśli piłka stanie na kropce, przy której jest już kreska, albo przy bandzie, ruszasz jeszcze raz.",
-        "Strzel gola do bramki rywala. Kto nie ma ruchu, przegrywa."
+        "Piłka zaczyna na dużej kropce. W swoim ruchu przesuń ją do sąsiedniej kropki: w pionie, w poziomie albo po skosie.",
+        "Nie wolno rysować po kresce, która już jest, ani wzdłuż bandy.",
+        "Jeśli piłka trafi na kropkę, przez którą już przeszła, albo na bandę, odbija się i ruszasz jeszcze raz.",
+        "Wygrywa ten, kto strzeli gola do bramki rywala. Kto nie ma ruchu, przegrywa."
       ))
     ),
     fourInARow = FourInARow(
@@ -3775,7 +3776,7 @@ object Strings:
       changeVariant = "Cambiar juego",
       classic = TttVariant("Clásico", "Tablero 3×3, 3 en línea. Rápido y sencillo."),
       gomoku = TttVariant("Gomoku", "Tablero 10×10, 5 en línea. Estrategia más difícil."),
-      form = TttForm("Juego", "Tres en raya (3×3)", "Gomoku (cinco en línea)", "Tableros por página", "Tablero", "tableros")
+      form = TttForm("Juego", "Tres en raya (3×3)", "Gomoku (cinco en línea)", "Tableros por página", "Tablero", counted("tablero", "tableros"))
     ),
     rollAndDraw = RollAndDraw(
       name = "Tira y dibuja",
@@ -4806,7 +4807,7 @@ object Strings:
       changeVariant = "Changer de jeu",
       classic = TttVariant("Classique", "Plateau 3×3, 3 en ligne. Rapide et simple."),
       gomoku = TttVariant("Gomoku", "Plateau 10×10, 5 en ligne. Stratégie plus difficile."),
-      form = TttForm("Jeu", "Morpion (3×3)", "Gomoku (cinq en ligne)", "Grilles par page", "Grille", "grilles")
+      form = TttForm("Jeu", "Morpion (3×3)", "Gomoku (cinq en ligne)", "Grilles par page", "Grille", countedFr("grille", "grilles"))
     ),
     rollAndDraw = RollAndDraw(
       name = "Lance et dessine",
@@ -5837,7 +5838,7 @@ object Strings:
       changeVariant = "Spiel wechseln",
       classic = TttVariant("Klassisch", "3×3 Brett, 3 in einer Reihe. Schnell und einfach."),
       gomoku = TttVariant("Gomoku", "10×10 Brett, 5 in einer Reihe. Anspruchsvollere Strategie."),
-      form = TttForm("Spiel", "Tic-Tac-Toe (3×3)", "Gomoku (fünf in einer Reihe)", "Spielfelder pro Seite", "Spielfeld", "Spielfelder")
+      form = TttForm("Spiel", "Tic-Tac-Toe (3×3)", "Gomoku (fünf in einer Reihe)", "Spielfelder pro Seite", "Spielfeld", counted("Spielfeld", "Spielfelder"))
     ),
     rollAndDraw = RollAndDraw(
       name = "Würfeln und malen",

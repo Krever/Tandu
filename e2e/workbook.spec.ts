@@ -172,7 +172,7 @@ test("rows reorder by dragging the grip", async ({ page }) => {
 test("a Paper row has its own settings form: kind and size; they save and print", async ({ page }) => {
   await createBook(page)
   await page.locator(".wbk-add-toggle").click()
-  await page.locator(".wbk-add-chip", { hasText: "Paper" }).click()
+  await page.locator(".wbk-add-chip").and(page.getByRole("button", { name: "📄 Paper", exact: true })).click()
   const paperRow = kindRows(page, "Paper")
   // A new row is lined, 10 mm (the page of before).
   await expect(paperRow.getByTestId("wbk-row-summary")).toHaveText("Lined · Medium")

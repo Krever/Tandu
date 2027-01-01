@@ -159,7 +159,7 @@ test("three filter chips: To play with shows the 5 games with their own numbers"
   await page.getByTestId("cat-filter-play").click()
   await expect(page.getByTestId("cat-filter-play")).toHaveClass(/is-active/)
   await expect(page.getByTestId("cat-filter-all")).not.toHaveClass(/is-active/)
-  await expect(shownCards(page)).toHaveCount(11)
+  await expect(shownCards(page)).toHaveCount(N - MEMORY + 1)
   expect(await shownNumbers(page)).toEqual(range(MEMORY, N))
   await expect(head).toBeHidden()
   // The cards keep their Open links.
@@ -181,7 +181,7 @@ test("the filter choice survives a reload", async ({ page }) => {
   await page.getByTestId("cat-filter-play").click()
   await page.reload()
   await expect(page.getByTestId("cat-filter-play")).toHaveClass(/is-active/)
-  await expect(shownCards(page)).toHaveCount(9)
+  await expect(shownCards(page)).toHaveCount(N - MEMORY + 1)
 })
 
 test("an unknown stored filter opens All", async ({ page }) => {

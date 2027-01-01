@@ -5,7 +5,7 @@ import tandu.Page
 import tandu.activities.{BattleshipsSheet, CategoriesSheet, DotToDotSheet, FourInARowSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, MemorySheet, Registry, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.tools.PaperSheet
-import tandu.prints.{DotsAndBoxesSheet, RollAndDrawSheet}
+import tandu.prints.{DotsAndBoxesSheet, PaperSoccerSheet, RollAndDrawSheet}
 import tandu.ui.{Pictures, Printable, RulesCard, SheetBuilder}
 import tandu.workbook.Workbook
 
@@ -160,10 +160,15 @@ object Catalog:
   private val dotsAndBoxes = SheetKind(SheetBuilder.PrintRoute.PrintOnly("dots-and-boxes"), Some("dots-and-boxes"),
     DotsAndBoxesSheet.sheetSpec, intro = Some(() => RulesCard.render(List(RulesCard.fromRules(_.dotsAndBoxes.rules)))))
 
+  /** Paper soccer is only on the Print side: it has no activity. */
+  private val paperSoccer = SheetKind(SheetBuilder.PrintRoute.PrintOnly("paper-soccer"), Some("paper-soccer"),
+    PaperSoccerSheet.sheetSpec, intro = Some(() => RulesCard.render(List(RulesCard.fromRules(_.paperSoccer.rules)))))
+
   /** The groups of the sheets that are only on the Print side, by id. */
   private val printOnlyGroups: Map[String, Group] = Map(
     "roll-and-draw" -> Group("roll-and-draw", "🎲", "plum", _.rollAndDraw.name),
-    "dots-and-boxes" -> Group("dots-and-boxes", "⁘", "olive", _.dotsAndBoxes.name)
+    "dots-and-boxes" -> Group("dots-and-boxes", "⁘", "olive", _.dotsAndBoxes.name),
+    "paper-soccer" -> Group("paper-soccer", "⚽", "sky", _.paperSoccer.name)
   )
 
   /** The name of a sheet that is only on the Print side, for the page
@@ -227,13 +232,15 @@ object Catalog:
       rollAndDraw.token("roll-alien", RollAndDrawSheet.themeOf(RollAndDrawSheet.Theme.Alien)(_).name, "alien").copy(kind = Kind.ToPlay),
       fourInARow.token("four-in-a-row", _.fourInARow.name, FourInARowSheet.encodeConfig(FourInARowSheet.defaultConfig)).copy(kind = Kind.ToPlay),
       dotsAndBoxes.token("dots-and-boxes", _.dotsAndBoxes.name, DotsAndBoxesSheet.encodeConfig(DotsAndBoxesSheet.defaultConfig))
+        .copy(kind = Kind.ToPlay),
+      paperSoccer.token("paper-soccer", _.paperSoccer.name, PaperSoccerSheet.encodeConfig(PaperSoccerSheet.defaultConfig))
         .copy(kind = Kind.ToPlay)
     )
 
   /** The sheet kinds by panel id: each activity (and Paper) with a sheet
     * panel. */
   val sheets: Map[String, SheetKind[?, ?]] =
-    List(letters, seek, sudoku, maze, robot, math, word, memory, wordSearch, grids, fourInARow, battleships, categories, dots, paper, rollAndDraw, dotsAndBoxes)
+    List(letters, seek, sudoku, maze, robot, math, word, memory, wordSearch, grids, fourInARow, battleships, categories, dots, paper, rollAndDraw, dotsAndBoxes, paperSoccer)
       .map(k => k.activityId -> k).toMap
 
   /** The entries with their numbers, from 1. */

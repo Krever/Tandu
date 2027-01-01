@@ -2,7 +2,7 @@ package tandu.workbook
 
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
-import tandu.prints.{DotsAndBoxesSheet, RollAndDrawSheet}
+import tandu.prints.{DotsAndBoxesSheet, PaperSoccerSheet, RollAndDrawSheet}
 import tandu.activities.{BattleshipsSheet, DotToDotSheet, FourInARowSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.tools.PaperSheet
@@ -235,6 +235,11 @@ object Workbook:
     // the board size.
     Group("dots-and-boxes", "⁘", "olive", _.dotsAndBoxes.name, List(
       sheetSource("dots-and-boxes", _.dotsAndBoxes.name, DotsAndBoxesSheet.sheetSpec, DotsAndBoxesSheet.tokenSummary)
+    )),
+    // Paper soccer: a print-only sheet. One source with its own form: the
+    // field size.
+    Group("paper-soccer", "⚽", "sky", _.paperSoccer.name, List(
+      sheetSource("paper-soccer", _.paperSoccer.name, PaperSoccerSheet.sheetSpec, PaperSoccerSheet.tokenSummary)
     )),
     // Generic paper: drawing, free writing, own sums. One source with its
     // own form (the print page's form): kind and size. A row without

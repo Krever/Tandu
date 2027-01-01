@@ -5274,3 +5274,12 @@ html.print-bw .cat-printwin__cell { background: #c9c9c9; }
 .dab-svg { display: block; width: 100%; height: auto; }
 .dab-dot { fill: #111; }
 .dab-frame { fill: none; stroke: #999; stroke-width: 0.03; }
+
+/* Paper soccer: a field of dots in a thick wall, a goal at each end. */
+.psc-page { display: flex; flex-direction: column; align-items: center; gap: 4mm; padding-top: 1mm; }
+.psc-note { margin: 0; font-size: 11pt; line-height: 1.35; text-align: center; max-width: 170mm; }
+.psc-grid { display: grid; justify-content: center; justify-items: center; align-content: start; width: 100%; }
+.psc-board { max-width: 100%; }
+.psc-svg { display: block; width: 100%; height: auto; }
+.psc-wall { fill: none; stroke: #111; stroke-width: 0.08; stroke-linejoin: round; }
+.psc-dot { fill: #111; }

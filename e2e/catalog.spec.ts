@@ -8,7 +8,7 @@ import { guardConsole, openSettings, printA4, startPrinting, stepperMinus, stepp
 
 guardConsole(test, expect)
 
-const N = 45
+const N = 46
 // The last worksheet (handwriting paper); the games ("to play with") come after it.
 const PAPER = 35
 // Squared paper, 5 mm: the card before the handwriting paper.
@@ -159,7 +159,7 @@ test("three filter chips: To play with shows the 5 games with their own numbers"
   await page.getByTestId("cat-filter-play").click()
   await expect(page.getByTestId("cat-filter-play")).toHaveClass(/is-active/)
   await expect(page.getByTestId("cat-filter-all")).not.toHaveClass(/is-active/)
-  await expect(shownCards(page)).toHaveCount(10)
+  await expect(shownCards(page)).toHaveCount(11)
   expect(await shownNumbers(page)).toEqual(range(MEMORY, N))
   await expect(head).toBeHidden()
   // The cards keep their Open links.
@@ -707,7 +707,7 @@ test("printing under All: 9 examples per page, the games last under their headin
   const pages = page.locator(".print-only .cat-print-page")
   await expect(pages).toHaveCount(6)
   const printed = await printedNumbers(page)
-  expect(printed.map((p) => p.length)).toEqual([9, 9, 9, 8, 9, 1])
+  expect(printed.map((p) => p.length)).toEqual([9, 9, 9, 8, 9, 2])
   expect(printed.flat()).toEqual(range(1, N))
   await expect(page.locator(".print-only .cat-cell .printable")).toHaveCount(N)
   await expect(page.locator(".print-only .cat-print__title")).toHaveCount(1)
@@ -731,7 +731,7 @@ test("printing under To play with: only the games, 9 on the first page", async (
   await page.goto("/print")
   await page.getByTestId("cat-filter-play").click()
   await printCatalog(page)
-  expect(await printedNumbers(page)).toEqual([range(MEMORY, N - 1), [N]])
+  expect(await printedNumbers(page)).toEqual([range(MEMORY, MEMORY + 8), range(MEMORY + 9, N)])
   await expect(page.locator(".print-only .cat-print__title")).toHaveCount(1)
   await expect(page.getByTestId("cat-print-play-head")).toHaveCount(0)
   await pagesFit(page, 2)

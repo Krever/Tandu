@@ -18,6 +18,7 @@ final case class Strings(
     ticTacToe: Strings.TicTacToe,
     rollAndDraw: Strings.RollAndDraw,
     dotsAndBoxes: Strings.DotsAndBoxes,
+    paperSoccer: Strings.PaperSoccer,
     fourInARow: Strings.FourInARow,
     battleships: Strings.Battleships,
     wordAssociation: Strings.WordAssociation,
@@ -525,6 +526,10 @@ object Strings:
   /** Dots and boxes: a print-only sheet of blank boards. `note` is the
     * rules line over the boards. */
   final case class DotsAndBoxes(name: String, note: String, rules: Rules)
+
+  /** Paper soccer: a print-only sheet of blank fields. `field` labels the
+    * size row in the form; `note` is the rules line over the fields. */
+  final case class PaperSoccer(name: String, field: String, note: String, rules: Rules)
 
   final case class TicTacToe(
       name: String,
@@ -1738,6 +1743,17 @@ object Strings:
         "When all boxes are closed, count them. The player with more boxes wins."
       ))
     ),
+    paperSoccer = PaperSoccer(
+      name = "Paper soccer",
+      field = "Field",
+      note = "Draw one line to a next dot (slanted too). Never on a line or along the wall. Ball on a used dot or the wall: move again. Score in the other goal. Can't move: you lose.",
+      rules = Rules("How to play", List(
+        "The ball starts on the big dot. Move it one dot on, in any of the 8 directions.",
+        "Never draw on a line that is already there, or along the wall.",
+        "If the ball stops on a dot that already has a line, or on the wall, move again.",
+        "Score in the other player's goal. If you cannot move, you lose."
+      ))
+    ),
     fourInARow = FourInARow(
       name = "Four in a Row",
       description = "Drop discs and line up four before your opponent does.",
@@ -2756,6 +2772,17 @@ object Strings:
         "Na zmianę rysujcie jedną kreskę między dwiema sąsiednimi kropkami, poziomo lub pionowo (nie na ukos).",
         "Jeśli twoja kreska zamyka czwarty bok kwadratu, wpisz w nim swoją literę i narysuj jeszcze jedną kreskę.",
         "Gdy wszystkie kwadraty są zamknięte, policzcie je. Wygrywa gracz, który ma ich więcej."
+      ))
+    ),
+    paperSoccer = PaperSoccer(
+      name = "Piłkarzyki",
+      field = "Boisko",
+      note = "Rysuj jedną kreskę do sąsiedniej kropki (także na ukos). Nie po kresce i nie wzdłuż bandy. Piłka na użytej kropce lub przy bandzie: ruszasz jeszcze raz. Strzel gola rywalowi. Brak ruchu: przegrywasz.",
+      rules = Rules("Jak grać", List(
+        "Piłka startuje z dużej kropki. Przesuń ją o jedną kropkę w dowolnym z 8 kierunków.",
+        "Nie rysuj po kresce, która już jest, ani wzdłuż bandy.",
+        "Jeśli piłka stanie na kropce, przy której jest już kreska, albo przy bandzie, ruszasz jeszcze raz.",
+        "Strzel gola do bramki rywala. Kto nie ma ruchu, przegrywa."
       ))
     ),
     fourInARow = FourInARow(
@@ -3778,6 +3805,17 @@ object Strings:
         "Cuando todas las cajas estén cerradas, contadlas. Gana quien tenga más."
       ))
     ),
+    paperSoccer = PaperSoccer(
+      name = "Fútbol de papel",
+      field = "Campo",
+      note = "Traza una línea hasta un punto vecino (también en diagonal). Nunca sobre otra línea ni a lo largo del borde. Si el balón para en un punto usado o en el borde, vuelve a mover. Marca en la otra portería. Sin movimiento, pierdes.",
+      rules = Rules("Cómo se juega", List(
+        "El balón sale del punto grande. Muévelo un punto en cualquiera de las 8 direcciones.",
+        "No traces sobre una línea que ya existe ni a lo largo del borde.",
+        "Si el balón para en un punto que ya tiene una línea, o en el borde, vuelve a mover.",
+        "Marca en la portería del otro jugador. Si no puedes mover, pierdes."
+      ))
+    ),
     fourInARow = FourInARow(
       name = "Cuatro en raya",
       description = "Deja caer fichas y alinea cuatro antes que tu rival.",
@@ -4798,6 +4836,17 @@ object Strings:
         "Quand tous les carrés sont fermés, comptez-les. Celui qui en a le plus gagne."
       ))
     ),
+    paperSoccer = PaperSoccer(
+      name = "Football sur papier",
+      field = "Terrain",
+      note = "Trace un trait vers un point voisin (en biais aussi). Jamais sur un trait ni le long du bord. Ballon sur un point déjà utilisé ou au bord : rejoue. Marque dans l'autre but. Bloqué : tu perds.",
+      rules = Rules("Comment jouer", List(
+        "Le ballon part du gros point. Avance-le d'un point dans l'une des 8 directions.",
+        "Ne trace jamais sur un trait déjà là, ni le long du bord.",
+        "Si le ballon s'arrête sur un point qui a déjà un trait, ou au bord, rejoue.",
+        "Marque dans le but de l'autre joueur. Si tu ne peux plus bouger, tu perds."
+      ))
+    ),
     fourInARow = FourInARow(
       name = "Quatre en ligne",
       description = "Lâche tes jetons et aligne-en quatre avant ton adversaire.",
@@ -5816,6 +5865,17 @@ object Strings:
         "Zeichnet abwechselnd einen Strich zwischen zwei benachbarten Punkten, waagerecht oder senkrecht (nicht schräg).",
         "Schließt dein Strich die vierte Seite eines Kästchens, schreib deinen Anfangsbuchstaben hinein und zeichne noch einen Strich.",
         "Sind alle Kästchen zu, zählt sie. Wer mehr hat, gewinnt."
+      ))
+    ),
+    paperSoccer = PaperSoccer(
+      name = "Papierfußball",
+      field = "Spielfeld",
+      note = "Zeichne einen Strich zu einem Nachbarpunkt (auch schräg). Nie auf einem Strich und nie am Rand entlang. Ball auf einem benutzten Punkt oder am Rand: noch einmal. Triff ins andere Tor. Kein Zug mehr: verloren.",
+      rules = Rules("So wird gespielt", List(
+        "Der Ball startet am großen Punkt. Zieh ihn einen Punkt weiter, in eine der 8 Richtungen.",
+        "Zeichne nie auf einem Strich, der schon da ist, und nie am Rand entlang.",
+        "Bleibt der Ball auf einem Punkt mit einem Strich oder am Rand stehen, bist du noch einmal dran.",
+        "Triff ins Tor des anderen Spielers. Wer nicht mehr ziehen kann, verliert."
       ))
     ),
     fourInARow = FourInARow(

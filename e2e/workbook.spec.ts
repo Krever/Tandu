@@ -126,7 +126,7 @@ test("adding pages is by kind; the variant is switched on the row, preview in ha
   await createBook(page)
   // Step one: the add grid lists kinds, not variants.
   await page.locator(".wbk-add-toggle").click()
-  await expect(page.locator(".wbk-add-chip")).toHaveCount(15)
+  await expect(page.locator(".wbk-add-chip")).toHaveCount(16)
   await expect(page.locator(".wbk-add-chip", { hasText: "Sudoku" })).toHaveCount(1)
 
   // Step two: the kind of page is changed in the row's form, preview in

@@ -3,7 +3,7 @@ package tandu.workbook
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom
 import tandu.prints.RollAndDrawSheet
-import tandu.activities.{BattleshipsSheet, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
+import tandu.activities.{BattleshipsSheet, DotToDotSheet, FourInARowSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.tools.PaperSheet
 import tandu.ui.{PrintCode, SheetBuilder}
@@ -214,6 +214,10 @@ object Workbook:
     // Rows keep their settings in `params`.
     Group("tic-tac-toe", "⭕", "olive", _.ticTacToe.name, List(
       sheetSource("tic-tac-toe", _.ticTacToe.name, TicTacToeSheet.sheetSpec, TicTacToeSheet.tokenSummary)
+    )),
+    // One source with its own form: board size, boards per page.
+    Group("four-in-a-row", "🔴", "plum", _.fourInARow.name, List(
+      sheetSource("four-in-a-row", _.fourInARow.name, FourInARowSheet.sheetSpec, FourInARowSheet.tokenSummary)
     )),
     // One source with its own form (the print page's form): board, ships,
     // ships already placed. A row without settings (saved before the form)

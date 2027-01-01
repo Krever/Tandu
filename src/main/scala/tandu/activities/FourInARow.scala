@@ -3,7 +3,7 @@ package tandu.activities
 import com.raquo.laminar.api.L.*
 import tandu.{AppState, Page, Routing}
 import tandu.i18n.Strings
-import tandu.ui.{Components, Mode, ModeChooser, RulesCard}
+import tandu.ui.{Components, Mode, ModeChooser, RulesCard, SheetBuilder}
 import tandu.ui.Components.s
 
 import scala.scalajs.js
@@ -124,6 +124,14 @@ object FourInARow extends Activity:
         label = _.mode.offline,
         materials = List(_.offline.materials.paperPen),
         render = () => RulesCard.render(List(RulesCard.fromRules(_.offline.fourInARow.rules)))
+      ),
+      // The print page: blank boards. The chooser on the play side does not
+      // show it.
+      Mode(
+        id = "print",
+        label = _.mode.offline,
+        materials = List(_.offline.materials.printer, _.offline.materials.paperPen),
+        render = () => SheetBuilder.toPanel(id)
       )
     ))
 

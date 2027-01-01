@@ -1521,8 +1521,8 @@ object Strings:
       ),
       fourInARow = FourInARowOff(
         rules = Rules("How to play", List(
-          "Draw a grid 7 squares wide and 6 tall.",
-          "Take turns choosing a column. Your mark (X or O) goes in the lowest empty square of that column — as if it fell to the bottom.",
+          "Use a printed board, or draw a grid 7 squares wide and 6 tall.",
+          "Take turns choosing a column. Your mark (X or O) goes in the lowest empty space of that column — as if it fell to the bottom.",
           "First to get four in a row — horizontal, vertical, or diagonal — wins.",
           "If the grid fills up with no four in a row, it's a draw."
         ))
@@ -2531,7 +2531,7 @@ object Strings:
       ),
       fourInARow = FourInARowOff(
         rules = Rules("Jak grać", List(
-          "Narysujcie siatkę 7 kratek szeroką i 6 kratek wysoką.",
+          "Użyjcie wydrukowanej planszy albo narysujcie siatkę 7 kratek szeroką i 6 kratek wysoką.",
           "Na zmianę wybierajcie kolumnę. Znak (X lub O) trafia na najniższe wolne pole w tej kolumnie — jakby spadł na dół.",
           "Pierwszy, który ułoży cztery w rzędzie — w poziomie, pionie lub po skosie — wygrywa.",
           "Jeśli siatka się zapełni bez czwórki, jest remis."
@@ -3541,7 +3541,7 @@ object Strings:
       ),
       fourInARow = FourInARowOff(
         rules = Rules("Cómo se juega", List(
-          "Dibujad una cuadrícula de 7 casillas de ancho y 6 de alto.",
+          "Usad un tablero impreso o dibujad una cuadrícula de 7 casillas de ancho y 6 de alto.",
           "Por turnos elegid una columna. Vuestra marca (X u O) va en la casilla libre más baja de esa columna, como si cayera al fondo.",
           "El primero que haga cuatro en raya — horizontal, vertical o diagonal — gana.",
           "Si se llena la cuadrícula sin cuatro en raya, es empate."
@@ -4551,7 +4551,7 @@ object Strings:
       ),
       fourInARow = FourInARowOff(
         rules = Rules("Comment jouer", List(
-          "Dessinez une grille de 7 cases de large et 6 de haut.",
+          "Utilisez un plateau imprimé, ou dessinez une grille de 7 cases de large et 6 de haut.",
           "À tour de rôle, choisissez une colonne. Votre symbole (X ou O) va dans la case libre la plus basse de cette colonne, comme s'il tombait.",
           "Le premier à aligner quatre symboles — ligne, colonne ou diagonale — gagne.",
           "Si la grille est pleine sans alignement de quatre, c'est un match nul."
@@ -5561,7 +5561,7 @@ object Strings:
       ),
       fourInARow = FourInARowOff(
         rules = Rules("So spielt man", List(
-          "Zeichnet ein Gitter, 7 Kästchen breit und 6 hoch.",
+          "Nehmt ein gedrucktes Spielfeld oder zeichnet ein Gitter, 7 Kästchen breit und 6 hoch.",
           "Reihum eine Spalte wählen. Euer Zeichen (X oder O) kommt in das unterste freie Feld dieser Spalte – als würde es nach unten fallen.",
           "Wer zuerst vier in einer Reihe hat – waagerecht, senkrecht oder diagonal – gewinnt.",
           "Ist das Gitter voll ohne Viererreihe, ist es unentschieden."

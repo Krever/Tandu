@@ -5255,3 +5255,13 @@ html.print-bw .cat-printwin__cell { background: #c9c9c9; }
 .rd-frame__label { position: absolute; left: 4mm; top: 3mm; color: #999; font-size: 4mm; }
 .rd-frame__name { position: absolute; left: 4mm; right: 4mm; bottom: 4mm; margin: 0; display: flex; align-items: baseline; gap: 2mm; font-size: 4.2mm; }
 .rd-frame__line { flex: 1; border-bottom: 0.35mm solid #333; }
+
+/* Four in a row boards: a frame of empty circles, column numbers on top,
+   two feet. Drawn in cell units; the width sets the size. */
+.c4s-page { display: grid; justify-content: center; justify-items: center; align-content: start; padding-top: 2mm; }
+.c4s-board { max-width: 100%; }
+.c4s-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.c4s-frame { fill: #f2f2f2; stroke: #111; stroke-width: 0.06; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.c4s-hole { fill: #fff; stroke: #111; stroke-width: 0.045; }
+.c4s-feet { fill: none; stroke: #111; stroke-width: 0.07; stroke-linecap: round; }
+.c4s-num { font-size: 0.42px; font-weight: 700; fill: #555; text-anchor: middle; font-family: var(--font-body, sans-serif); }

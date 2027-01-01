@@ -17,7 +17,7 @@ const ALL = [
 ]
 
 const PRINTABLE = [
-  "battleships", "categories", "dot-to-dot", "guide-robot", "letter-tracing", "math-practice",
+  "battleships", "categories", "dot-to-dot", "four-in-a-row", "guide-robot", "letter-tracing", "math-practice",
   "maze", "memory", "seek-and-find", "sudoku", "tic-tac-toe", "word-builder", "word-search",
 ]
 
@@ -319,7 +319,7 @@ test("the print hub: the workbook card first, the catalog, paper last among the 
   // group, right before the pages to play with; a card opens the Paper
   // panel with its recipe.
   const paper = page.locator(".cat-group:has(+ .cat-kind-head)")
-  await expect(page.locator(".cat-group").last().locator(".cat-group__title")).toHaveText("Roll and draw")
+  await expect(page.locator(".cat-group").last().locator(".cat-group__title")).toHaveText("Four in a Row")
   await expect(paper.locator(".cat-group__title")).toHaveText("Paper")
   await expect(paper.locator(".cat-card")).toHaveCount(4)
   await paper.locator(".cat-card__open").first().click()

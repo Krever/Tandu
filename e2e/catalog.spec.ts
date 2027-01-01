@@ -8,7 +8,7 @@ import { guardConsole, openSettings, printA4, startPrinting, stepperMinus, stepp
 
 guardConsole(test, expect)
 
-const N = 43
+const N = 44
 // The last worksheet (handwriting paper); the games ("to play with") come after it.
 const PAPER = 35
 // Squared paper, 5 mm: the card before the handwriting paper.
@@ -159,7 +159,7 @@ test("three filter chips: To play with shows the 5 games with their own numbers"
   await page.getByTestId("cat-filter-play").click()
   await expect(page.getByTestId("cat-filter-play")).toHaveClass(/is-active/)
   await expect(page.getByTestId("cat-filter-all")).not.toHaveClass(/is-active/)
-  await expect(shownCards(page)).toHaveCount(8)
+  await expect(shownCards(page)).toHaveCount(9)
   expect(await shownNumbers(page)).toEqual(range(MEMORY, N))
   await expect(head).toBeHidden()
   // The cards keep their Open links.
@@ -181,7 +181,7 @@ test("the filter choice survives a reload", async ({ page }) => {
   await page.getByTestId("cat-filter-play").click()
   await page.reload()
   await expect(page.getByTestId("cat-filter-play")).toHaveClass(/is-active/)
-  await expect(shownCards(page)).toHaveCount(8)
+  await expect(shownCards(page)).toHaveCount(9)
 })
 
 test("an unknown stored filter opens All", async ({ page }) => {
@@ -707,7 +707,7 @@ test("printing under All: 9 examples per page, the games last under their headin
   const pages = page.locator(".print-only .cat-print-page")
   await expect(pages).toHaveCount(5)
   const printed = await printedNumbers(page)
-  expect(printed.map((p) => p.length)).toEqual([9, 9, 9, 8, 8])
+  expect(printed.map((p) => p.length)).toEqual([9, 9, 9, 8, 9])
   expect(printed.flat()).toEqual(range(1, N))
   await expect(page.locator(".print-only .cat-cell .printable")).toHaveCount(N)
   await expect(page.locator(".print-only .cat-print__title")).toHaveCount(1)

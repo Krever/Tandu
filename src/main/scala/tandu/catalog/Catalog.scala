@@ -2,7 +2,7 @@ package tandu.catalog
 
 import com.raquo.laminar.api.L.*
 import tandu.Page
-import tandu.activities.{BattleshipsSheet, CategoriesSheet, DotToDotSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, MemorySheet, Registry, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
+import tandu.activities.{BattleshipsSheet, CategoriesSheet, DotToDotSheet, FourInARowSheet, GuideRobotSheet, LetterTracingSheet, MathSheet, Maze, MemorySheet, Registry, SeekAndFind, SudokuSheet, TicTacToeSheet, WordSearchSheet, WordSheet}
 import tandu.i18n.{Lang, Strings}
 import tandu.tools.PaperSheet
 import tandu.prints.RollAndDrawSheet
@@ -136,6 +136,8 @@ object Catalog:
   private val memory = activity("memory", None, MemorySheet.sheetSpec, rules = Some(_.offline.memory.rules))
   private val wordSearch = activity("word-search", Some("word-search"), WordSearchSheet.sheetSpec, rules = Some(_.offline.wordSearch.rules))
   private val grids = activity("tic-tac-toe", Some("tic-tac-toe"), TicTacToeSheet.sheetSpec)
+  private val fourInARow = activity("four-in-a-row", Some("four-in-a-row"), FourInARowSheet.sheetSpec,
+    rules = Some(_.offline.fourInARow.rules))
   private val battleships = activity("battleships", Some("battleships"), BattleshipsSheet.sheetSpec, rules = Some(_.offline.battleships.rules))
   /** Categories is not in the workbook: its catalog card has no workbook
     * row. */
@@ -217,13 +219,14 @@ object Catalog:
       // change.
       rollAndDraw.token("roll-monster", RollAndDrawSheet.themeOf(RollAndDrawSheet.Theme.Monster)(_).name, "monster").copy(kind = Kind.ToPlay),
       rollAndDraw.token("roll-robot", RollAndDrawSheet.themeOf(RollAndDrawSheet.Theme.Robot)(_).name, "robot").copy(kind = Kind.ToPlay),
-      rollAndDraw.token("roll-alien", RollAndDrawSheet.themeOf(RollAndDrawSheet.Theme.Alien)(_).name, "alien").copy(kind = Kind.ToPlay)
+      rollAndDraw.token("roll-alien", RollAndDrawSheet.themeOf(RollAndDrawSheet.Theme.Alien)(_).name, "alien").copy(kind = Kind.ToPlay),
+      fourInARow.token("four-in-a-row", _.fourInARow.name, FourInARowSheet.encodeConfig(FourInARowSheet.defaultConfig)).copy(kind = Kind.ToPlay)
     )
 
   /** The sheet kinds by panel id: each activity (and Paper) with a sheet
     * panel. */
   val sheets: Map[String, SheetKind[?, ?]] =
-    List(letters, seek, sudoku, maze, robot, math, word, memory, wordSearch, grids, battleships, categories, dots, paper, rollAndDraw)
+    List(letters, seek, sudoku, maze, robot, math, word, memory, wordSearch, grids, fourInARow, battleships, categories, dots, paper, rollAndDraw)
       .map(k => k.activityId -> k).toMap
 
   /** The entries with their numbers, from 1. */
